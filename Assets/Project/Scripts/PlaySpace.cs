@@ -11,6 +11,8 @@ public class PlaySpace : MonoBehaviour
     public Vector3 tamanoHoyo = new Vector3(0.4f, 0.05f, 0.4f);
     public int slotsDePrueba = 2;
     public Vector3 tamanoDePrueba = new Vector3(0.8f, 0.25f, 0.15f);
+    public Partida partida;
+
 
     MRUKRoom _sala;
     bool _hayHoyo;
@@ -48,6 +50,9 @@ public class PlaySpace : MonoBehaviour
         _slots.Clear();
         foreach (var slot in GetSlots(slotsDePrueba, tamanoDePrueba))
             _slots.Add(slot.position);
+
+        if (_hayHoyo && GetSpawnPose(out Pose salida) && partida)
+            partida.Colocar(salida.position, new Pose(_hoyo, MirarEnPlanta(_hoyo, cabeza.position)));
     }
 
     public bool IsFree(Bounds volumen)
@@ -133,6 +138,28 @@ public class PlaySpace : MonoBehaviour
         _hoyo = mejor;
         _hayHoyo = true;
         pose = new Pose(mejor, MirarEnPlanta(mejor, cabeza.position));
+        return true;
+    }
+
+    public bool GetSpawnPose(out Pose pose)
+    {
+        pose = default;
+        if (!cabeza || _libres.Count == 0) return false;
+
+        float mejor = float.MaxValue;
+        Vector3 elegido = _libres[0];
+        foreach (var punto in _libres)
+        {
+            float distancia = DistanciaHorizontal(cabeza.position, punto);
+            if (distancia < 0.35f) continue;
+            if (distancia < mejor)
+            {
+                mejor = distancia;
+                elegido = punto;
+            }
+        }
+
+        pose = new Pose(elegido + Vector3.up * 0.02f, Quaternion.identity);
         return true;
     }
 
