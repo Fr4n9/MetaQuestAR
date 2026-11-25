@@ -24,7 +24,7 @@ public class RoomColliders : MonoBehaviour
             if (Tiene(ancla, MRUKAnchor.SceneLabels.FLOOR))
                 CrearSuelo(ancla);
             else if (Tiene(ancla, MRUKAnchor.SceneLabels.WALL_FACE))
-                CrearCaja(ancla, mueble);
+                CrearPared(ancla);
             else if (Tiene(ancla, MRUKAnchor.SceneLabels.TABLE)
                   || Tiene(ancla, MRUKAnchor.SceneLabels.COUCH)
                   || Tiene(ancla, MRUKAnchor.SceneLabels.BED)
@@ -45,6 +45,26 @@ public class RoomColliders : MonoBehaviour
         var caja = go.AddComponent<BoxCollider>();
         caja.size = new Vector3(rect.width, rect.height, 0.02f);
         caja.material = suelo;
+    }
+
+    void CrearPared(MRUKAnchor ancla)
+    {
+        if (ancla.VolumeBounds.HasValue)
+        {
+            CrearCaja(ancla, mueble);
+            return;
+        }
+
+        if (!ancla.PlaneRect.HasValue) return;
+
+        var rect = ancla.PlaneRect.Value;
+        var go = new GameObject("ColliderPared");
+        go.transform.SetParent(ancla.transform, false);
+        go.transform.localPosition = new Vector3(rect.center.x, rect.center.y, 0f);
+
+        var caja = go.AddComponent<BoxCollider>();
+        caja.size = new Vector3(rect.width, rect.height, 0.08f);
+        caja.material = mueble;
     }
 
     void CrearCaja(MRUKAnchor ancla, PhysicsMaterial material)
