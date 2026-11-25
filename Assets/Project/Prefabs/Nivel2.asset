@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 809bcaafd554e4e44a1e3567efaa8ac3, type: 3}
+  m_Name: Nivel2
+  m_EditorClassIdentifier: Assembly-CSharp::NivelMinigolf
+  numero: 2
+  distanciaMinima: 2
+  recolocarHoyo: 1
+  piezas:
+  - prefab: {fileID: 5285658039178628939, guid: 3872846948871e540a641e81484d6893, type: 3}
+    tamano: {x: 1, y: 0.2, z: 1}
+    recambio: {fileID: 0}
+  - prefab: {fileID: 5285658039178628939, guid: 3872846948871e540a641e81484d6893, type: 3}
+    tamano: {x: 1, y: 0.2, z: 1}
+    recambio: {fileID: 0}

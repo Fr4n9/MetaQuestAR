@@ -11,13 +11,18 @@ public class Partida : MonoBehaviour
     int _nivel = 1;
     bool _reset;
 
-    public void Colocar(Vector3 salida, Pose hoyo)
+    public CargadorNiveles cargador;
+
+    public void Colocar(Vector3 salida, Pose hoyo, int nivel)
     {
         _salida = salida;
+        _nivel = nivel;
+        _golpes = 0;
         transform.SetPositionAndRotation(hoyo.position + Vector3.up * 0.02f, hoyo.rotation);
         _reset = true;
         Refrescar();
     }
+
 
     public void SumarGolpe()
     {
@@ -25,12 +30,11 @@ public class Partida : MonoBehaviour
         Refrescar();
     }
 
+  
     void OnTriggerEnter(Collider otro)
     {
         if (!otro.CompareTag("Ball")) return;
-        _nivel++;
-        _reset = true;
-        Refrescar();
+        if (cargador) cargador.Siguiente();
     }
 
     void FixedUpdate()

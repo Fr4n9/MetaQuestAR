@@ -12,6 +12,7 @@ public class PlaySpace : MonoBehaviour
     public int slotsDePrueba = 2;
     public Vector3 tamanoDePrueba = new Vector3(0.8f, 0.25f, 0.15f);
     public Partida partida;
+    public CargadorNiveles cargador;
 
 
     MRUKRoom _sala;
@@ -51,8 +52,8 @@ public class PlaySpace : MonoBehaviour
         foreach (var slot in GetSlots(slotsDePrueba, tamanoDePrueba))
             _slots.Add(slot.position);
 
-        if (_hayHoyo && GetSpawnPose(out Pose salida) && partida)
-            partida.Colocar(salida.position, new Pose(_hoyo, MirarEnPlanta(_hoyo, cabeza.position)));
+        if (cargador) cargador.Empezar();
+
     }
 
     public bool IsFree(Bounds volumen)
