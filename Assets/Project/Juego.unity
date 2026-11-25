@@ -435,6 +435,18 @@ PrefabInstance:
       value: MRUK
       objectReference: {fileID: 0}
     - target: {fileID: 3613868102660323786, guid: c2e00db6d2dfa42ac8d821db8d493a44, type: 3}
+      propertyPath: SceneSettings.RoomIndex
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3613868102660323786, guid: c2e00db6d2dfa42ac8d821db8d493a44, type: 3}
+      propertyPath: SceneSettings.RoomPrefabs.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3613868102660323786, guid: c2e00db6d2dfa42ac8d821db8d493a44, type: 3}
+      propertyPath: 'SceneSettings.RoomPrefabs.Array.data[0]'
+      value: 
+      objectReference: {fileID: 1029559963}
+    - target: {fileID: 3613868102660323786, guid: c2e00db6d2dfa42ac8d821db8d493a44, type: 3}
       propertyPath: <SceneLoadedEvent>k__BackingField.m_PersistentCalls.m_Calls.Array.size
       value: 0
       objectReference: {fileID: 0}
@@ -1383,6 +1395,11 @@ Transform:
   - {fileID: 1257593332}
   m_Father: {fileID: 1768757468}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1029559963 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2601742620458953579, guid: 3fa25aa8ad204e840af12904489f2dcd, type: 3}
+  m_PrefabInstance: {fileID: 540266518}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1029559964 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8469827214047650072, guid: 3fa25aa8ad204e840af12904489f2dcd, type: 3}
@@ -2781,6 +2798,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2053998783}
   - component: {fileID: 2053998782}
+  - component: {fileID: 2053998784}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -2817,6 +2835,25 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2053998784
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc7a7a7f4c2ff434c8141f0e28b42055, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlaySpace
+  cabeza: {fileID: 334351005}
+  distanciaMinima: 2
+  pasoRejilla: 0.25
+  margen: 0.15
+  tamanoHoyo: {x: 0.4, y: 0.05, z: 0.4}
+  slotsDePrueba: 2
+  tamanoDePrueba: {x: 0.8, y: 0.25, z: 0.15}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

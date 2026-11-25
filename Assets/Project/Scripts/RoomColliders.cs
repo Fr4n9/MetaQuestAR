@@ -6,10 +6,11 @@ public class RoomColliders : MonoBehaviour
     public PhysicsMaterial suelo;
     public PhysicsMaterial mueble;
 
-    void OnEnable()
+    void Start()
     {
         MRUK.Instance.RegisterSceneLoadedCallback(AlCargar);
     }
+
     void AlCargar()
     {
         foreach (var sala in MRUK.Instance.Rooms)
@@ -36,7 +37,6 @@ public class RoomColliders : MonoBehaviour
     {
         if (!ancla.PlaneRect.HasValue) return;
 
-        // En el suelo, la normal del ancla es su eje Z local y apunta hacia arriba.
         var rect = ancla.PlaneRect.Value;
         var go = new GameObject("ColliderSuelo");
         go.transform.SetParent(ancla.transform, false);
