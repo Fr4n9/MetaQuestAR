@@ -39,9 +39,12 @@ public class CargadorNiveles : MonoBehaviour
         _puestas.Clear();
 
         var nivel = niveles[_indice];
-        Pose hoyo = new Pose(transform.position, transform.rotation);
-
-        if (nivel.recolocarHoyo && espacio.GetHolePose(nivel.distanciaMinima, out Pose nuevo))
+        Pose anterior = espacio.TieneHoyo
+        ? espacio.PoseHoyo
+        : new Pose(transform.position, transform.rotation);
+        Pose hoyo = anterior;
+        if (nivel.recolocarHoyo &&
+            espacio.GetHolePose(nivel.distanciaMinima, out Pose nuevo, anterior.position))
             hoyo = nuevo;
 
         if (nivel.piezas != null)

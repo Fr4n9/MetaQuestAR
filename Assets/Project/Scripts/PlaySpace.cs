@@ -22,6 +22,8 @@ public class PlaySpace : MonoBehaviour
     readonly List<Vector3> _libres = new();
     readonly List<Vector3> _ocupados = new();
     readonly List<Vector3> _slots = new();
+    public bool TieneHoyo => _hayHoyo;
+    public Pose PoseHoyo => new Pose(_hoyo, MirarEnPlanta(_hoyo, cabeza.position));
 
     static readonly MRUKAnchor.SceneLabels Volumenes =
         MRUKAnchor.SceneLabels.WALL_FACE | MRUKAnchor.SceneLabels.INNER_WALL_FACE |
@@ -90,7 +92,7 @@ public class PlaySpace : MonoBehaviour
         return true;
     }
 
-    public bool GetHolePose(float distanciaMinimaHoyo, out Pose pose)
+    public bool GetHolePose(float distanciaMinimaHoyo, out Pose pose, Vector3 lejosDe = default)
     {
         pose = default;
         _libres.Clear();
