@@ -10,8 +10,14 @@ public class Partida : MonoBehaviour
     int _golpes;
     int _nivel = 1;
     bool _reset;
+    float _tiempoLenta;
 
     public CargadorNiveles cargador;
+
+    void Awake()
+    {
+        if (bola) bola.isKinematic = true;
+    }
 
     public void Colocar(Vector3 salida, Pose hoyo, int nivel)
     {
@@ -19,7 +25,10 @@ public class Partida : MonoBehaviour
         _nivel = nivel;
         _golpes = 0;
         transform.SetPositionAndRotation(hoyo.position + Vector3.up * 0.02f, hoyo.rotation);
+        if (bola)
+            bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
         _reset = true;
+        _tiempoLenta = 0f;
         Refrescar();
     }
 
@@ -27,6 +36,7 @@ public class Partida : MonoBehaviour
     public void SumarGolpe()
     {
         _golpes++;
+        _tiempoLenta = 0f;
         Refrescar();
     }
 
@@ -39,11 +49,43 @@ public class Partida : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (!_reset || !bola) return;
-        _reset = false;
-        bola.linearVelocity = Vector3.zero;
-        bola.angularVelocity = Vector3.zero;
-        bola.MovePosition(_salida);
+        if (!bola) return;
+
+        if (_reset)
+        {
+            _reset = false;
+            var interp = bola.interpolation;
+            bola.interpolation = RigidbodyInterpolation.None;
+            bola.isKinematic = false;
+            bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
+            bola.position = _salida;
+            bola.rotation = Quaternion.identity;
+            bola.linearVelocity = Vector3.zero;
+            bola.angularVelocity = Vector3.zero;
+            Physics.SyncTransforms();
+            bola.Sleep();
+            bola.interpolation = interp;
+            return;
+        }
+
+        if (bola.isKinematic || bola.IsSleeping()) return;
+
+        Vector3 vel = bola.linearVelocity;
+        if (Mathf.Abs(vel.y) < 0.02f && vel.sqrMagnitude < 0.0009f && bola.angularVelocity.sqrMagnitude < 0.09f)
+        {
+            _tiempoLenta += Time.fixedDeltaTime;
+            if (_tiempoLenta >= 0.25f)
+            {
+                bola.linearVelocity = Vector3.zero;
+                bola.angularVelocity = Vector3.zero;
+                bola.Sleep();
+                _tiempoLenta = 0f;
+            }
+        }
+        else
+        {
+            _tiempoLenta = 0f;
+        }
     }
 
     void Refrescar()

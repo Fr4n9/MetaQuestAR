@@ -28,7 +28,8 @@ public class RoomColliders : MonoBehaviour
             else if (Tiene(ancla, MRUKAnchor.SceneLabels.TABLE)
                   || Tiene(ancla, MRUKAnchor.SceneLabels.COUCH)
                   || Tiene(ancla, MRUKAnchor.SceneLabels.BED)
-                  || Tiene(ancla, MRUKAnchor.SceneLabels.STORAGE))
+                  || Tiene(ancla, MRUKAnchor.SceneLabels.STORAGE)
+                  || Tiene(ancla, MRUKAnchor.SceneLabels.OTHER))
                 CrearCaja(ancla, mueble);
         }
     }
@@ -38,12 +39,23 @@ public class RoomColliders : MonoBehaviour
         if (!ancla.PlaneRect.HasValue) return;
 
         var rect = ancla.PlaneRect.Value;
+        Vector3 centroMundo = ancla.transform.TransformPoint(new Vector3(rect.center.x, rect.center.y, 0f));
+
+        Vector3 ejeX = Vector3.ProjectOnPlane(ancla.transform.right, Vector3.up);
+        if (ejeX.sqrMagnitude < 0.001f) ejeX = Vector3.right;
+        else ejeX.Normalize();
+        Vector3 ejeZ = Vector3.Cross(ejeX, Vector3.up).normalized;
+
+        const float grosor = 0.04f;
         var go = new GameObject("ColliderSuelo");
-        go.transform.SetParent(ancla.transform, false);
-        go.transform.localPosition = new Vector3(rect.center.x, rect.center.y, -0.01f);
+        go.transform.SetParent(ancla.transform, true);
+        go.transform.SetPositionAndRotation(
+            centroMundo - Vector3.up * (grosor * 0.5f),
+            Quaternion.LookRotation(ejeZ, Vector3.up));
+        go.transform.localScale = Vector3.one;
 
         var caja = go.AddComponent<BoxCollider>();
-        caja.size = new Vector3(rect.width, rect.height, 0.02f);
+        caja.size = new Vector3(rect.width, grosor, rect.height);
         caja.material = suelo;
     }
 
@@ -69,18 +81,33 @@ public class RoomColliders : MonoBehaviour
 
     void CrearCaja(MRUKAnchor ancla, PhysicsMaterial material)
     {
-        if (!ancla.VolumeBounds.HasValue) return;
+        if (ancla.VolumeBounds.HasValue)
+        {
+            var volumen = ancla.VolumeBounds.Value;
+            var go = new GameObject("Collider" + ancla.Label);
+            go.transform.SetParent(ancla.transform, false);
+            go.transform.localPosition = volumen.center;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
 
-        var volumen = ancla.VolumeBounds.Value;
-        var go = new GameObject("Collider" + ancla.Label);
-        go.transform.SetParent(ancla.transform, false);
-        go.transform.localPosition = volumen.center;
-        go.transform.localRotation = Quaternion.identity;
-        go.transform.localScale = Vector3.one;
+            var caja = go.AddComponent<BoxCollider>();
+            caja.size = volumen.size;
+            caja.material = material;
+            return;
+        }
 
-        var caja = go.AddComponent<BoxCollider>();
-        caja.size = volumen.size;
-        caja.material = material;
+        if (!ancla.PlaneRect.HasValue) return;
+
+        var rect = ancla.PlaneRect.Value;
+        var plano = new GameObject("Collider" + ancla.Label);
+        plano.transform.SetParent(ancla.transform, false);
+        plano.transform.localPosition = new Vector3(rect.center.x, rect.center.y, 0f);
+        plano.transform.localRotation = Quaternion.identity;
+        plano.transform.localScale = Vector3.one;
+
+        var cajaPlano = plano.AddComponent<BoxCollider>();
+        cajaPlano.size = new Vector3(rect.width, rect.height, 0.05f);
+        cajaPlano.material = material;
     }
 
     static bool Tiene(MRUKAnchor ancla, MRUKAnchor.SceneLabels etiqueta)

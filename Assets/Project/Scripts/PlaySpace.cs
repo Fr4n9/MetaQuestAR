@@ -13,6 +13,7 @@ public class PlaySpace : MonoBehaviour
     public Vector3 tamanoDePrueba = new Vector3(0.8f, 0.25f, 0.15f);
     public Partida partida;
     public CargadorNiveles cargador;
+    public Transform palo;
 
     MRUKRoom _sala;
     bool _hayHoyo;
@@ -25,11 +26,10 @@ public class PlaySpace : MonoBehaviour
     public bool TieneHoyo => _hayHoyo;
     public Pose PoseHoyo => new Pose(_hoyo, MirarEnPlanta(_hoyo, cabeza.position));
 
-    static readonly MRUKAnchor.SceneLabels Volumenes =
-        MRUKAnchor.SceneLabels.WALL_FACE | MRUKAnchor.SceneLabels.INNER_WALL_FACE |
-        MRUKAnchor.SceneLabels.INVISIBLE_WALL_FACE | MRUKAnchor.SceneLabels.TABLE |
-        MRUKAnchor.SceneLabels.COUCH | MRUKAnchor.SceneLabels.BED |
-        MRUKAnchor.SceneLabels.STORAGE;
+    static readonly MRUKAnchor.SceneLabels Muebles =
+        MRUKAnchor.SceneLabels.TABLE | MRUKAnchor.SceneLabels.COUCH |
+        MRUKAnchor.SceneLabels.BED | MRUKAnchor.SceneLabels.STORAGE |
+        MRUKAnchor.SceneLabels.OTHER;
 
     static readonly MRUKAnchor.SceneLabels Planos =
         MRUKAnchor.SceneLabels.WALL_FACE | MRUKAnchor.SceneLabels.INNER_WALL_FACE |
@@ -48,11 +48,53 @@ public class PlaySpace : MonoBehaviour
             var ojo = GameObject.Find("CenterEyeAnchor");
             if (ojo) cabeza = ojo.transform;
         }
-        _sala = MRUK.Instance.Rooms.Count > 0 ? MRUK.Instance.Rooms[0] : null;
+        _sala = MRUK.Instance.GetCurrentRoom();
+        if (_sala == null && MRUK.Instance.Rooms.Count > 0)
+            _sala = MRUK.Instance.Rooms[0];
+
+        if (_sala == null)
+        {
+            Debug.LogWarning("[PlaySpace] MRUK no cargó ninguna sala (Rooms=0). Revisa Space Setup y permisos en Quest 3.");
+            if (partida && partida.cartel)
+                partida.cartel.text = "Sin sala MRUK\nHaz Space Setup";
+            return;
+        }
+
         if (cabeza)
+        {
             GetHolePose(distanciaMinima, out _, cabeza.position);
+            ColocarPaloCerca();
+        }
+
+        Debug.Log($"[PlaySpace] Sala '{_sala.name}' ({_sala.Anchors.Count} anclas): {_libres.Count} libres, {_ocupados.Count} ocupados.");
+
+        if (_libres.Count == 0 && partida && partida.cartel)
+            partida.cartel.text = $"Sin espacio libre\n(0 / {_ocupados.Count})";
 
         if (cargador) cargador.Empezar();
+    }
+
+    void ColocarPaloCerca()
+    {
+        if (!palo)
+        {
+            var golpe = FindFirstObjectByType<GolpePalo>();
+            if (golpe && golpe.transform.parent)
+                palo = golpe.transform.parent;
+        }
+        if (!palo || !cabeza) return;
+
+        Vector3 frente = FrenteHorizontal();
+        Vector3 derecha = Vector3.Cross(Vector3.up, frente).normalized;
+        Vector3 destino = cabeza.position + frente * 0.55f + derecha * 0.35f;
+        float sueloY = AlturaSuelo(0f);
+
+        Vector3 offsetXZ = Vector3.zero;
+        var caja = palo.GetComponent<BoxCollider>();
+        if (caja) offsetXZ = new Vector3(caja.center.x, 0f, caja.center.z);
+
+        palo.rotation = Quaternion.identity;
+        palo.position = new Vector3(destino.x, sueloY + 0.05f, destino.z) - palo.TransformVector(offsetXZ);
     }
 
     public bool IsFree(Bounds volumen)
@@ -66,12 +108,17 @@ public class PlaySpace : MonoBehaviour
             if (!EnAlgunSuelo(punto)) return false;
         }
 
+        float sueloY = AlturaSuelo(volumen.min.y);
+
         foreach (var ancla in _sala.Anchors)
         {
-            if (ancla.VolumeBounds.HasValue && ancla.HasAnyLabel(Volumenes))
+            if (ancla.HasAnyLabel(Muebles))
             {
-                if (BoundsMundo(ancla, margen).Intersects(volumen))
-                    return false;
+                foreach (var punto in puntos)
+                {
+                    if (ProyectaEnMueble(ancla, punto, sueloY, margen))
+                        return false;
+                }
             }
 
             if (!ancla.HasAnyLabel(Planos) || ancla.PlaneBoundary2D.Count == 0)
@@ -101,6 +148,7 @@ public class PlaySpace : MonoBehaviour
         {
             if (!suelo.PlaneRect.HasValue) continue;
             var rect = suelo.PlaneRect.Value;
+            float alturaNivelada = suelo.transform.TransformPoint(new Vector3(rect.center.x, rect.center.y, 0f)).y;
 
             for (float x = rect.xMin; x <= rect.xMax; x += pasoRejilla)
             {
@@ -109,6 +157,7 @@ public class PlaySpace : MonoBehaviour
                     if (!suelo.IsPositionInBoundary(new Vector2(x, y))) continue;
 
                     Vector3 mundo = suelo.transform.TransformPoint(new Vector3(x, y, 0f));
+                    mundo.y = alturaNivelada;
                     var caja = new Bounds(mundo + Vector3.up * (tamanoHoyo.y * 0.5f), tamanoHoyo);
                     if (IsFree(caja))
                         _libres.Add(mundo);
@@ -121,36 +170,63 @@ public class PlaySpace : MonoBehaviour
         if (_libres.Count == 0) return false;
 
         var mancha = Mancha(IndiceCercano(cabeza.position));
-        float mejorLejos = -1f;
-        float mejorCabeza = -1f;
-        Vector3 elegidoLejos = Vector3.zero;
-        Vector3 elegidoCabeza = Vector3.zero;
-        bool hayLejos = false;
+        Vector3 frente = FrenteHorizontal();
+
+        float mejorLejosDelante = -1f;
+        float mejorLejos360 = -1f;
+        float mejorCabezaDelante = -1f;
+        float mejorCabeza360 = -1f;
+        Vector3 elegidoLejosDelante = Vector3.zero;
+        Vector3 elegidoLejos360 = Vector3.zero;
+        Vector3 elegidoCabezaDelante = Vector3.zero;
+        Vector3 elegidoCabeza360 = Vector3.zero;
+        bool hayLejosDelante = false;
+        bool hayLejos360 = false;
+        bool hayCabezaDelante = false;
 
         for (int i = 0; i < _libres.Count; i++)
         {
             if (!mancha[i]) continue;
 
             Vector3 mundo = _libres[i];
-            float desdeCabeza = DistanciaHorizontal(cabeza.position, mundo);
-            if (desdeCabeza > mejorCabeza)
+            Vector3 delta = mundo - cabeza.position;
+            delta.y = 0f;
+            float desdeCabeza = delta.magnitude;
+            bool delante = desdeCabeza > 0.001f && Vector3.Dot(frente, delta / desdeCabeza) > 0.25f;
+
+            if (desdeCabeza > mejorCabeza360)
             {
-                mejorCabeza = desdeCabeza;
-                elegidoCabeza = mundo;
+                mejorCabeza360 = desdeCabeza;
+                elegidoCabeza360 = mundo;
+            }
+            if (delante && desdeCabeza > mejorCabezaDelante)
+            {
+                mejorCabezaDelante = desdeCabeza;
+                elegidoCabezaDelante = mundo;
+                hayCabezaDelante = true;
             }
 
             if (desdeCabeza < distanciaMinimaHoyo) continue;
 
             float desdeReferencia = DistanciaHorizontal(lejosDe, mundo);
-            if (desdeReferencia > mejorLejos)
+            if (delante && desdeReferencia > mejorLejosDelante)
             {
-                mejorLejos = desdeReferencia;
-                elegidoLejos = mundo;
-                hayLejos = true;
+                mejorLejosDelante = desdeReferencia;
+                elegidoLejosDelante = mundo;
+                hayLejosDelante = true;
+            }
+            if (desdeReferencia > mejorLejos360)
+            {
+                mejorLejos360 = desdeReferencia;
+                elegidoLejos360 = mundo;
+                hayLejos360 = true;
             }
         }
 
-        Vector3 mejor = hayLejos ? elegidoLejos : elegidoCabeza;
+        Vector3 mejor = hayLejosDelante ? elegidoLejosDelante
+            : hayLejos360 ? elegidoLejos360
+            : hayCabezaDelante ? elegidoCabezaDelante
+            : elegidoCabeza360;
         float distanciaFinal = DistanciaHorizontal(cabeza.position, mejor);
         if (distanciaFinal < distanciaMinimaHoyo)
             Debug.LogWarning($"Hoyo a {distanciaFinal:0.00} m, por debajo de {distanciaMinimaHoyo:0.00} m.");
@@ -160,6 +236,12 @@ public class PlaySpace : MonoBehaviour
         pose = new Pose(mejor, MirarEnPlanta(mejor, cabeza.position));
         MostrarHoyo(mejor);
         return true;
+    }
+
+    Vector3 FrenteHorizontal()
+    {
+        Vector3 frente = Vector3.ProjectOnPlane(cabeza.forward, Vector3.up);
+        return frente.sqrMagnitude > 0.001f ? frente.normalized : Vector3.forward;
     }
 
     bool[] Mancha(int origen)
@@ -190,23 +272,91 @@ public class PlaySpace : MonoBehaviour
     public bool GetSpawnPose(out Pose pose)
     {
         pose = default;
-        if (!cabeza || _libres.Count == 0) return false;
+        if (!cabeza || _sala == null) return false;
 
-        float mejor = float.MaxValue;
-        Vector3 elegido = _libres[0];
-        foreach (var punto in _libres)
+        Vector3 frente = FrenteHorizontal();
+        float radioBola = RadioBola();
+        Vector3 tamanoBola = new Vector3(radioBola * 2.2f, radioBola * 2f, radioBola * 2.2f);
+
+        float[] distancias = { 0.65f, 0.55f, 0.75f, 0.45f, 0.85f };
+        float[] angulos = { 0f, 15f, -15f, 30f, -30f, 45f, -45f };
+
+        foreach (float angulo in angulos)
         {
-            float distancia = DistanciaHorizontal(cabeza.position, punto);
-            if (distancia < 0.35f) continue;
-            if (distancia < mejor)
+            Vector3 dir = Quaternion.Euler(0f, angulo, 0f) * frente;
+            foreach (float dist in distancias)
             {
-                mejor = distancia;
-                elegido = punto;
+                Vector3 candidato = ProyectarAlSuelo(cabeza.position + dir * dist);
+                var caja = new Bounds(candidato + Vector3.up * radioBola, tamanoBola);
+                if (IsFree(caja))
+                {
+                    pose = new Pose(candidato + Vector3.up * (radioBola + 0.005f), Quaternion.identity);
+                    return true;
+                }
             }
         }
 
-        pose = new Pose(elegido + Vector3.up * 0.02f, Quaternion.identity);
+        if (_libres.Count == 0)
+        {
+            Vector3 fallback = ProyectarAlSuelo(cabeza.position + frente * 0.6f);
+            pose = new Pose(fallback + Vector3.up * (radioBola + 0.005f), Quaternion.identity);
+            return true;
+        }
+
+        var mancha = Mancha(IndiceCercano(cabeza.position));
+        Vector3 objetivo = cabeza.position + frente * 0.65f;
+
+        float mejorDelante = float.MaxValue;
+        float mejor360 = float.MaxValue;
+        Vector3 elegidoDelante = _libres[0];
+        Vector3 elegido360 = _libres[0];
+        bool hayDelante = false;
+
+        for (int i = 0; i < _libres.Count; i++)
+        {
+            Vector3 punto = _libres[i];
+            Vector3 delta = punto - cabeza.position;
+            delta.y = 0f;
+            float distancia = delta.magnitude;
+            if (distancia < 0.35f) continue;
+
+            if (distancia < mejor360)
+            {
+                mejor360 = distancia;
+                elegido360 = punto;
+            }
+
+            if (!mancha[i]) continue;
+
+            float dot = Vector3.Dot(frente, delta / distancia);
+            float distObjetivo = DistanciaHorizontal(objetivo, punto);
+
+            if (dot > 0.25f && distObjetivo < mejorDelante)
+            {
+                mejorDelante = distObjetivo;
+                elegidoDelante = punto;
+                hayDelante = true;
+            }
+        }
+
+        Vector3 elegido = hayDelante ? elegidoDelante : elegido360;
+        pose = new Pose(elegido + Vector3.up * (radioBola + 0.005f), Quaternion.identity);
         return true;
+    }
+
+    float RadioBola()
+    {
+        if (partida && partida.bola)
+        {
+            var esfera = partida.bola.GetComponent<SphereCollider>();
+            if (esfera)
+            {
+                Vector3 escala = partida.bola.transform.lossyScale;
+                float maxEscala = Mathf.Max(Mathf.Abs(escala.x), Mathf.Abs(escala.y), Mathf.Abs(escala.z));
+                return esfera.radius * maxEscala;
+            }
+        }
+        return 0.05f;
     }
 
     public void ConstruirCamino(Vector3 desde, Vector3 hasta)
@@ -372,6 +522,11 @@ public class PlaySpace : MonoBehaviour
         {
             Vector3 local = suelo.transform.InverseTransformPoint(mundo);
             Vector3 enPlano = suelo.transform.TransformPoint(new Vector3(local.x, local.y, 0f));
+            if (suelo.PlaneRect.HasValue)
+            {
+                var rect = suelo.PlaneRect.Value;
+                enPlano.y = suelo.transform.TransformPoint(new Vector3(rect.center.x, rect.center.y, 0f)).y;
+            }
             float distancia = (enPlano - mundo).sqrMagnitude;
             if (distancia < mejor)
             {
@@ -382,21 +537,66 @@ public class PlaySpace : MonoBehaviour
         return elegido;
     }
 
-    static Bounds BoundsMundo(MRUKAnchor ancla, float margenExtra)
+    float AlturaSuelo(float fallback)
     {
-        var local = ancla.VolumeBounds.Value;
-        var mundo = new Bounds(ancla.transform.TransformPoint(local.center), Vector3.zero);
-        Vector3 e = local.extents;
-        for (int i = 0; i < 8; i++)
+        float altura = float.PositiveInfinity;
+        foreach (var suelo in _sala.FloorAnchors)
+            altura = Mathf.Min(altura, suelo.transform.position.y);
+        return float.IsPositiveInfinity(altura) ? fallback : altura;
+    }
+
+    static bool ProyectaEnMueble(MRUKAnchor ancla, Vector3 punto, float sueloY, float margenExtra)
+    {
+        Vector3 origenMundo = new Vector3(punto.x, sueloY - 0.5f, punto.z);
+        Vector3 p0 = ancla.transform.InverseTransformPoint(origenMundo);
+        Vector3 p1 = ancla.transform.InverseTransformPoint(origenMundo + Vector3.up);
+        Vector3 delta = p1 - p0;
+        float len = delta.magnitude;
+        if (len < 1e-5f) return false;
+        Vector3 dirLocal = delta / len;
+
+        if (ancla.VolumeBounds.HasValue)
         {
-            var esquina = local.center + new Vector3(
-                (i & 1) == 0 ? -e.x : e.x,
-                (i & 2) == 0 ? -e.y : e.y,
-                (i & 4) == 0 ? -e.z : e.z);
-            mundo.Encapsulate(ancla.transform.TransformPoint(esquina));
+            Bounds b = ancla.VolumeBounds.Value;
+            b.Expand(margenExtra * 2f);
+            Ray rayo = new Ray(p0, dirLocal);
+            if (b.IntersectRay(rayo, out float dist))
+            {
+                Vector3 impactoMundo = ancla.transform.TransformPoint(rayo.GetPoint(dist));
+                if (impactoMundo.y <= sueloY + 1.8f)
+                    return true;
+            }
+            return false;
         }
-        mundo.Expand(margenExtra * 2f);
-        return mundo;
+
+        if (ancla.PlaneRect.HasValue)
+        {
+            var rect = ancla.PlaneRect.Value;
+            if (Mathf.Abs(dirLocal.z) > 0.05f)
+            {
+                float t = -p0.z / dirLocal.z;
+                if (t >= 0f)
+                {
+                    Vector3 hit = p0 + dirLocal * t;
+                    if (hit.x >= rect.xMin - margenExtra && hit.x <= rect.xMax + margenExtra &&
+                        hit.y >= rect.yMin - margenExtra && hit.y <= rect.yMax + margenExtra)
+                    {
+                        Vector3 hitMundo = ancla.transform.TransformPoint(hit);
+                        if (hitMundo.y <= sueloY + 1.8f)
+                            return true;
+                    }
+                }
+            }
+            else
+            {
+                Vector3 local = ancla.transform.InverseTransformPoint(punto);
+                if (Mathf.Abs(local.z) <= margenExtra &&
+                    local.x >= rect.xMin - margenExtra && local.x <= rect.xMax + margenExtra)
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     static Vector3[] PuntosBajos(Bounds volumen)

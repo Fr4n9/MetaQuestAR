@@ -8,16 +8,30 @@ public class GolpePalo : MonoBehaviour
     public float enfriamiento = 0.2f;
 
     Vector3 _anterior;
+    Vector3 _velocidad;
     float _proxima;
 
-    void Start()
+    void OnEnable()
     {
         _anterior = transform.position;
+        _velocidad = Vector3.zero;
     }
 
-    void Update()
+    void LateUpdate()
     {
+        float dt = Time.deltaTime;
+        if (dt <= 0.0001f) return;
+
+        Vector3 instantanea = (transform.position - _anterior) / dt;
         _anterior = transform.position;
+
+        if (instantanea.magnitude > 20f)
+        {
+            _velocidad = Vector3.zero;
+            return;
+        }
+
+        _velocidad = Vector3.Lerp(_velocidad, instantanea, 0.6f);
     }
 
     void OnTriggerEnter(Collider otro)
@@ -28,8 +42,7 @@ public class GolpePalo : MonoBehaviour
         var cuerpo = otro.attachedRigidbody;
         if (!cuerpo) return;
 
-        float dt = Mathf.Max(Time.deltaTime, 0.0001f);
-        Vector3 velocidad = (transform.position - _anterior) / dt;
+        Vector3 velocidad = _velocidad;
         if (velocidad.magnitude < velocidadMinima) return;
 
         velocidad = Vector3.ClampMagnitude(velocidad, velocidadMaxima);

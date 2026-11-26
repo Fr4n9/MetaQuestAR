@@ -394,7 +394,7 @@ MonoBehaviour:
   m_symmetricProjection: 0
   m_optimizeMultiviewRenderRegions: 0
   m_multiviewRenderRegionsOptimizationMode: 0
-  m_hasMigratedMultiviewRenderRegionSetting: 0
+  m_hasMigratedMultiviewRenderRegionSetting: 1
   m_foveatedRenderingApi: 1
   m_useOpenXRPredictedTime: 1
 --- !u!114 &-6516400402793927349
@@ -502,38 +502,38 @@ MonoBehaviour:
   m_Name: Standalone
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.OpenXRSettings
   features:
-  - {fileID: 4516528133146713462}
-  - {fileID: -4934290333286637993}
-  - {fileID: -2869025235343360934}
-  - {fileID: 772246538480440618}
-  - {fileID: 3728545863982552041}
-  - {fileID: -796886024070294357}
-  - {fileID: -7568470458504582301}
-  - {fileID: 899686295359530123}
-  - {fileID: -4070616249999050455}
-  - {fileID: -1339082691706716402}
-  - {fileID: 1688883415585256408}
-  - {fileID: 8693554553919018390}
-  - {fileID: -7904305739910612100}
-  - {fileID: -2452866421464970658}
-  - {fileID: -6894513500649183274}
-  - {fileID: -3139118188980500595}
-  - {fileID: -7878106684057686582}
   - {fileID: -321481961420397750}
-  - {fileID: -2201108680600659685}
-  - {fileID: 4149939977232928233}
-  - {fileID: -919365745934309386}
-  - {fileID: 2064971925990319779}
-  - {fileID: -1804785092772261922}
+  - {fileID: -2869025235343360934}
+  - {fileID: -796886024070294357}
   - {fileID: 3638762461823149401}
-  - {fileID: -8622743524772213329}
-  - {fileID: -9116044913494403618}
-  - {fileID: 6918605551810757873}
-  - {fileID: -8591995873695050120}
-  - {fileID: 1300181405257167223}
-  - {fileID: -8660443511705328711}
   - {fileID: -6870597631160979438}
+  - {fileID: -8622743524772213329}
+  - {fileID: -7878106684057686582}
+  - {fileID: 1688883415585256408}
+  - {fileID: -919365745934309386}
+  - {fileID: 8693554553919018390}
+  - {fileID: -4070616249999050455}
+  - {fileID: 3728545863982552041}
+  - {fileID: -2201108680600659685}
+  - {fileID: -6894513500649183274}
   - {fileID: -1344295687074224228}
+  - {fileID: 2064971925990319779}
+  - {fileID: -7568470458504582301}
+  - {fileID: -1339082691706716402}
+  - {fileID: -9116044913494403618}
+  - {fileID: -8591995873695050120}
+  - {fileID: -8660443511705328711}
+  - {fileID: 6918605551810757873}
+  - {fileID: 4149939977232928233}
+  - {fileID: -3139118188980500595}
+  - {fileID: -4934290333286637993}
+  - {fileID: 772246538480440618}
+  - {fileID: 1300181405257167223}
+  - {fileID: -2452866421464970658}
+  - {fileID: 4516528133146713462}
+  - {fileID: -7904305739910612100}
+  - {fileID: 899686295359530123}
+  - {fileID: -1804785092772261922}
   customLoaderName: 
   m_renderMode: 1
   m_latencyOptimization: 0
@@ -546,7 +546,7 @@ MonoBehaviour:
   m_symmetricProjection: 0
   m_optimizeMultiviewRenderRegions: 0
   m_multiviewRenderRegionsOptimizationMode: 0
-  m_hasMigratedMultiviewRenderRegionSetting: 0
+  m_hasMigratedMultiviewRenderRegionSetting: 1
   m_foveatedRenderingApi: 1
   m_useOpenXRPredictedTime: 1
 --- !u!114 &-4070616249999050455
@@ -618,7 +618,7 @@ MonoBehaviour:
   lateLatchingDebug: 0
   optimizeMultiviewRenderRegions: 0
   m_multiviewRenderRegionsOptimizationMode: 0
-  m_hasMigratedMultiviewRenderRegions: 0
+  m_hasMigratedMultiviewRenderRegions: 1
   spacewarpMotionVectorTextureFormat: 0
 --- !u!114 &-3323372433388440321
 MonoBehaviour:
@@ -926,7 +926,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: feeef8d85de8db242bdda70cc7ff5acd, type: 3}
   m_Name: OculusTouchControllerProfile Standalone
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.Features.Interactions.OculusTouchControllerProfile
-  m_enabled: 0
+  m_enabled: 1
   nameUi: Oculus Touch Controller Profile
   version: 0.0.1
   featureIdInternal: com.unity.openxr.feature.input.oculustouch
@@ -1006,7 +1006,7 @@ MonoBehaviour:
   m_symmetricProjection: 0
   m_optimizeMultiviewRenderRegions: 0
   m_multiviewRenderRegionsOptimizationMode: 0
-  m_hasMigratedMultiviewRenderRegionSetting: 0
+  m_hasMigratedMultiviewRenderRegionSetting: 1
   m_foveatedRenderingApi: 1
   m_useOpenXRPredictedTime: 1
 --- !u!114 &1300181405257167223
