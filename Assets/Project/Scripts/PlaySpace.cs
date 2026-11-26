@@ -18,7 +18,6 @@ public class PlaySpace : MonoBehaviour
     MRUKRoom _sala;
     bool _hayHoyo;
     Vector3 _hoyo;
-    GameObject _marcador;
     readonly List<Vector3> _libres = new();
     readonly List<Vector3> _ocupados = new();
     readonly List<Vector3> _slots = new();
@@ -236,7 +235,6 @@ public class PlaySpace : MonoBehaviour
         _hoyo = mejor;
         _hayHoyo = true;
         pose = new Pose(mejor, MirarEnPlanta(mejor, cabeza.position));
-        MostrarHoyo(mejor);
         return true;
     }
 
@@ -485,18 +483,111 @@ public class PlaySpace : MonoBehaviour
         return resultado;
     }
 
-    void MostrarHoyo(Vector3 posicion)
+    public void CalcularCamino(Vector3 desde, Vector3 hasta, List<Vector3> destino)
     {
-        if (!_marcador)
+        destino.Clear();
+        if (_sala == null) return;
+
+        Vector3 inicio = ProyectarAlSuelo(desde);
+        Vector3 fin = ProyectarAlSuelo(hasta);
+
+        if (LineaLibre(inicio, fin))
         {
-            _marcador = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            _marcador.name = "MarcadorHoyo";
-            Destroy(_marcador.GetComponent<Collider>());
-            _marcador.transform.localScale = Vector3.one * 0.12f;
+            destino.Add(inicio);
+            destino.Add(fin);
+            return;
         }
 
-        _marcador.transform.position = posicion + Vector3.up * 0.06f;
+        if (_libres.Count == 0)
+        {
+            destino.Add(inicio);
+            destino.Add(fin);
+            return;
+        }
+
+        int origen = IndiceCercano(inicio);
+        int meta = IndiceCercano(fin);
+        var previo = new int[_libres.Count];
+        var visto = new bool[_libres.Count];
+        var cola = new Queue<int>();
+
+        for (int i = 0; i < previo.Length; i++) previo[i] = -1;
+        cola.Enqueue(origen);
+        visto[origen] = true;
+        previo[origen] = origen;
+
+        float alcance = pasoRejilla * 1.6f;
+        float alcance2 = alcance * alcance;
+
+        while (cola.Count > 0)
+        {
+            int actual = cola.Dequeue();
+            if (actual == meta) break;
+
+            for (int i = 0; i < _libres.Count; i++)
+            {
+                if (visto[i]) continue;
+                if ((_libres[i] - _libres[actual]).sqrMagnitude > alcance2) continue;
+                visto[i] = true;
+                previo[i] = actual;
+                cola.Enqueue(i);
+            }
+        }
+
+        if (!visto[meta])
+        {
+            destino.Add(inicio);
+            destino.Add(fin);
+            return;
+        }
+
+        var crudo = new List<Vector3>();
+        var pila = new Stack<Vector3>();
+        for (int i = meta; i != origen; i = previo[i])
+            pila.Push(_libres[i]);
+        pila.Push(_libres[origen]);
+        while (pila.Count > 0)
+            crudo.Add(pila.Pop());
+
+        crudo[0] = inicio;
+        crudo[crudo.Count - 1] = fin;
+
+        destino.Add(crudo[0]);
+        int cursor = 0;
+        while (cursor < crudo.Count - 1)
+        {
+            int siguiente = cursor + 1;
+            for (int j = crudo.Count - 1; j > cursor + 1; j--)
+            {
+                if (LineaLibre(crudo[cursor], crudo[j]))
+                {
+                    siguiente = j;
+                    break;
+                }
+            }
+            destino.Add(crudo[siguiente]);
+            cursor = siguiente;
+        }
     }
+
+    bool LineaLibre(Vector3 a, Vector3 b)
+    {
+        float dist = DistanciaHorizontal(a, b);
+        if (dist < 0.05f) return true;
+
+        int pasos = Mathf.Max(2, Mathf.CeilToInt(dist / 0.15f));
+        Vector3 tamano = new Vector3(0.16f, 0.08f, 0.16f);
+        for (int i = 1; i < pasos; i++)
+        {
+            float t = (float)i / pasos;
+            Vector3 p = Vector3.Lerp(a, b, t);
+            if (!IsFree(new Bounds(p + Vector3.up * 0.05f, tamano)))
+                return false;
+        }
+        return true;
+    }
+
+    public float AlturaTechoPublica() => AlturaTecho();
 
     public void MostrarSlots(List<Pose> poses)
     {

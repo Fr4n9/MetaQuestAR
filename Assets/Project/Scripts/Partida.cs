@@ -16,6 +16,7 @@ public class Partida : MonoBehaviour
     float _tiempoLenta;
 
     public CargadorNiveles cargador;
+    public bool EnTransicion => _enTransicion;
 
     void Awake()
     {

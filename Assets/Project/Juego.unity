@@ -3214,6 +3214,7 @@ GameObject:
   - component: {fileID: 2053998782}
   - component: {fileID: 2053998784}
   - component: {fileID: 2053998785}
+  - component: {fileID: 2053998786}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -3288,6 +3289,30 @@ MonoBehaviour:
   partida: {fileID: 1721968564}
   velocidad: 2
   velocidadMaxima: 3
+--- !u!114 &2053998786
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5a8c26d3f748b1e2c956a0d8f34b756, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuiaVisual
+  espacio: {fileID: 2053998784}
+  partida: {fileID: 1721968564}
+  materialCamino: {fileID: 2100000, guid: b2d5f93a0c415e8b9f623d7a5c01e423, type: 2}
+  materialHaz: {fileID: 2100000, guid: d4f7b15c2e637a0d1b845f9c7e23a645, type: 2}
+  anchoCamino: 0.16
+  alturaSobreSuelo: 0.016
+  margenDesdeBola: 0.14
+  margenHastaHoyo: 0.16
+  intervaloActualizacion: 0.15
+  radioBaseHaz: 0.12
+  radioSuperiorHaz: 0.17
+  alturaHaz: 1.8
 --- !u!1001 &1549177411046993299
 PrefabInstance:
   m_ObjectHideFlags: 0
