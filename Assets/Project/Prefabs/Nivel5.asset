@@ -18,6 +18,7 @@ MonoBehaviour:
   piezas:
   - prefab: {fileID: 475899623238675624, guid: 16063cf1dd347064db99b07cc182fb6d, type: 3}
     tamano: {x: 0.5, y: 0.3, z: 0.9}
-    tamanoRecambio: {x: 1, y: 0.3, z: 1}
+    tamanoRecambio: {x: 0.5, y: 0.3, z: 0.9}
     recambio: {fileID: 770813251297454152, guid: 7f16da3b562b118418da3e6a3f3e174c, type: 3}
     colocacion: 0
+    sitio: 0

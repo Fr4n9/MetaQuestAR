@@ -49,10 +49,10 @@ public class CargadorNiveles : MonoBehaviour
         Pose anterior = espacio.TieneHoyo
             ? espacio.PoseHoyo
             : new Pose(transform.position, transform.rotation);
+        Vector3 referencia = nivel.recolocarHoyo ? anterior.position : espacio.cabeza.position;
         Pose hoyo = anterior;
 
-        if (nivel.recolocarHoyo &&
-            espacio.GetHolePose(nivel.distanciaMinima, out Pose nuevo, anterior.position))
+        if (espacio.GetHolePose(nivel.distanciaMinima, out Pose nuevo, referencia))
             hoyo = nuevo;
 
         bool haySalida = espacio.GetSpawnPose(out Pose salida);
@@ -67,15 +67,16 @@ public class CargadorNiveles : MonoBehaviour
         {
             foreach (var pieza in nivel.piezas)
             {
+                float lado = pieza.sitio == Sitio.Izquierda ? -0.6f : pieza.sitio == Sitio.Derecha ? 0.6f : 0f;
                 Vector3 huella = Huella(pieza.tamano, pieza.colocacion);
-                var sitios = espacio.GetSlots(1, huella, ocupados, cursor);
+                var sitios = espacio.GetSlots(1, huella, ocupados, cursor, lado);
                 var prefab = pieza.prefab;
                 var cajaPieza = huella;
 
                 if (sitios.Count == 0 && pieza.recambio)
                 {
                     huella = Huella(pieza.tamanoRecambio, pieza.colocacion);
-                    sitios = espacio.GetSlots(1, huella, ocupados, cursor);
+                    sitios = espacio.GetSlots(1, huella, ocupados, cursor, lado);
                     prefab = pieza.recambio;
                     cajaPieza = huella;
                 }
@@ -93,7 +94,8 @@ public class CargadorNiveles : MonoBehaviour
                     cajaPieza));
                 paraGizmos.Add(pose);
 
-                cursor += Mathf.Max(cajaPieza.x, cajaPieza.z) + 0.2f;
+                if (pieza.sitio == Sitio.EnElCamino)
+                    cursor += Mathf.Max(cajaPieza.x, cajaPieza.z) + 0.2f;
             }
         }
 

@@ -21,8 +21,10 @@ MonoBehaviour:
     tamanoRecambio: {x: 1, y: 0.3, z: 1}
     recambio: {fileID: 0}
     colocacion: 0
+    sitio: 1
   - prefab: {fileID: 5285658039178628939, guid: 3872846948871e540a641e81484d6893, type: 3}
     tamano: {x: 0.8, y: 0.2, z: 0.15}
     tamanoRecambio: {x: 1, y: 0.3, z: 1}
     recambio: {fileID: 0}
     colocacion: 0
+    sitio: 2

@@ -49,8 +49,8 @@ public class PlaySpace : MonoBehaviour
             if (ojo) cabeza = ojo.transform;
         }
         _sala = MRUK.Instance.Rooms.Count > 0 ? MRUK.Instance.Rooms[0] : null;
-        if (GetHolePose(distanciaMinima, out Pose hoyo))
-            MostrarHoyo(hoyo.position);
+        if (cabeza)
+            GetHolePose(distanciaMinima, out _, cabeza.position);
 
         if (cargador) cargador.Empezar();
     }
@@ -97,9 +97,6 @@ public class PlaySpace : MonoBehaviour
         _hayHoyo = false;
         if (_sala == null || !cabeza) return false;
 
-        float mejorDistancia = -1f;
-        Vector3 mejor = Vector3.zero;
-
         foreach (var suelo in _sala.FloorAnchors)
         {
             if (!suelo.PlaneRect.HasValue) continue;
@@ -114,31 +111,80 @@ public class PlaySpace : MonoBehaviour
                     Vector3 mundo = suelo.transform.TransformPoint(new Vector3(x, y, 0f));
                     var caja = new Bounds(mundo + Vector3.up * (tamanoHoyo.y * 0.5f), tamanoHoyo);
                     if (IsFree(caja))
-                    {
                         _libres.Add(mundo);
-                        float distancia = DistanciaHorizontal(cabeza.position, mundo);
-                        if (distancia > mejorDistancia)
-                        {
-                            mejorDistancia = distancia;
-                            mejor = mundo;
-                        }
-                    }
                     else
-                    {
                         _ocupados.Add(mundo);
-                    }
                 }
             }
         }
 
-        if (mejorDistancia < 0f) return false;
-        if (mejorDistancia < distanciaMinimaHoyo)
-            Debug.LogWarning($"Hoyo a {mejorDistancia:0.00} m, por debajo de {distanciaMinimaHoyo:0.00} m.");
+        if (_libres.Count == 0) return false;
+
+        var mancha = Mancha(IndiceCercano(cabeza.position));
+        float mejorLejos = -1f;
+        float mejorCabeza = -1f;
+        Vector3 elegidoLejos = Vector3.zero;
+        Vector3 elegidoCabeza = Vector3.zero;
+        bool hayLejos = false;
+
+        for (int i = 0; i < _libres.Count; i++)
+        {
+            if (!mancha[i]) continue;
+
+            Vector3 mundo = _libres[i];
+            float desdeCabeza = DistanciaHorizontal(cabeza.position, mundo);
+            if (desdeCabeza > mejorCabeza)
+            {
+                mejorCabeza = desdeCabeza;
+                elegidoCabeza = mundo;
+            }
+
+            if (desdeCabeza < distanciaMinimaHoyo) continue;
+
+            float desdeReferencia = DistanciaHorizontal(lejosDe, mundo);
+            if (desdeReferencia > mejorLejos)
+            {
+                mejorLejos = desdeReferencia;
+                elegidoLejos = mundo;
+                hayLejos = true;
+            }
+        }
+
+        Vector3 mejor = hayLejos ? elegidoLejos : elegidoCabeza;
+        float distanciaFinal = DistanciaHorizontal(cabeza.position, mejor);
+        if (distanciaFinal < distanciaMinimaHoyo)
+            Debug.LogWarning($"Hoyo a {distanciaFinal:0.00} m, por debajo de {distanciaMinimaHoyo:0.00} m.");
 
         _hoyo = mejor;
         _hayHoyo = true;
         pose = new Pose(mejor, MirarEnPlanta(mejor, cabeza.position));
+        MostrarHoyo(mejor);
         return true;
+    }
+
+    bool[] Mancha(int origen)
+    {
+        var visto = new bool[_libres.Count];
+        var cola = new Queue<int>();
+        visto[origen] = true;
+        cola.Enqueue(origen);
+
+        float alcance2 = pasoRejilla * 1.6f;
+        alcance2 *= alcance2;
+
+        while (cola.Count > 0)
+        {
+            int actual = cola.Dequeue();
+            for (int i = 0; i < _libres.Count; i++)
+            {
+                if (visto[i]) continue;
+                if ((_libres[i] - _libres[actual]).sqrMagnitude > alcance2) continue;
+                visto[i] = true;
+                cola.Enqueue(i);
+            }
+        }
+
+        return visto;
     }
 
     public bool GetSpawnPose(out Pose pose)
@@ -228,7 +274,7 @@ public class PlaySpace : MonoBehaviour
         return mejor;
     }
 
-    public List<Pose> GetSlots(int cantidad, Vector3 tamano, List<Bounds> ocupados = null, float desde = 0.4f)
+    public List<Pose> GetSlots(int cantidad, Vector3 tamano, List<Bounds> ocupados = null, float desde = 0.4f, float lado = 0f)
     {
         var resultado = new List<Pose>();
         if (_camino.Count < 2 || cantidad <= 0) return resultado;
@@ -248,13 +294,13 @@ public class PlaySpace : MonoBehaviour
             if (tramo < 0.001f) continue;
 
             Vector3 dir = delta / tramo;
+            Vector3 lateral = Vector3.Cross(Vector3.up, dir);
             for (float d = 0f; d < tramo && resultado.Count < cantidad; d += 0.3f)
             {
                 float distancia = recorrido + d;
                 if (distancia < desde || distancia > largo - 0.4f) continue;
 
-                Vector3 punto = ProyectarAlSuelo(a + dir * d);
-                Vector3 lateral = Vector3.Cross(Vector3.up, dir);
+                Vector3 punto = ProyectarAlSuelo(a + dir * d + lateral * lado);
                 Vector3 centro = punto + Vector3.up * (tamano.y * 0.5f);
                 var caja = new Bounds(centro, Vector3.zero);
                 Vector3 mediaLargo = dir * (tamano.z * 0.5f);
