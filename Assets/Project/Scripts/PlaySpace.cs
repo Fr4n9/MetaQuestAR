@@ -136,7 +136,7 @@ public class PlaySpace : MonoBehaviour
         return true;
     }
 
-    public bool GetHolePose(float distanciaMinimaHoyo, out Pose pose, Vector3 lejosDe = default)
+    public bool GetHolePose(float distanciaMinimaHoyo, out Pose pose, Vector3 lejosDe = default, bool priorizarFrente = true)
     {
         pose = default;
         _libres.Clear();
@@ -223,10 +223,12 @@ public class PlaySpace : MonoBehaviour
             }
         }
 
-        Vector3 mejor = hayLejosDelante ? elegidoLejosDelante
-            : hayLejos360 ? elegidoLejos360
-            : hayCabezaDelante ? elegidoCabezaDelante
-            : elegidoCabeza360;
+        Vector3 mejor = priorizarFrente
+            ? (hayLejosDelante ? elegidoLejosDelante
+                : hayLejos360 ? elegidoLejos360
+                : hayCabezaDelante ? elegidoCabezaDelante
+                : elegidoCabeza360)
+            : (hayLejos360 ? elegidoLejos360 : elegidoCabeza360);
         float distanciaFinal = DistanciaHorizontal(cabeza.position, mejor);
         if (distanciaFinal < distanciaMinimaHoyo)
             Debug.LogWarning($"Hoyo a {distanciaFinal:0.00} m, por debajo de {distanciaMinimaHoyo:0.00} m.");
@@ -269,21 +271,28 @@ public class PlaySpace : MonoBehaviour
         return visto;
     }
 
-    public bool GetSpawnPose(out Pose pose)
+    public bool GetSpawnPose(out Pose pose, Vector3? haciaObjetivo = null)
     {
         pose = default;
         if (!cabeza || _sala == null) return false;
 
-        Vector3 frente = FrenteHorizontal();
+        Vector3 dirPreferida = FrenteHorizontal();
+        if (haciaObjetivo.HasValue)
+        {
+            Vector3 hacia = Vector3.ProjectOnPlane(haciaObjetivo.Value - cabeza.position, Vector3.up);
+            if (hacia.sqrMagnitude > 0.01f)
+                dirPreferida = hacia.normalized;
+        }
+
         float radioBola = RadioBola();
         Vector3 tamanoBola = new Vector3(radioBola * 2.2f, radioBola * 2f, radioBola * 2.2f);
 
         float[] distancias = { 0.65f, 0.55f, 0.75f, 0.45f, 0.85f };
-        float[] angulos = { 0f, 15f, -15f, 30f, -30f, 45f, -45f };
+        float[] angulos = { 0f, 15f, -15f, 30f, -30f, 45f, -45f, 60f, -60f, 90f, -90f };
 
         foreach (float angulo in angulos)
         {
-            Vector3 dir = Quaternion.Euler(0f, angulo, 0f) * frente;
+            Vector3 dir = Quaternion.Euler(0f, angulo, 0f) * dirPreferida;
             foreach (float dist in distancias)
             {
                 Vector3 candidato = ProyectarAlSuelo(cabeza.position + dir * dist);
@@ -298,13 +307,13 @@ public class PlaySpace : MonoBehaviour
 
         if (_libres.Count == 0)
         {
-            Vector3 fallback = ProyectarAlSuelo(cabeza.position + frente * 0.6f);
+            Vector3 fallback = ProyectarAlSuelo(cabeza.position + dirPreferida * 0.6f);
             pose = new Pose(fallback + Vector3.up * (radioBola + 0.005f), Quaternion.identity);
             return true;
         }
 
         var mancha = Mancha(IndiceCercano(cabeza.position));
-        Vector3 objetivo = cabeza.position + frente * 0.65f;
+        Vector3 objetivo = cabeza.position + dirPreferida * 0.65f;
 
         float mejorDelante = float.MaxValue;
         float mejor360 = float.MaxValue;
@@ -328,7 +337,7 @@ public class PlaySpace : MonoBehaviour
 
             if (!mancha[i]) continue;
 
-            float dot = Vector3.Dot(frente, delta / distancia);
+            float dot = Vector3.Dot(dirPreferida, delta / distancia);
             float distObjetivo = DistanciaHorizontal(objetivo, punto);
 
             if (dot > 0.25f && distObjetivo < mejorDelante)

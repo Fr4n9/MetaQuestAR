@@ -13,14 +13,14 @@ public class CargadorNiveles : MonoBehaviour
     public void Empezar()
     {
         _indice = 0;
-        Aplicar();
+        Aplicar(esInicio: true);
     }
 
     public void Siguiente()
     {
         if (niveles == null || niveles.Length == 0) return;
         _indice = (_indice + 1) % niveles.Length;
-        Aplicar();
+        Aplicar(esInicio: false);
     }
 
 #if UNITY_EDITOR
@@ -39,7 +39,7 @@ public class CargadorNiveles : MonoBehaviour
         return tamano;
     }
 
-    void Aplicar()
+    void Aplicar(bool esInicio)
     {
         foreach (var pieza in _puestas)
             if (pieza) Destroy(pieza);
@@ -49,13 +49,14 @@ public class CargadorNiveles : MonoBehaviour
         Pose anterior = espacio.TieneHoyo
             ? espacio.PoseHoyo
             : new Pose(transform.position, transform.rotation);
-        Vector3 referencia = nivel.recolocarHoyo ? anterior.position : espacio.cabeza.position;
+        bool usarHoyoAnterior = (!esInicio || nivel.recolocarHoyo) && espacio.TieneHoyo;
+        Vector3 referencia = usarHoyoAnterior ? anterior.position : espacio.cabeza.position;
         Pose hoyo = anterior;
 
-        if (espacio.GetHolePose(nivel.distanciaMinima, out Pose nuevo, referencia))
+        if (espacio.GetHolePose(nivel.distanciaMinima, out Pose nuevo, referencia, priorizarFrente: esInicio))
             hoyo = nuevo;
 
-        bool haySalida = espacio.GetSpawnPose(out Pose salida);
+        bool haySalida = espacio.GetSpawnPose(out Pose salida, hoyo.position);
         Vector3 origen = haySalida ? salida.position : espacio.cabeza.position;
         espacio.ConstruirCamino(origen, hoyo.position);
 

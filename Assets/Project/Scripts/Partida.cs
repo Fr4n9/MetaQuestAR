@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 
@@ -5,11 +6,13 @@ public class Partida : MonoBehaviour
 {
     public Rigidbody bola;
     public TextMeshPro cartel;
+    public float pausaEntreNiveles = 2.5f;
 
     Vector3 _salida;
     int _golpes;
     int _nivel = 1;
     bool _reset;
+    bool _enTransicion;
     float _tiempoLenta;
 
     public CargadorNiveles cargador;
@@ -21,6 +24,8 @@ public class Partida : MonoBehaviour
 
     public void Colocar(Vector3 salida, Pose hoyo, int nivel)
     {
+        StopAllCoroutines();
+        _enTransicion = false;
         _salida = salida;
         _nivel = nivel;
         _golpes = 0;
@@ -35,16 +40,37 @@ public class Partida : MonoBehaviour
 
     public void SumarGolpe()
     {
+        if (_enTransicion) return;
         _golpes++;
         _tiempoLenta = 0f;
         Refrescar();
     }
 
-  
+
     void OnTriggerEnter(Collider otro)
     {
+        if (_enTransicion || _reset) return;
         if (!otro.CompareTag("Ball")) return;
+
+        _enTransicion = true;
+        if (bola)
+        {
+            bola.linearVelocity = Vector3.zero;
+            bola.angularVelocity = Vector3.zero;
+            bola.isKinematic = true;
+        }
+
+        if (cartel)
+            cartel.text = $"¡Hoyo!\nGolpes: {_golpes}\nSiguiente nivel...";
+
+        StartCoroutine(PasarAlSiguienteNivel());
+    }
+
+    IEnumerator PasarAlSiguienteNivel()
+    {
+        yield return new WaitForSeconds(pausaEntreNiveles);
         if (cargador) cargador.Siguiente();
+        else _enTransicion = false;
     }
 
     void FixedUpdate()
