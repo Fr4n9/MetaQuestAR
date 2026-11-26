@@ -32,6 +32,13 @@ public class CargadorNiveles : MonoBehaviour
     }
 #endif
 
+    static Vector3 Huella(Vector3 tamano, Colocacion colocacion)
+    {
+        if (colocacion == Colocacion.DeTraves)
+            return new Vector3(tamano.z, tamano.y, tamano.x);
+        return tamano;
+    }
+
     void Aplicar()
     {
         foreach (var pieza in _puestas)
@@ -40,33 +47,59 @@ public class CargadorNiveles : MonoBehaviour
 
         var nivel = niveles[_indice];
         Pose anterior = espacio.TieneHoyo
-        ? espacio.PoseHoyo
-        : new Pose(transform.position, transform.rotation);
+            ? espacio.PoseHoyo
+            : new Pose(transform.position, transform.rotation);
         Pose hoyo = anterior;
+
         if (nivel.recolocarHoyo &&
             espacio.GetHolePose(nivel.distanciaMinima, out Pose nuevo, anterior.position))
             hoyo = nuevo;
+
+        bool haySalida = espacio.GetSpawnPose(out Pose salida);
+        Vector3 origen = haySalida ? salida.position : espacio.cabeza.position;
+        espacio.ConstruirCamino(origen, hoyo.position);
+
+        var ocupados = new List<Bounds>();
+        var paraGizmos = new List<Pose>();
+        float cursor = 0.4f;
 
         if (nivel.piezas != null)
         {
             foreach (var pieza in nivel.piezas)
             {
-                var sitios = espacio.GetSlots(1, pieza.tamano);
+                Vector3 huella = Huella(pieza.tamano, pieza.colocacion);
+                var sitios = espacio.GetSlots(1, huella, ocupados, cursor);
                 var prefab = pieza.prefab;
+                var cajaPieza = huella;
 
                 if (sitios.Count == 0 && pieza.recambio)
                 {
-                    sitios = espacio.GetSlots(1, new Vector3(1f, 0.3f, 1f));
+                    huella = Huella(pieza.tamanoRecambio, pieza.colocacion);
+                    sitios = espacio.GetSlots(1, huella, ocupados, cursor);
                     prefab = pieza.recambio;
+                    cajaPieza = huella;
                 }
 
                 if (sitios.Count == 0 || !prefab) continue;
 
-                _puestas.Add(Instantiate(prefab, sitios[0].position, sitios[0].rotation));
+                var pose = sitios[0];
+                Quaternion giro = pose.rotation;
+                if (pieza.colocacion == Colocacion.DeTraves)
+                    giro *= Quaternion.Euler(0f, 90f, 0f);
+
+                _puestas.Add(Instantiate(prefab, pose.position, giro));
+                ocupados.Add(new Bounds(
+                    pose.position + Vector3.up * (cajaPieza.y * 0.5f),
+                    cajaPieza));
+                paraGizmos.Add(pose);
+
+                cursor += Mathf.Max(cajaPieza.x, cajaPieza.z) + 0.2f;
             }
         }
 
-        if (espacio.GetSpawnPose(out Pose salida))
+        espacio.MostrarSlots(paraGizmos);
+
+        if (haySalida)
             partida.Colocar(salida.position, hoyo, nivel.numero);
     }
 }

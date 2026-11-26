@@ -1115,6 +1115,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: Office00
       objectReference: {fileID: 0}
+    - target: {fileID: 7930778190957964959, guid: 3fa25aa8ad204e840af12904489f2dcd, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.913
+      objectReference: {fileID: 0}
+    - target: {fileID: 7930778190957964959, guid: 3fa25aa8ad204e840af12904489f2dcd, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.043
+      objectReference: {fileID: 0}
     - target: {fileID: 8469827214047650072, guid: 3fa25aa8ad204e840af12904489f2dcd, type: 3}
       propertyPath: m_LocalPosition.x
       value: -0.20225927
@@ -1156,7 +1164,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 8764038017396679511, guid: 3fa25aa8ad204e840af12904489f2dcd, type: 3}
+    - {fileID: 1845085145598656983, guid: 3fa25aa8ad204e840af12904489f2dcd, type: 3}
+    - {fileID: 1323992270375772685, guid: 3fa25aa8ad204e840af12904489f2dcd, type: 3}
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: 8469827214047650072, guid: 3fa25aa8ad204e840af12904489f2dcd, type: 3}
       insertIndex: 0
@@ -3245,7 +3256,7 @@ MonoBehaviour:
   pasoRejilla: 0.25
   margen: 0.15
   tamanoHoyo: {x: 0.4, y: 0.05, z: 0.4}
-  slotsDePrueba: 2
+  slotsDePrueba: 0
   tamanoDePrueba: {x: 0.8, y: 0.25, z: 0.15}
   partida: {fileID: 1721968564}
   cargador: {fileID: 1721968569}
