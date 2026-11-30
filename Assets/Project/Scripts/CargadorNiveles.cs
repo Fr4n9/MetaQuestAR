@@ -20,12 +20,20 @@ public class CargadorNiveles : MonoBehaviour
         Aplicar(esInicio: false);
     }
 
+    public void RecolocarHoyo()
+    {
+        Aplicar(esInicio: true);
+    }
+
 #if UNITY_EDITOR
     void Update()
     {
-        if (UnityEngine.InputSystem.Keyboard.current != null &&
-            UnityEngine.InputSystem.Keyboard.current.nKey.wasPressedThisFrame)
+        if (UnityEngine.InputSystem.Keyboard.current == null) return;
+
+        if (UnityEngine.InputSystem.Keyboard.current.nKey.wasPressedThisFrame)
             Siguiente();
+        else if (UnityEngine.InputSystem.Keyboard.current.rKey.wasPressedThisFrame)
+            RecolocarHoyo();
     }
 #endif
 
@@ -33,15 +41,20 @@ public class CargadorNiveles : MonoBehaviour
     {
         if (!espacio || !espacio.cabeza || !partida) return;
 
+        bool seMovio = espacio.JugadorSeHaMovido;
+        bool usarReferenciaJugador = esInicio || seMovio || !espacio.TieneHoyo;
+
         Pose anterior = espacio.TieneHoyo
             ? espacio.PoseHoyo
             : new Pose(transform.position, transform.rotation);
-        bool usarHoyoAnterior = !esInicio && espacio.TieneHoyo;
-        Vector3 referencia = usarHoyoAnterior ? anterior.position : espacio.cabeza.position;
+        Vector3 referencia = usarReferenciaJugador ? espacio.cabeza.position : anterior.position;
         Pose hoyo = anterior;
 
-        if (espacio.GetHolePose(distanciaMinima, out Pose nuevo, referencia, priorizarFrente: esInicio))
+        if (espacio.GetHolePose(distanciaMinima, out Pose nuevo, referencia, priorizarFrente: usarReferenciaJugador))
             hoyo = nuevo;
+
+        if (usarReferenciaJugador)
+            espacio.ColocarPaloCerca(soloSiLejos: true);
 
         if (espacio.GetSpawnPose(out Pose salida, hoyo.position))
             partida.Colocar(salida.position, hoyo, _indice);

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Meta.XR.MRUtilityKit;
 using UnityEngine;
@@ -9,6 +10,9 @@ public class PlaySpace : MonoBehaviour
     public float pasoRejilla = 0.25f;
     public float margen = 0.15f;
     public Vector3 tamanoHoyo = new Vector3(0.4f, 0.05f, 0.4f);
+    public float umbralMovimientoJugador = 0.8f;
+    public float intervaloComprobacionMovimiento = 0.25f;
+    public float distanciaMaximaPalo = 1.6f;
     public Partida partida;
     public CargadorNiveles cargador;
     public Transform palo;
@@ -16,10 +20,22 @@ public class PlaySpace : MonoBehaviour
     MRUKRoom _sala;
     bool _hayHoyo;
     Vector3 _hoyo;
+    Quaternion _rotacionHoyo = Quaternion.identity;
+    Vector3 _referenciaJugador;
+    bool _tieneReferenciaJugador;
+    bool _jugadorSeHaMovido;
+    bool _cambioSala;
+    float _siguienteComprobacion;
     readonly List<Vector3> _libres = new();
     readonly List<Vector3> _ocupados = new();
+
     public bool TieneHoyo => _hayHoyo;
-    public Pose PoseHoyo => new Pose(_hoyo, MirarEnPlanta(_hoyo, cabeza.position));
+    public Pose PoseHoyo => new Pose(_hoyo, _rotacionHoyo);
+    public bool JugadorSeHaMovido => _jugadorSeHaMovido;
+    public float DistanciaMovimientoJugador =>
+        _tieneReferenciaJugador && cabeza ? DistanciaHorizontal(_referenciaJugador, cabeza.position) : 0f;
+
+    public event Action<Vector3> OnJugadorMovido;
 
     static readonly MRUKAnchor.SceneLabels Muebles =
         MRUKAnchor.SceneLabels.TABLE | MRUKAnchor.SceneLabels.COUCH |
@@ -55,7 +71,12 @@ public class PlaySpace : MonoBehaviour
             return;
         }
 
-        if (cabeza)
+        if (cargador)
+        {
+            ColocarPaloCerca();
+            cargador.Empezar();
+        }
+        else if (cabeza)
         {
             GetHolePose(distanciaMinima, out _, cabeza.position);
             ColocarPaloCerca();
@@ -65,11 +86,52 @@ public class PlaySpace : MonoBehaviour
 
         if (_libres.Count == 0 && partida && partida.cartel)
             partida.cartel.text = $"Sin espacio libre\n(0 / {_ocupados.Count})";
-
-        if (cargador) cargador.Empezar();
     }
 
-    void ColocarPaloCerca()
+    void Update()
+    {
+        if (!cabeza || _sala == null || !_tieneReferenciaJugador) return;
+        if (Time.time < _siguienteComprobacion) return;
+        _siguienteComprobacion = Time.time + intervaloComprobacionMovimiento;
+
+        var salaActual = MRUK.Instance ? MRUK.Instance.GetCurrentRoom() : null;
+        if (salaActual != null && salaActual != _sala)
+        {
+            _sala = salaActual;
+            _cambioSala = true;
+            if (!_jugadorSeHaMovido)
+            {
+                _jugadorSeHaMovido = true;
+                Debug.Log($"[PlaySpace] Cambio de sala detectado ('{_sala.name}').");
+                OnJugadorMovido?.Invoke(cabeza.position);
+            }
+            return;
+        }
+
+        float desplazamiento = DistanciaHorizontal(_referenciaJugador, cabeza.position);
+        bool movido = _cambioSala || desplazamiento >= umbralMovimientoJugador;
+        if (movido && !_jugadorSeHaMovido)
+        {
+            _jugadorSeHaMovido = true;
+            Debug.Log($"[PlaySpace] Jugador desplazado {desplazamiento:0.2f} m desde la referencia inicial.");
+            OnJugadorMovido?.Invoke(cabeza.position);
+        }
+        else
+        {
+            _jugadorSeHaMovido = movido;
+        }
+    }
+
+    public void ActualizarReferenciaJugador()
+    {
+        if (!cabeza) return;
+        _referenciaJugador = cabeza.position;
+        _tieneReferenciaJugador = true;
+        _jugadorSeHaMovido = false;
+        _cambioSala = false;
+    }
+
+    public void ColocarPaloCerca(bool soloSiLejos = false)
     {
         if (!palo)
         {
@@ -77,12 +139,13 @@ public class PlaySpace : MonoBehaviour
             if (golpe && golpe.transform.parent)
                 palo = golpe.transform.parent;
         }
-        if (!palo || !cabeza) return;
+        if (!palo || !cabeza || _sala == null) return;
+        if (soloSiLejos && DistanciaHorizontal(palo.position, cabeza.position) <= distanciaMaximaPalo) return;
 
         Vector3 frente = FrenteHorizontal();
         Vector3 derecha = Vector3.Cross(Vector3.up, frente).normalized;
         Vector3 destino = cabeza.position + frente * 0.55f + derecha * 0.35f;
-        float sueloY = AlturaSuelo(0f);
+        float sueloY = _sala.FloorAnchors.Count > 0 ? ProyectarAlSuelo(destino).y : AlturaSuelo(0f);
 
         Vector3 offsetXZ = Vector3.zero;
         var caja = palo.GetComponent<BoxCollider>();
@@ -134,10 +197,15 @@ public class PlaySpace : MonoBehaviour
     public bool GetHolePose(float distanciaMinimaHoyo, out Pose pose, Vector3 lejosDe = default, bool priorizarFrente = true)
     {
         pose = default;
+        if (MRUK.Instance)
+        {
+            var salaActual = MRUK.Instance.GetCurrentRoom();
+            if (salaActual != null) _sala = salaActual;
+        }
+        if (_sala == null || !cabeza) return false;
+
         _libres.Clear();
         _ocupados.Clear();
-        _hayHoyo = false;
-        if (_sala == null || !cabeza) return false;
 
         foreach (var suelo in _sala.FloorAnchors)
         {
@@ -164,7 +232,7 @@ public class PlaySpace : MonoBehaviour
 
         if (_libres.Count == 0) return false;
 
-        var mancha = Mancha(IndiceCercano(cabeza.position));
+        var mancha = CalcularManchaAccesible(cabeza.position);
         Vector3 frente = FrenteHorizontal();
 
         float mejorLejosDelante = -1f;
@@ -229,9 +297,54 @@ public class PlaySpace : MonoBehaviour
             Debug.LogWarning($"Hoyo a {distanciaFinal:0.00} m, por debajo de {distanciaMinimaHoyo:0.00} m.");
 
         _hoyo = mejor;
+        _rotacionHoyo = MirarEnPlanta(mejor, cabeza.position);
         _hayHoyo = true;
-        pose = new Pose(mejor, MirarEnPlanta(mejor, cabeza.position));
+        ActualizarReferenciaJugador();
+        pose = new Pose(_hoyo, _rotacionHoyo);
         return true;
+    }
+
+    bool[] CalcularManchaAccesible(Vector3 desde)
+    {
+        var mancha = Mancha(IndiceCercano(desde));
+        int cantidad = ContarMarcados(mancha);
+        if (cantidad >= 4 || _libres.Count < 4)
+            return mancha;
+
+        var globalVisto = new bool[_libres.Count];
+        for (int i = 0; i < _libres.Count; i++)
+            globalVisto[i] = mancha[i];
+
+        bool[] mejorMancha = mancha;
+        int mejorCantidad = cantidad;
+
+        for (int i = 0; i < _libres.Count; i++)
+        {
+            if (globalVisto[i]) continue;
+            var componente = Mancha(i);
+            int cuenta = 0;
+            for (int j = 0; j < _libres.Count; j++)
+            {
+                if (!componente[j]) continue;
+                globalVisto[j] = true;
+                cuenta++;
+            }
+            if (cuenta > mejorCantidad)
+            {
+                mejorCantidad = cuenta;
+                mejorMancha = componente;
+            }
+        }
+
+        return mejorMancha;
+    }
+
+    static int ContarMarcados(bool[] marcados)
+    {
+        int total = 0;
+        for (int i = 0; i < marcados.Length; i++)
+            if (marcados[i]) total++;
+        return total;
     }
 
     Vector3 FrenteHorizontal()
@@ -290,6 +403,8 @@ public class PlaySpace : MonoBehaviour
             foreach (float dist in distancias)
             {
                 Vector3 candidato = ProyectarAlSuelo(cabeza.position + dir * dist);
+                if (haciaObjetivo.HasValue && DistanciaHorizontal(candidato, haciaObjetivo.Value) < 0.45f)
+                    continue;
                 var caja = new Bounds(candidato + Vector3.up * radioBola, tamanoBola);
                 if (IsFree(caja))
                 {
@@ -306,7 +421,7 @@ public class PlaySpace : MonoBehaviour
             return true;
         }
 
-        var mancha = Mancha(IndiceCercano(cabeza.position));
+        var mancha = CalcularManchaAccesible(cabeza.position);
         Vector3 objetivo = cabeza.position + dirPreferida * 0.65f;
 
         float mejorDelante = float.MaxValue;
@@ -330,6 +445,7 @@ public class PlaySpace : MonoBehaviour
             }
 
             if (!mancha[i]) continue;
+            if (haciaObjetivo.HasValue && DistanciaHorizontal(punto, haciaObjetivo.Value) < 0.45f) continue;
 
             float dot = Vector3.Dot(dirPreferida, delta / distancia);
             float distObjetivo = DistanciaHorizontal(objetivo, punto);
