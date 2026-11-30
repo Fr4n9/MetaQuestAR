@@ -1,26 +1,53 @@
+using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
+
+public enum ModoJuego
+{
+    Infinito,
+    Desafio
+}
 
 public class Partida : MonoBehaviour
 {
     public Rigidbody bola;
     public TextMeshPro cartel;
     public float pausaEntreNiveles = 2.5f;
+    public ModoJuego modoActual = ModoJuego.Infinito;
+    public int maxGolpesDesafio = 3;
 
     Vector3 _salida;
     int _golpes;
+    int _golpesTotales;
+    int _hoyosCompletados;
     int _nivel = 1;
     bool _reset;
     bool _enTransicion;
     float _tiempoLenta;
+    float _tiempoDesdeUltimoGolpe;
 
     public CargadorNiveles cargador;
     public bool EnTransicion => _enTransicion;
+    public bool PuedeGolpear => !_enTransicion && !_reset && (modoActual != ModoJuego.Desafio || _golpes < maxGolpesDesafio);
+    public ModoJuego ModoActual => modoActual;
+    public int Golpes => _golpes;
+    public int GolpesTotales => _golpesTotales;
+    public int HoyosCompletados => _hoyosCompletados;
+    public int NivelActual => _nivel;
+
+    public event Action OnEstadoCambiado;
 
     void Awake()
     {
         if (bola) bola.isKinematic = true;
+    }
+
+    public void ReiniciarEstadisticas()
+    {
+        _golpesTotales = 0;
+        _hoyosCompletados = 0;
+        OnEstadoCambiado?.Invoke();
     }
 
     public void Colocar(Vector3 salida, Pose hoyo, int nivel)
@@ -35,43 +62,83 @@ public class Partida : MonoBehaviour
             bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
         _reset = true;
         _tiempoLenta = 0f;
+        _tiempoDesdeUltimoGolpe = 0f;
         Refrescar();
     }
-
 
     public void SumarGolpe()
     {
         if (_enTransicion) return;
         _golpes++;
+        _golpesTotales++;
         _tiempoLenta = 0f;
+        _tiempoDesdeUltimoGolpe = 0f;
         Refrescar();
     }
-
 
     void OnTriggerEnter(Collider otro)
     {
         if (_enTransicion || _reset) return;
         if (!otro.CompareTag("Ball")) return;
 
-        _enTransicion = true;
-        if (bola)
+        if (modoActual == ModoJuego.Desafio)
         {
-            bola.linearVelocity = Vector3.zero;
-            bola.angularVelocity = Vector3.zero;
-            bola.isKinematic = true;
+            FinalizarDesafio(victoria: true);
+            return;
         }
 
-        if (cartel)
-            cartel.text = $"¡Hoyo!\nGolpes: {_golpes}\nSiguiente nivel...";
+        _enTransicion = true;
+        _hoyosCompletados++;
+        CongelarBola();
 
-        StartCoroutine(PasarAlSiguienteNivel());
+        if (cartel)
+            cartel.text = $"¡Hoyo {_nivel}!\nGolpes: {_golpes}\nSiguiente hoyo...";
+
+        OnEstadoCambiado?.Invoke();
+        StartCoroutine(PasarAlSiguienteHoyo(reiniciarModo: false));
     }
 
-    IEnumerator PasarAlSiguienteNivel()
+    void FinalizarDesafio(bool victoria)
+    {
+        _enTransicion = true;
+        CongelarBola();
+
+        if (victoria)
+        {
+            _hoyosCompletados++;
+            if (cartel)
+                cartel.text = $"¡Victoria!\nHoyo en {_golpes} / {maxGolpesDesafio} golpes\nNueva partida...";
+        }
+        else
+        {
+            if (cartel)
+                cartel.text = $"¡Derrota!\nSin golpes ({_golpes} / {maxGolpesDesafio})\nReiniciando...";
+        }
+
+        OnEstadoCambiado?.Invoke();
+        StartCoroutine(PasarAlSiguienteHoyo(reiniciarModo: true));
+    }
+
+    void CongelarBola()
+    {
+        if (!bola) return;
+        bola.linearVelocity = Vector3.zero;
+        bola.angularVelocity = Vector3.zero;
+        bola.isKinematic = true;
+    }
+
+    IEnumerator PasarAlSiguienteHoyo(bool reiniciarModo)
     {
         yield return new WaitForSeconds(pausaEntreNiveles);
-        if (cargador) cargador.Siguiente();
-        else _enTransicion = false;
+        if (cargador)
+        {
+            if (reiniciarModo) cargador.Empezar();
+            else cargador.Siguiente();
+        }
+        else
+        {
+            _enTransicion = false;
+        }
     }
 
     void FixedUpdate()
@@ -95,28 +162,44 @@ public class Partida : MonoBehaviour
             return;
         }
 
-        if (bola.isKinematic || bola.IsSleeping()) return;
+        _tiempoDesdeUltimoGolpe += Time.fixedDeltaTime;
 
-        Vector3 vel = bola.linearVelocity;
-        if (Mathf.Abs(vel.y) < 0.02f && vel.sqrMagnitude < 0.0009f && bola.angularVelocity.sqrMagnitude < 0.09f)
+        if (!bola.isKinematic && !bola.IsSleeping())
         {
-            _tiempoLenta += Time.fixedDeltaTime;
-            if (_tiempoLenta >= 0.25f)
+            Vector3 vel = bola.linearVelocity;
+            if (Mathf.Abs(vel.y) < 0.02f && vel.sqrMagnitude < 0.0009f && bola.angularVelocity.sqrMagnitude < 0.09f)
             {
-                bola.linearVelocity = Vector3.zero;
-                bola.angularVelocity = Vector3.zero;
-                bola.Sleep();
+                _tiempoLenta += Time.fixedDeltaTime;
+                if (_tiempoLenta >= 0.25f)
+                {
+                    bola.linearVelocity = Vector3.zero;
+                    bola.angularVelocity = Vector3.zero;
+                    bola.Sleep();
+                    _tiempoLenta = 0f;
+                }
+            }
+            else
+            {
                 _tiempoLenta = 0f;
             }
         }
-        else
+
+        if (modoActual == ModoJuego.Desafio && !_enTransicion && _golpes >= maxGolpesDesafio &&
+            bola.IsSleeping() && _tiempoDesdeUltimoGolpe >= 0.3f)
         {
-            _tiempoLenta = 0f;
+            FinalizarDesafio(victoria: false);
         }
     }
 
     void Refrescar()
     {
-        if (cartel) cartel.text = $"Golpes: {_golpes}\nNivel: {_nivel}";
+        if (cartel)
+        {
+            if (modoActual == ModoJuego.Desafio)
+                cartel.text = $"Modo Desafío\nGolpes: {_golpes} / {maxGolpesDesafio}";
+            else
+                cartel.text = $"Modo Infinito\nHoyo: {_nivel}\nGolpes: {_golpes} (Total: {_golpesTotales})";
+        }
+        OnEstadoCambiado?.Invoke();
     }
 }

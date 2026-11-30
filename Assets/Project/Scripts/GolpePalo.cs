@@ -37,6 +37,7 @@ public class GolpePalo : MonoBehaviour
     void OnTriggerEnter(Collider otro)
     {
         if (!otro.CompareTag("Ball")) return;
+        if (partida && !partida.PuedeGolpear) return;
         if (Time.time < _proxima) return;
 
         var cuerpo = otro.attachedRigidbody;

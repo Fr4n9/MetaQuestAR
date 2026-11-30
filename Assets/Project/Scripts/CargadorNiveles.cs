@@ -11,13 +11,26 @@ public class CargadorNiveles : MonoBehaviour
     public void Empezar()
     {
         _indice = 1;
+        if (partida) partida.ReiniciarEstadisticas();
         Aplicar(esInicio: true);
     }
 
     public void Siguiente()
     {
+        if (partida && partida.ModoActual == ModoJuego.Desafio)
+        {
+            Empezar();
+            return;
+        }
+
         _indice++;
         Aplicar(esInicio: false);
+    }
+
+    public void CambiarModo(ModoJuego nuevoModo)
+    {
+        if (partida) partida.modoActual = nuevoModo;
+        Empezar();
     }
 
     public void RecolocarHoyo()
@@ -34,6 +47,8 @@ public class CargadorNiveles : MonoBehaviour
             Siguiente();
         else if (UnityEngine.InputSystem.Keyboard.current.rKey.wasPressedThisFrame)
             RecolocarHoyo();
+        else if (UnityEngine.InputSystem.Keyboard.current.mKey.wasPressedThisFrame && partida)
+            CambiarModo(partida.ModoActual == ModoJuego.Infinito ? ModoJuego.Desafio : ModoJuego.Infinito);
     }
 #endif
 

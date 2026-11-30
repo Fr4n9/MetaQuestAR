@@ -14,6 +14,7 @@ public class GolpeTeclado : MonoBehaviour
     void Update()
     {
         if (Keyboard.current == null || !Keyboard.current.spaceKey.wasPressedThisFrame) return;
+        if (partida && !partida.PuedeGolpear) return;
         if (!bola || !cabeza) return;
 
         Vector3 direccion = cabeza.forward;
