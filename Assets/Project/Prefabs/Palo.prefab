@@ -84,6 +84,7 @@ GameObject:
   - component: {fileID: 1062021555360681691}
   - component: {fileID: 3851108497049424848}
   - component: {fileID: 4661932839367475180}
+  - component: {fileID: 7744112233445566778}
   m_Layer: 0
   m_Name: Palo
   m_TagString: Untagged
@@ -241,6 +242,42 @@ MonoBehaviour:
   _useClosestPointAsGrabSource: 0
   _releaseDistance: 0
   _resetGrabOnGrabsUpdated: 1
+--- !u!114 &7744112233445566778
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6236885868730935092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f8c2a19d7e34b609a1e5c82f3b4d701, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SelectorPalo
+  golpePalo: {fileID: 4170422567931361078}
+  indiceInicial: 1
+  palos:
+  - tipo: 0
+    nombre: "Azul (Precisi\xF3n)"
+    prefabVisual: {fileID: 919132149155446097, guid: 3d17bce074206eb4ca7657aeffa61a2d, type: 3}
+    multiplicadorFuerza: 0.75
+    velocidadMaxima: 2.2
+    velocidadMinima: 0.4
+    distanciaMaximaRecomendada: 1.5
+  - tipo: 1
+    nombre: Verde (Medio)
+    prefabVisual: {fileID: 919132149155446097, guid: e7bd76a326b722e468b5e7dce90822e5, type: 3}
+    multiplicadorFuerza: 1
+    velocidadMaxima: 3.2
+    velocidadMinima: 0.4
+    distanciaMaximaRecomendada: 3
+  - tipo: 2
+    nombre: Rojo (Potencia)
+    prefabVisual: {fileID: 919132149155446097, guid: 0328060ff07aa3a4fbcaf0b56588910f, type: 3}
+    multiplicadorFuerza: 1.45
+    velocidadMaxima: 4.8
+    velocidadMinima: 0.4
+    distanciaMaximaRecomendada: 999
 --- !u!1001 &3252653449248378567
 PrefabInstance:
   m_ObjectHideFlags: 0

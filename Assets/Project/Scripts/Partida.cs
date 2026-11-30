@@ -28,6 +28,7 @@ public class Partida : MonoBehaviour
     float _tiempoDesdeUltimoGolpe;
 
     public CargadorNiveles cargador;
+    public SelectorPalo selectorPalo;
     public bool EnTransicion => _enTransicion;
     public bool PuedeGolpear => !_enTransicion && !_reset && (modoActual != ModoJuego.Desafio || _golpes < maxGolpesDesafio);
     public ModoJuego ModoActual => modoActual;
@@ -35,12 +36,40 @@ public class Partida : MonoBehaviour
     public int GolpesTotales => _golpesTotales;
     public int HoyosCompletados => _hoyosCompletados;
     public int NivelActual => _nivel;
+    public float DistanciaBolaHoyo
+    {
+        get
+        {
+            if (!bola) return 0f;
+            Vector3 a = bola.transform.position;
+            Vector3 b = transform.position;
+            a.y = 0f;
+            b.y = 0f;
+            return Vector3.Distance(a, b);
+        }
+    }
 
     public event Action OnEstadoCambiado;
 
     void Awake()
     {
         if (bola) bola.isKinematic = true;
+        if (!selectorPalo) selectorPalo = FindFirstObjectByType<SelectorPalo>();
+    }
+
+    void OnEnable()
+    {
+        if (selectorPalo) selectorPalo.OnPaloCambiado += AlCambiarPalo;
+    }
+
+    void OnDisable()
+    {
+        if (selectorPalo) selectorPalo.OnPaloCambiado -= AlCambiarPalo;
+    }
+
+    void AlCambiarPalo(int _)
+    {
+        if (!_enTransicion) Refrescar();
     }
 
     public void ReiniciarEstadisticas()
@@ -176,6 +205,7 @@ public class Partida : MonoBehaviour
                     bola.angularVelocity = Vector3.zero;
                     bola.Sleep();
                     _tiempoLenta = 0f;
+                    Refrescar();
                 }
             }
             else
@@ -195,10 +225,19 @@ public class Partida : MonoBehaviour
     {
         if (cartel)
         {
-            if (modoActual == ModoJuego.Desafio)
-                cartel.text = $"Modo Desafío\nGolpes: {_golpes} / {maxGolpesDesafio}";
-            else
-                cartel.text = $"Modo Infinito\nHoyo: {_nivel}\nGolpes: {_golpes} (Total: {_golpesTotales})";
+            string texto = modoActual == ModoJuego.Desafio
+                ? $"Modo Desafío\nGolpes: {_golpes} / {maxGolpesDesafio}"
+                : $"Modo Infinito\nHoyo: {_nivel}\nGolpes: {_golpes} (Total: {_golpesTotales})";
+
+            if (selectorPalo && selectorPalo.PaloActual != null)
+            {
+                float dist = DistanciaBolaHoyo;
+                var rec = selectorPalo.ObtenerPaloRecomendado(dist);
+                string nombreRec = rec != null ? rec.nombre : "-";
+                texto += $"\nPalo: {selectorPalo.PaloActual.nombre}\nRec ({dist:0.0}m): {nombreRec}";
+            }
+
+            cartel.text = texto;
         }
         OnEstadoCambiado?.Invoke();
     }

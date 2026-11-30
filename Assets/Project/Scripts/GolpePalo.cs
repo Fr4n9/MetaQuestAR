@@ -5,7 +5,16 @@ public class GolpePalo : MonoBehaviour
     public Partida partida;
     public float velocidadMinima = 0.4f;
     public float velocidadMaxima = 3f;
+    public float multiplicadorFuerza = 1f;
     public float enfriamiento = 0.2f;
+
+    public void ConfigurarFuerza(float nuevoMultiplicador, float nuevaVelocidadMaxima, float nuevaVelocidadMinima = -1f)
+    {
+        multiplicadorFuerza = Mathf.Max(0.1f, nuevoMultiplicador);
+        velocidadMaxima = Mathf.Max(0.1f, nuevaVelocidadMaxima);
+        if (nuevaVelocidadMinima > 0f)
+            velocidadMinima = nuevaVelocidadMinima;
+    }
 
     Vector3 _anterior;
     Vector3 _velocidad;
@@ -46,7 +55,7 @@ public class GolpePalo : MonoBehaviour
         Vector3 velocidad = _velocidad;
         if (velocidad.magnitude < velocidadMinima) return;
 
-        velocidad = Vector3.ClampMagnitude(velocidad, velocidadMaxima);
+        velocidad = Vector3.ClampMagnitude(velocidad * multiplicadorFuerza, velocidadMaxima);
         cuerpo.AddForce(velocidad, ForceMode.VelocityChange);
         _proxima = Time.time + enfriamiento;
         if (partida) partida.SumarGolpe();
