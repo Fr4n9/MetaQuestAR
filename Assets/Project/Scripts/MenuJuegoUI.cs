@@ -59,8 +59,26 @@ public class MenuJuegoUI : MonoBehaviour
     bool _enMenuInicial;
     bool _inicioCompletado;
     bool _suscrito;
+    string _progresoGesto;
+    string _avisoGesto;
+    float _expiraAvisoGesto;
 
     public bool MenuAbierto => _menuAbierto;
+
+    public void EstablecerProgresoGesto(string texto)
+    {
+        if (_progresoGesto == texto) return;
+        _progresoGesto = texto;
+        RefrescarTodo();
+    }
+
+    public void MostrarAvisoGesto(string mensaje, float duracion = 2.2f)
+    {
+        _progresoGesto = null;
+        _avisoGesto = mensaje;
+        _expiraAvisoGesto = Time.time + duracion;
+        RefrescarTodo();
+    }
 
     void Awake()
     {
@@ -150,6 +168,12 @@ public class MenuJuegoUI : MonoBehaviour
                 IniciarDesdeMenu();
             else
                 AlternarMenu();
+        }
+
+        if (!string.IsNullOrEmpty(_avisoGesto) && Time.time >= _expiraAvisoGesto)
+        {
+            _avisoGesto = null;
+            RefrescarTodo();
         }
     }
 
@@ -391,7 +415,7 @@ public class MenuJuegoUI : MonoBehaviour
     void AlPulsarGuia()
     {
         if (!guiaVisual) return;
-        guiaVisual.enabled = !guiaVisual.enabled;
+        guiaVisual.Alternar();
         RefrescarTodo();
     }
 
@@ -434,14 +458,20 @@ public class MenuJuegoUI : MonoBehaviour
         _txtHudPalo.text = $"Palo: {nombreActual}   |   Rec: {nombreRec}";
 
         string aviso = "";
-        if (partida && !string.IsNullOrEmpty(partida.MensajeEstado))
+        if (!string.IsNullOrEmpty(_progresoGesto))
+            aviso = _progresoGesto;
+        else if (!string.IsNullOrEmpty(_avisoGesto))
+            aviso = _avisoGesto;
+        else if (partida && !string.IsNullOrEmpty(partida.MensajeEstado))
             aviso = partida.MensajeEstado;
         else if (espacio && espacio.JugadorSeHaMovido)
             aviso = "Te has desplazado · Abre el menú para recolocar el hoyo";
         _txtHudAviso.text = aviso;
         _txtHudAviso.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
 
-        _txtMenuSubtitulo.text = _enMenuInicial ? "Menú Inicial · Elige modo y palo" : "Menú de Partida";
+        _txtMenuSubtitulo.text = !string.IsNullOrEmpty(_progresoGesto)
+            ? _progresoGesto
+            : (_enMenuInicial ? "Menú Inicial · Elige modo y palo" : "Menú de Partida");
         _txtMenuInfo.text = _enMenuInicial
             ? "Colócate en un espacio libre de la habitación.\nPulsa Tab (Editor) o botón Menú/B para abrir este menú."
             : (esDesafio

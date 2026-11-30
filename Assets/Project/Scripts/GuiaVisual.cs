@@ -64,6 +64,11 @@ public class GuiaVisual : MonoBehaviour
         if (_rendererHaz) _rendererHaz.enabled = false;
     }
 
+    public void Alternar()
+    {
+        enabled = !enabled;
+    }
+
     void OnDestroy()
     {
         if (_mallaCamino) Destroy(_mallaCamino);

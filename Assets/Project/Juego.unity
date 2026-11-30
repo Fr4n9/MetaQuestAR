@@ -3021,6 +3021,7 @@ GameObject:
   - component: {fileID: 2053998785}
   - component: {fileID: 2053998786}
   - component: {fileID: 2053998787}
+  - component: {fileID: 2053998788}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -3139,6 +3140,29 @@ MonoBehaviour:
   alturaRelativaMenu: -0.1
   distanciaHud: 0.95
   alturaRelativaHud: 0.24
+--- !u!114 &2053998788
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a4f7c21b8e04d3fa61c2e7890ab3412, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GestosJugador
+  espacio: {fileID: 2053998784}
+  partida: {fileID: 1721968564}
+  selectorPalo: {fileID: 0}
+  guiaVisual: {fileID: 2053998786}
+  menuUI: {fileID: 2053998787}
+  agarrePalo: {fileID: 0}
+  duracionGesto: 0.55
+  duracionRecuperarBola: 1.1
+  enfriamiento: 1.2
+  radioAgarreMano: 0.28
+  minDotPalmaACara: 0.55
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0
