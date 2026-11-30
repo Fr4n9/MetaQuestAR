@@ -146,12 +146,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CargadorNiveles
   espacio: {fileID: 0}
   partida: {fileID: 1841121937007371036}
-  niveles:
-  - {fileID: 11400000, guid: a3a09a8c213239d40af8bfb01dfb183c, type: 2}
-  - {fileID: 11400000, guid: 9b0b1ca16a41fd0428b77a5f98808707, type: 2}
-  - {fileID: 11400000, guid: 5653870ea9e91914fb305b691b481399, type: 2}
-  - {fileID: 11400000, guid: af2411d03cc0d1b4585d1715c7147f75, type: 2}
-  - {fileID: 11400000, guid: 5af07b21e8a54d54caa9577e01bcd9e7, type: 2}
+  distanciaMinima: 2
 --- !u!1001 &9124105550093895657
 PrefabInstance:
   m_ObjectHideFlags: 0

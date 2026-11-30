@@ -9,8 +9,6 @@ public class PlaySpace : MonoBehaviour
     public float pasoRejilla = 0.25f;
     public float margen = 0.15f;
     public Vector3 tamanoHoyo = new Vector3(0.4f, 0.05f, 0.4f);
-    public int slotsDePrueba = 2;
-    public Vector3 tamanoDePrueba = new Vector3(0.8f, 0.25f, 0.15f);
     public Partida partida;
     public CargadorNiveles cargador;
     public Transform palo;
@@ -20,8 +18,6 @@ public class PlaySpace : MonoBehaviour
     Vector3 _hoyo;
     readonly List<Vector3> _libres = new();
     readonly List<Vector3> _ocupados = new();
-    readonly List<Vector3> _slots = new();
-    readonly List<Vector3> _camino = new();
     public bool TieneHoyo => _hayHoyo;
     public Pose PoseHoyo => new Pose(_hoyo, MirarEnPlanta(_hoyo, cabeza.position));
 
@@ -366,55 +362,6 @@ public class PlaySpace : MonoBehaviour
         return 0.05f;
     }
 
-    public void ConstruirCamino(Vector3 desde, Vector3 hasta)
-    {
-        _camino.Clear();
-        if (_libres.Count == 0) return;
-
-        int origen = IndiceCercano(desde);
-        int meta = IndiceCercano(hasta);
-        var previo = new int[_libres.Count];
-        var visto = new bool[_libres.Count];
-        var cola = new Queue<int>();
-
-        for (int i = 0; i < previo.Length; i++) previo[i] = -1;
-        cola.Enqueue(origen);
-        visto[origen] = true;
-        previo[origen] = origen;
-
-        float alcance = pasoRejilla * 1.6f;
-        float alcance2 = alcance * alcance;
-
-        while (cola.Count > 0)
-        {
-            int actual = cola.Dequeue();
-            if (actual == meta) break;
-
-            for (int i = 0; i < _libres.Count; i++)
-            {
-                if (visto[i]) continue;
-                if ((_libres[i] - _libres[actual]).sqrMagnitude > alcance2) continue;
-                visto[i] = true;
-                previo[i] = actual;
-                cola.Enqueue(i);
-            }
-        }
-
-        if (!visto[meta])
-        {
-            _camino.Add(desde);
-            _camino.Add(hasta);
-            return;
-        }
-
-        var pila = new Stack<Vector3>();
-        for (int i = meta; i != origen; i = previo[i])
-            pila.Push(_libres[i]);
-        pila.Push(_libres[origen]);
-        while (pila.Count > 0)
-            _camino.Add(pila.Pop());
-    }
-
     int IndiceCercano(Vector3 punto)
     {
         int mejor = 0;
@@ -429,58 +376,6 @@ public class PlaySpace : MonoBehaviour
             }
         }
         return mejor;
-    }
-
-    public List<Pose> GetSlots(int cantidad, Vector3 tamano, List<Bounds> ocupados = null, float desde = 0.4f, float lado = 0f)
-    {
-        var resultado = new List<Pose>();
-        if (_camino.Count < 2 || cantidad <= 0) return resultado;
-
-        float recorrido = 0f;
-        float largo = 0f;
-        for (int i = 1; i < _camino.Count; i++)
-            largo += DistanciaHorizontal(_camino[i - 1], _camino[i]);
-
-        for (int i = 0; i < _camino.Count - 1 && resultado.Count < cantidad; i++)
-        {
-            Vector3 a = _camino[i];
-            Vector3 b = _camino[i + 1];
-            Vector3 delta = b - a;
-            delta.y = 0f;
-            float tramo = delta.magnitude;
-            if (tramo < 0.001f) continue;
-
-            Vector3 dir = delta / tramo;
-            Vector3 lateral = Vector3.Cross(Vector3.up, dir);
-            for (float d = 0f; d < tramo && resultado.Count < cantidad; d += 0.3f)
-            {
-                float distancia = recorrido + d;
-                if (distancia < desde || distancia > largo - 0.4f) continue;
-
-                Vector3 punto = ProyectarAlSuelo(a + dir * d + lateral * lado);
-                Vector3 centro = punto + Vector3.up * (tamano.y * 0.5f);
-                var caja = new Bounds(centro, Vector3.zero);
-                Vector3 mediaLargo = dir * (tamano.z * 0.5f);
-                Vector3 mediaAncho = lateral * (tamano.x * 0.5f);
-                Vector3 mediaAlto = Vector3.up * (tamano.y * 0.5f);
-                caja.Encapsulate(centro + mediaLargo + mediaAncho + mediaAlto);
-                caja.Encapsulate(centro + mediaLargo - mediaAncho + mediaAlto);
-                caja.Encapsulate(centro - mediaLargo + mediaAncho + mediaAlto);
-                caja.Encapsulate(centro - mediaLargo - mediaAncho + mediaAlto);
-                caja.Encapsulate(centro + mediaLargo + mediaAncho - mediaAlto);
-                caja.Encapsulate(centro + mediaLargo - mediaAncho - mediaAlto);
-                caja.Encapsulate(centro - mediaLargo + mediaAncho - mediaAlto);
-                caja.Encapsulate(centro - mediaLargo - mediaAncho - mediaAlto);
-                if (ocupados != null && ocupados.Exists(o => o.Intersects(caja))) continue;
-                if (!IsFree(caja)) continue;
-
-                resultado.Add(new Pose(punto, MirarEnPlanta(punto, punto + dir)));
-            }
-
-            recorrido += tramo;
-        }
-
-        return resultado;
     }
 
     public void CalcularCamino(Vector3 desde, Vector3 hasta, List<Vector3> destino)
@@ -588,12 +483,6 @@ public class PlaySpace : MonoBehaviour
     }
 
     public float AlturaTechoPublica() => AlturaTecho();
-
-    public void MostrarSlots(List<Pose> poses)
-    {
-        _slots.Clear();
-        foreach (var pose in poses) _slots.Add(pose.position);
-    }
 
     bool EnAlgunSuelo(Vector3 mundo)
     {
@@ -739,10 +628,5 @@ public class PlaySpace : MonoBehaviour
             Gizmos.color = Color.yellow;
             Gizmos.DrawSphere(_hoyo + Vector3.up * 0.08f, 0.08f);
         }
-        Gizmos.color = Color.cyan;
-        foreach (var slot in _slots) Gizmos.DrawCube(slot + Vector3.up * 0.1f, tamanoDePrueba);
-        Gizmos.color = Color.white;
-        for (int i = 1; i < _camino.Count; i++)
-            Gizmos.DrawLine(_camino[i - 1] + Vector3.up * 0.05f, _camino[i] + Vector3.up * 0.05f);
     }
 }
