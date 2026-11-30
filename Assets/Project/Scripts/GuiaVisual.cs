@@ -51,6 +51,19 @@ public class GuiaVisual : MonoBehaviour
         CrearObjetoHaz();
     }
 
+    void OnEnable()
+    {
+        _ultimaBola = Vector3.positiveInfinity;
+        _ultimoHoyo = Vector3.positiveInfinity;
+        _siguienteActualizacion = 0f;
+    }
+
+    void OnDisable()
+    {
+        if (_rendererCamino) _rendererCamino.enabled = false;
+        if (_rendererHaz) _rendererHaz.enabled = false;
+    }
+
     void OnDestroy()
     {
         if (_mallaCamino) Destroy(_mallaCamino);

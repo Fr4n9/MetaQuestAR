@@ -2025,7 +2025,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1543854277
 Transform:
   m_ObjectHideFlags: 0
@@ -3020,6 +3020,7 @@ GameObject:
   - component: {fileID: 2053998784}
   - component: {fileID: 2053998785}
   - component: {fileID: 2053998786}
+  - component: {fileID: 2053998787}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -3116,6 +3117,28 @@ MonoBehaviour:
   radioBaseHaz: 0.12
   radioSuperiorHaz: 0.17
   alturaHaz: 1.8
+--- !u!114 &2053998787
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c3e91b42a6f4d85b0c73e19d5a24f68, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MenuJuegoUI
+  espacio: {fileID: 2053998784}
+  partida: {fileID: 1721968564}
+  cargador: {fileID: 1721968569}
+  selectorPalo: {fileID: 0}
+  guiaVisual: {fileID: 2053998786}
+  mostrarMenuInicial: 1
+  distanciaMenu: 0.62
+  alturaRelativaMenu: -0.1
+  distanciaHud: 0.95
+  alturaRelativaHud: 0.24
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0

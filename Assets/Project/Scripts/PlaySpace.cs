@@ -463,6 +463,34 @@ public class PlaySpace : MonoBehaviour
         return true;
     }
 
+    public float RadioBolaPublico() => RadioBola();
+
+    public bool EsPosicionBolaValida(Vector3 posBola, float radio)
+    {
+        if (_sala == null || _sala.FloorAnchors.Count == 0) return true;
+        Vector3 enSuelo = ProyectarAlSuelo(posBola);
+        if (Mathf.Abs(posBola.y - enSuelo.y) > 0.25f) return false;
+        var caja = new Bounds(enSuelo + Vector3.up * radio, new Vector3(radio * 2.2f, radio * 2f, radio * 2.2f));
+        return IsFree(caja);
+    }
+
+    public bool EstaEnEspacioJugable(Vector3 posBola)
+    {
+        if (_sala == null || _sala.FloorAnchors.Count == 0) return true;
+        float sueloY = ProyectarAlSuelo(posBola).y;
+        if (posBola.y < sueloY - 0.3f || posBola.y > AlturaTecho() + 0.5f)
+            return false;
+
+        Vector3 enSuelo = new Vector3(posBola.x, sueloY, posBola.z);
+        if (EnAlgunSuelo(enSuelo)) return true;
+
+        const float margenBorde = 0.3f;
+        return EnAlgunSuelo(enSuelo + Vector3.right * margenBorde) ||
+               EnAlgunSuelo(enSuelo - Vector3.right * margenBorde) ||
+               EnAlgunSuelo(enSuelo + Vector3.forward * margenBorde) ||
+               EnAlgunSuelo(enSuelo - Vector3.forward * margenBorde);
+    }
+
     float RadioBola()
     {
         if (partida && partida.bola)

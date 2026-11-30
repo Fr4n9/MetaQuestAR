@@ -1,0 +1,639 @@
+using Oculus.Interaction;
+using Oculus.Interaction.Surfaces;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+public class MenuJuegoUI : MonoBehaviour
+{
+    [Header("Referencias")]
+    public PlaySpace espacio;
+    public Partida partida;
+    public CargadorNiveles cargador;
+    public SelectorPalo selectorPalo;
+    public GuiaVisual guiaVisual;
+
+    [Header("Configuración MR")]
+    public bool mostrarMenuInicial = true;
+    public float distanciaMenu = 0.62f;
+    public float alturaRelativaMenu = -0.10f;
+    public float distanciaHud = 0.95f;
+    public float alturaRelativaHud = 0.24f;
+
+    static readonly Color ColorFondoPanel = new Color(0.08f, 0.11f, 0.16f, 0.92f);
+    static readonly Color ColorFondoHud = new Color(0.07f, 0.10f, 0.15f, 0.82f);
+    static readonly Color ColorSeccion = new Color(0.65f, 0.82f, 0.98f, 1f);
+    static readonly Color ColorBotonNormal = new Color(0.19f, 0.25f, 0.35f, 1f);
+    static readonly Color ColorBotonActivo = new Color(0.11f, 0.55f, 0.42f, 1f);
+    static readonly Color ColorBotonPrimario = new Color(0.14f, 0.62f, 0.38f, 1f);
+    static readonly Color ColorBotonAviso = new Color(0.74f, 0.42f, 0.12f, 1f);
+    static readonly Color ColorBotonDeshabilitado = new Color(0.16f, 0.18f, 0.22f, 0.7f);
+
+    Canvas _hudCanvas;
+    TextMeshProUGUI _txtHudTitulo;
+    TextMeshProUGUI _txtHudDatos;
+    TextMeshProUGUI _txtHudPalo;
+    TextMeshProUGUI _txtHudAviso;
+    bool _hudPosInicializada;
+
+    Canvas _menuCanvas;
+    TextMeshProUGUI _txtMenuSubtitulo;
+    TextMeshProUGUI _txtMenuInfo;
+    Button _btnInfinito;
+    Button _btnDesafio;
+    Button[] _btnsPalos;
+    TextMeshProUGUI[] _txtsPalos;
+    Button _btnPrincipal;
+    TextMeshProUGUI _txtPrincipal;
+    Button _btnRecuperar;
+    Button _btnRecolocar;
+    Button _btnGuia;
+    TextMeshProUGUI _txtGuia;
+    Button _btnReiniciar;
+
+    ModoJuego _modoSeleccionado = ModoJuego.Infinito;
+    bool _menuAbierto;
+    bool _enMenuInicial;
+    bool _inicioCompletado;
+    bool _suscrito;
+
+    public bool MenuAbierto => _menuAbierto;
+
+    void Awake()
+    {
+        ResolverReferencias();
+        AsegurarEventSystem();
+        CrearHud();
+        CrearMenu();
+    }
+
+    void OnEnable()
+    {
+        SuscribirEventos();
+    }
+
+    void Start()
+    {
+        ResolverReferencias();
+        SuscribirEventos();
+
+        if (partida && partida.cartel)
+            partida.cartel.gameObject.SetActive(false);
+
+        if (partida)
+            _modoSeleccionado = partida.ModoActual;
+
+        _menuCanvas.gameObject.SetActive(false);
+        _hudCanvas.gameObject.SetActive(false);
+    }
+
+    void OnDisable()
+    {
+        if (!_suscrito) return;
+        if (partida) partida.OnEstadoCambiado -= RefrescarTodo;
+        if (selectorPalo) selectorPalo.OnPaloCambiado -= AlCambiarPalo;
+        if (espacio) espacio.OnJugadorMovido -= AlMoverseJugador;
+        _suscrito = false;
+    }
+
+    void ResolverReferencias()
+    {
+        if (!espacio) espacio = GetComponent<PlaySpace>();
+        if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
+        if (!guiaVisual) guiaVisual = GetComponent<GuiaVisual>();
+        if (!guiaVisual) guiaVisual = FindFirstObjectByType<GuiaVisual>();
+        if (!partida && espacio) partida = espacio.partida;
+        if (!partida) partida = FindFirstObjectByType<Partida>();
+        if (!cargador && espacio) cargador = espacio.cargador;
+        if (!cargador) cargador = FindFirstObjectByType<CargadorNiveles>();
+        if (!selectorPalo && partida) selectorPalo = partida.selectorPalo;
+        if (!selectorPalo) selectorPalo = FindFirstObjectByType<SelectorPalo>();
+    }
+
+    void SuscribirEventos()
+    {
+        if (_suscrito) return;
+        if (partida) partida.OnEstadoCambiado += RefrescarTodo;
+        if (selectorPalo) selectorPalo.OnPaloCambiado += AlCambiarPalo;
+        if (espacio) espacio.OnJugadorMovido += AlMoverseJugador;
+        _suscrito = true;
+    }
+
+    void AlCambiarPalo(int _) => RefrescarTodo();
+    void AlMoverseJugador(Vector3 _) => RefrescarTodo();
+
+    void Update()
+    {
+        if (!_inicioCompletado && espacio && espacio.TieneHoyo)
+        {
+            _inicioCompletado = true;
+            if (mostrarMenuInicial)
+                AbrirMenu(esInicio: true);
+            else
+                RefrescarTodo();
+        }
+
+        bool pulsarMenu = false;
+#if UNITY_EDITOR
+        if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
+            pulsarMenu = true;
+#endif
+        if (OVRInput.GetDown(OVRInput.Button.Start) || OVRInput.GetDown(OVRInput.Button.Two))
+            pulsarMenu = true;
+
+        if (pulsarMenu && _inicioCompletado)
+        {
+            if (_enMenuInicial)
+                IniciarDesdeMenu();
+            else
+                AlternarMenu();
+        }
+    }
+
+    void LateUpdate()
+    {
+        if (!espacio || !espacio.cabeza) return;
+
+        bool mostrarHud = _inicioCompletado && !_menuAbierto;
+        if (_hudCanvas.gameObject.activeSelf != mostrarHud)
+            _hudCanvas.gameObject.SetActive(mostrarHud);
+
+        if (mostrarHud)
+            ActualizarTransformHud();
+    }
+
+    public void AbrirMenu(bool esInicio = false)
+    {
+        _enMenuInicial = esInicio;
+        _menuAbierto = true;
+        if (partida)
+        {
+            _modoSeleccionado = partida.ModoActual;
+            partida.EstablecerPausa(true);
+        }
+
+        PosicionarMenuFrenteAJugador();
+        _menuCanvas.gameObject.SetActive(true);
+        RefrescarTodo();
+    }
+
+    public void CerrarMenu()
+    {
+        if (_enMenuInicial)
+        {
+            IniciarDesdeMenu();
+            return;
+        }
+
+        _menuAbierto = false;
+        _menuCanvas.gameObject.SetActive(false);
+        if (partida) partida.EstablecerPausa(false);
+        RefrescarTodo();
+    }
+
+    public void AlternarMenu()
+    {
+        if (_menuAbierto) CerrarMenu();
+        else AbrirMenu(esInicio: false);
+    }
+
+    void IniciarDesdeMenu()
+    {
+        _enMenuInicial = false;
+        _menuAbierto = false;
+        _menuCanvas.gameObject.SetActive(false);
+
+        if (partida) partida.EstablecerPausa(false);
+        if (cargador) cargador.CambiarModo(_modoSeleccionado);
+        RefrescarTodo();
+    }
+
+    void AsegurarEventSystem()
+    {
+        var es = FindFirstObjectByType<EventSystem>();
+        if (!es)
+        {
+            var go = new GameObject("EventSystem");
+            es = go.AddComponent<EventSystem>();
+        }
+
+        var pointableModule = es.GetComponent<PointableCanvasModule>();
+        if (!pointableModule)
+            pointableModule = es.gameObject.AddComponent<PointableCanvasModule>();
+        pointableModule.ExclusiveMode = !Application.isEditor;
+
+        if (!es.GetComponent<InputSystemUIInputModule>())
+            es.gameObject.AddComponent<InputSystemUIInputModule>();
+    }
+
+    void CrearHud()
+    {
+        var go = new GameObject("HUDCanvas");
+        _hudCanvas = go.AddComponent<Canvas>();
+        _hudCanvas.renderMode = RenderMode.WorldSpace;
+        _hudCanvas.worldCamera = ResolverCamara();
+
+        var rt = go.GetComponent<RectTransform>();
+        rt.sizeDelta = new Vector2(520f, 170f);
+        rt.localScale = Vector3.one * 0.0007f;
+
+        var fondo = CrearPanel(rt, "Fondo", ColorFondoHud, 16f, raycastTarget: false);
+        var layout = fondo.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(20, 20, 14, 14);
+        layout.spacing = 4f;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        _txtHudTitulo = CrearTexto(fondo, "Titulo", "MODO INFINITO", 22, FontStyles.Bold, ColorSeccion, 30f);
+        _txtHudDatos = CrearTexto(fondo, "Datos", "Golpes: 0", 24, FontStyles.Bold, Color.white, 34f);
+        _txtHudPalo = CrearTexto(fondo, "Palo", "Palo: -", 19, FontStyles.Normal, new Color(0.86f, 0.93f, 1f, 1f), 28f);
+        _txtHudAviso = CrearTexto(fondo, "Aviso", "", 18, FontStyles.Bold, new Color(1f, 0.82f, 0.35f, 1f), 26f);
+    }
+
+    void CrearMenu()
+    {
+        const float ancho = 680f;
+        const float alto = 800f;
+
+        var go = new GameObject("MenuJuegoCanvas");
+        _menuCanvas = go.AddComponent<Canvas>();
+        _menuCanvas.renderMode = RenderMode.WorldSpace;
+        _menuCanvas.worldCamera = ResolverCamara();
+
+        var scaler = go.AddComponent<CanvasScaler>();
+        scaler.dynamicPixelsPerUnit = 2f;
+        go.AddComponent<GraphicRaycaster>();
+
+        var rt = go.GetComponent<RectTransform>();
+        rt.sizeDelta = new Vector2(ancho, alto);
+        rt.localScale = Vector3.one * 0.00075f;
+
+        ConfigurarInteraccionXR(go, _menuCanvas, ancho, alto);
+
+        var fondo = CrearPanel(rt, "PanelPrincipal", ColorFondoPanel, 24f);
+        var layout = fondo.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(28, 28, 24, 24);
+        layout.spacing = 12f;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        CrearTexto(fondo, "Titulo", "GOLF MR · META QUEST 3", 32, FontStyles.Bold, Color.white, 42f, TextAlignmentOptions.Center);
+        _txtMenuSubtitulo = CrearTexto(fondo, "Subtitulo", "Menú Inicial", 20, FontStyles.Normal, ColorSeccion, 28f, TextAlignmentOptions.Center);
+        _txtMenuInfo = CrearTexto(fondo, "Info", "", 19, FontStyles.Normal, new Color(0.88f, 0.92f, 0.97f, 1f), 48f, TextAlignmentOptions.Center);
+
+        CrearTexto(fondo, "LblModo", "MODO DE JUEGO", 18, FontStyles.Bold, ColorSeccion, 24f);
+        var filaModos = CrearFilaHorizontal(fondo, "FilaModos", 66f, 12f);
+        _btnInfinito = CrearBoton(filaModos, "BtnInfinito", "Modo Infinito\n(Sin fin)", 20, () => SeleccionarModo(ModoJuego.Infinito));
+        _btnDesafio = CrearBoton(filaModos, "BtnDesafio", "Modo Desafío\n(Máx. 3 golpes)", 20, () => SeleccionarModo(ModoJuego.Desafio));
+
+        CrearTexto(fondo, "LblPalo", "SELECCIONAR PALO", 18, FontStyles.Bold, ColorSeccion, 24f);
+        var filaPalos = CrearFilaHorizontal(fondo, "FilaPalos", 78f, 10f);
+        int numPalos = selectorPalo && selectorPalo.CantidadPalos > 0 ? selectorPalo.CantidadPalos : 3;
+        _btnsPalos = new Button[numPalos];
+        _txtsPalos = new TextMeshProUGUI[numPalos];
+        for (int i = 0; i < numPalos; i++)
+        {
+            int idx = i;
+            _btnsPalos[i] = CrearBoton(filaPalos, $"BtnPalo{i}", $"Palo {i + 1}", 17, () => SeleccionarPalo(idx), out _txtsPalos[i]);
+        }
+
+        CrearTexto(fondo, "LblAcciones", "ACCIONES", 18, FontStyles.Bold, ColorSeccion, 24f);
+        _btnPrincipal = CrearBoton(fondo, "BtnPrincipal", "EMPEZAR PARTIDA", 24, AlPulsarPrincipal, out _txtPrincipal, 66f, ColorBotonPrimario);
+        _btnRecuperar = CrearBoton(fondo, "BtnRecuperar", "RECUPERAR BOLA (+2 golpes)", 20, AlPulsarRecuperar, out _, 58f, ColorBotonAviso);
+
+        var filaUtil = CrearFilaHorizontal(fondo, "FilaUtilidades", 58f, 12f);
+        _btnRecolocar = CrearBoton(filaUtil, "BtnRecolocar", "Recolocar hoyo aquí", 18, AlPulsarRecolocar);
+        _btnGuia = CrearBoton(filaUtil, "BtnGuia", "Guía visual: ON", 18, AlPulsarGuia, out _txtGuia);
+
+        _btnReiniciar = CrearBoton(fondo, "BtnReiniciar", "REINICIAR PARTIDA", 20, AlPulsarReiniciar, out _, 56f, ColorBotonNormal);
+    }
+
+    void ConfigurarInteraccionXR(GameObject canvasGo, Canvas canvas, float ancho, float alto)
+    {
+        var planeSurface = canvasGo.AddComponent<PlaneSurface>();
+        var clipper = canvasGo.AddComponent<BoundsClipper>();
+        clipper.Position = Vector3.zero;
+        clipper.Size = new Vector3(ancho, alto, 80f);
+
+        var clipped = canvasGo.AddComponent<ClippedPlaneSurface>();
+        clipped.InjectAllClippedPlaneSurface(planeSurface, new IBoundsClipper[] { clipper });
+
+        var pointableCanvas = canvasGo.AddComponent<PointableCanvas>();
+        pointableCanvas.InjectAllPointableCanvas(canvas);
+
+        var rayInteractable = canvasGo.AddComponent<RayInteractable>();
+        rayInteractable.InjectAllRayInteractable(clipped);
+        rayInteractable.InjectOptionalPointableElement(pointableCanvas);
+
+        var pokeInteractable = canvasGo.AddComponent<PokeInteractable>();
+        pokeInteractable.InjectAllPokeInteractable(clipped);
+        pokeInteractable.InjectOptionalPointableElement(pointableCanvas);
+    }
+
+    Camera ResolverCamara()
+    {
+        if (espacio && espacio.cabeza)
+        {
+            var cam = espacio.cabeza.GetComponent<Camera>();
+            if (cam) return cam;
+        }
+        return Camera.main;
+    }
+
+    void SeleccionarModo(ModoJuego modo)
+    {
+        _modoSeleccionado = modo;
+        if (!_enMenuInicial && cargador)
+            cargador.CambiarModo(modo);
+        RefrescarTodo();
+    }
+
+    void SeleccionarPalo(int indice)
+    {
+        if (selectorPalo) selectorPalo.SeleccionarPalo(indice);
+        RefrescarTodo();
+    }
+
+    void AlPulsarPrincipal()
+    {
+        if (_enMenuInicial)
+            IniciarDesdeMenu();
+        else
+            CerrarMenu();
+    }
+
+    void AlPulsarRecuperar()
+    {
+        if (_enMenuInicial || !partida) return;
+        if (partida.RecuperarPosicionInicial())
+            CerrarMenu();
+    }
+
+    void AlPulsarRecolocar()
+    {
+        if (!cargador) return;
+        if (_enMenuInicial)
+        {
+            IniciarDesdeMenu();
+            return;
+        }
+        cargador.RecolocarHoyo();
+        CerrarMenu();
+    }
+
+    void AlPulsarGuia()
+    {
+        if (!guiaVisual) return;
+        guiaVisual.enabled = !guiaVisual.enabled;
+        RefrescarTodo();
+    }
+
+    void AlPulsarReiniciar()
+    {
+        _enMenuInicial = false;
+        _menuAbierto = false;
+        _menuCanvas.gameObject.SetActive(false);
+        if (partida) partida.EstablecerPausa(false);
+        if (cargador) cargador.CambiarModo(_modoSeleccionado);
+        RefrescarTodo();
+    }
+
+    void RefrescarTodo()
+    {
+        if (!_hudCanvas || !_menuCanvas) return;
+
+        bool esDesafio = (_enMenuInicial ? _modoSeleccionado : (partida ? partida.ModoActual : _modoSeleccionado)) == ModoJuego.Desafio;
+        int golpes = partida ? partida.Golpes : 0;
+        int maxDesafio = partida ? partida.maxGolpesDesafio : 3;
+        int total = partida ? partida.GolpesTotales : 0;
+        int hoyoNum = partida ? partida.NivelActual : 1;
+        int completados = partida ? partida.HoyosCompletados : 0;
+        float dist = partida ? partida.DistanciaBolaHoyo : 0f;
+
+        ConfiguracionPalo paloActual = selectorPalo ? selectorPalo.PaloActual : null;
+        int idxRec = selectorPalo ? selectorPalo.ObtenerIndiceRecomendado(dist) : -1;
+        ConfiguracionPalo paloRec = selectorPalo ? selectorPalo.ObtenerPaloRecomendado(dist) : null;
+
+        _txtHudTitulo.text = esDesafio
+            ? $"MODO DESAFÍO · Máx. {maxDesafio} golpes"
+            : $"MODO INFINITO · Hoyo {hoyoNum} (Completados: {completados})";
+
+        _txtHudDatos.text = esDesafio
+            ? $"Golpes: {golpes} / {maxDesafio}   ·   Distancia: {dist:0.0} m"
+            : $"Golpes: {golpes} (Total: {total})   ·   Distancia: {dist:0.0} m";
+
+        string nombreActual = paloActual != null ? paloActual.nombre : "-";
+        string nombreRec = paloRec != null ? paloRec.nombre : "-";
+        _txtHudPalo.text = $"Palo: {nombreActual}   |   Rec: {nombreRec}";
+
+        string aviso = "";
+        if (partida && !string.IsNullOrEmpty(partida.MensajeEstado))
+            aviso = partida.MensajeEstado;
+        else if (espacio && espacio.JugadorSeHaMovido)
+            aviso = "Te has desplazado · Abre el menú para recolocar el hoyo";
+        _txtHudAviso.text = aviso;
+        _txtHudAviso.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
+
+        _txtMenuSubtitulo.text = _enMenuInicial ? "Menú Inicial · Elige modo y palo" : "Menú de Partida";
+        _txtMenuInfo.text = _enMenuInicial
+            ? "Colócate en un espacio libre de la habitación.\nPulsa Tab (Editor) o botón Menú/B para abrir este menú."
+            : (esDesafio
+                ? $"Modo Desafío · Golpes: {golpes}/{maxDesafio} · Distancia: {dist:0.0} m"
+                : $"Modo Infinito · Hoyo {hoyoNum} · Golpes: {golpes} (Total: {total}) · Dist: {dist:0.0} m");
+
+        ActualizarColorBoton(_btnInfinito, !esDesafio ? ColorBotonActivo : ColorBotonNormal);
+        ActualizarColorBoton(_btnDesafio, esDesafio ? ColorBotonActivo : ColorBotonNormal);
+
+        if (_btnsPalos != null && selectorPalo && selectorPalo.palos != null)
+        {
+            for (int i = 0; i < _btnsPalos.Length && i < selectorPalo.palos.Length; i++)
+            {
+                var cfg = selectorPalo.palos[i];
+                if (cfg == null) continue;
+                bool activo = i == selectorPalo.IndiceActual;
+                bool rec = i == idxRec;
+                string etiquetaRec = rec ? "\n[RECOMENDADO]" : "";
+                _txtsPalos[i].text = $"{cfg.nombre}\n{cfg.multiplicadorFuerza:0.0#}x{etiquetaRec}";
+                ActualizarColorBoton(_btnsPalos[i], activo ? ColorBotonActivo : ColorBotonNormal);
+            }
+        }
+
+        _txtPrincipal.text = _enMenuInicial ? "EMPEZAR PARTIDA" : "REANUDAR";
+
+        bool puedeRecuperar = !_enMenuInicial && partida && !partida.EnTransicion &&
+                              (!esDesafio || golpes < maxDesafio);
+        _btnRecuperar.interactable = puedeRecuperar;
+        ActualizarColorBoton(_btnRecuperar, puedeRecuperar ? ColorBotonAviso : ColorBotonDeshabilitado);
+
+        _btnRecolocar.interactable = cargador != null;
+        _btnReiniciar.gameObject.SetActive(!_enMenuInicial);
+
+        bool guiaOn = guiaVisual && guiaVisual.enabled;
+        _txtGuia.text = guiaOn ? "Guía visual: ON" : "Guía visual: OFF";
+        ActualizarColorBoton(_btnGuia, guiaOn ? ColorBotonActivo : ColorBotonNormal);
+    }
+
+    void PosicionarMenuFrenteAJugador()
+    {
+        if (!espacio || !espacio.cabeza) return;
+        Transform cam = espacio.cabeza;
+        Vector3 frente = Vector3.ProjectOnPlane(cam.forward, Vector3.up);
+        if (frente.sqrMagnitude < 0.001f) frente = Vector3.forward;
+        frente.Normalize();
+
+        Vector3 pos = cam.position + frente * distanciaMenu + Vector3.up * alturaRelativaMenu;
+        _menuCanvas.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(frente, Vector3.up));
+    }
+
+    void ActualizarTransformHud()
+    {
+        Transform cam = espacio.cabeza;
+        Vector3 frente = Vector3.ProjectOnPlane(cam.forward, Vector3.up);
+        if (frente.sqrMagnitude < 0.001f) frente = Vector3.forward;
+        frente.Normalize();
+
+        Vector3 objetivoPos = cam.position + frente * distanciaHud + Vector3.up * alturaRelativaHud;
+        Quaternion objetivoRot = Quaternion.LookRotation(objetivoPos - cam.position, Vector3.up);
+
+        if (!_hudPosInicializada)
+        {
+            _hudCanvas.transform.SetPositionAndRotation(objetivoPos, objetivoRot);
+            _hudPosInicializada = true;
+            return;
+        }
+
+        float t = 1f - Mathf.Exp(-7f * Time.deltaTime);
+        _hudCanvas.transform.position = Vector3.Lerp(_hudCanvas.transform.position, objetivoPos, t);
+        _hudCanvas.transform.rotation = Quaternion.Slerp(_hudCanvas.transform.rotation, objetivoRot, t);
+    }
+
+    static RectTransform CrearPanel(RectTransform padre, string nombre, Color color, float margen = 0f, bool raycastTarget = true)
+    {
+        var go = new GameObject(nombre);
+        var rt = go.AddComponent<RectTransform>();
+        rt.SetParent(padre, false);
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = new Vector2(margen, margen);
+        rt.offsetMax = new Vector2(-margen, -margen);
+
+        var img = go.AddComponent<Image>();
+        img.color = color;
+        img.raycastTarget = raycastTarget;
+        return rt;
+    }
+
+    static RectTransform CrearFilaHorizontal(RectTransform padre, string nombre, float alto, float espaciado)
+    {
+        var go = new GameObject(nombre);
+        var rt = go.AddComponent<RectTransform>();
+        rt.SetParent(padre, false);
+
+        var le = go.AddComponent<LayoutElement>();
+        le.preferredHeight = alto;
+
+        var hl = go.AddComponent<HorizontalLayoutGroup>();
+        hl.spacing = espaciado;
+        hl.childControlWidth = true;
+        hl.childControlHeight = true;
+        hl.childForceExpandWidth = true;
+        hl.childForceExpandHeight = true;
+        return rt;
+    }
+
+    static TextMeshProUGUI CrearTexto(
+        RectTransform padre,
+        string nombre,
+        string contenido,
+        float tamano,
+        FontStyles estilo,
+        Color color,
+        float altoPreferido,
+        TextAlignmentOptions alineacion = TextAlignmentOptions.MidlineLeft)
+    {
+        var go = new GameObject(nombre);
+        var rt = go.AddComponent<RectTransform>();
+        rt.SetParent(padre, false);
+
+        var le = go.AddComponent<LayoutElement>();
+        le.preferredHeight = altoPreferido;
+
+        var tmp = go.AddComponent<TextMeshProUGUI>();
+        tmp.text = contenido;
+        tmp.fontSize = tamano;
+        tmp.fontStyle = estilo;
+        tmp.color = color;
+        tmp.alignment = alineacion;
+        tmp.textWrappingMode = TextWrappingModes.Normal;
+        return tmp;
+    }
+
+    static Button CrearBoton(RectTransform padre, string nombre, string texto, float tamanoTexto, UnityEngine.Events.UnityAction accion)
+    {
+        return CrearBoton(padre, nombre, texto, tamanoTexto, accion, out _, 0f, ColorBotonNormal);
+    }
+
+    static Button CrearBoton(
+        RectTransform padre,
+        string nombre,
+        string texto,
+        float tamanoTexto,
+        UnityEngine.Events.UnityAction accion,
+        out TextMeshProUGUI etiqueta,
+        float altoPreferido = 0f,
+        Color? colorInicial = null)
+    {
+        var go = new GameObject(nombre);
+        var rt = go.AddComponent<RectTransform>();
+        rt.SetParent(padre, false);
+
+        if (altoPreferido > 0f)
+        {
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredHeight = altoPreferido;
+        }
+
+        var img = go.AddComponent<Image>();
+        img.color = colorInicial ?? ColorBotonNormal;
+
+        var btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        var colores = btn.colors;
+        colores.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
+        colores.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+        btn.colors = colores;
+        btn.onClick.AddListener(accion);
+
+        var txtGo = new GameObject("Texto");
+        var txtRt = txtGo.AddComponent<RectTransform>();
+        txtRt.SetParent(rt, false);
+        txtRt.anchorMin = Vector2.zero;
+        txtRt.anchorMax = Vector2.one;
+        txtRt.offsetMin = new Vector2(8f, 4f);
+        txtRt.offsetMax = new Vector2(-8f, -4f);
+
+        etiqueta = txtGo.AddComponent<TextMeshProUGUI>();
+        etiqueta.text = texto;
+        etiqueta.fontSize = tamanoTexto;
+        etiqueta.fontStyle = FontStyles.Bold;
+        etiqueta.color = Color.white;
+        etiqueta.alignment = TextAlignmentOptions.Center;
+        etiqueta.textWrappingMode = TextWrappingModes.Normal;
+
+        return btn;
+    }
+
+    static void ActualizarColorBoton(Button boton, Color color)
+    {
+        if (!boton) return;
+        var img = boton.targetGraphic as Image;
+        if (img) img.color = color;
+    }
+}

@@ -16,6 +16,8 @@ public class Partida : MonoBehaviour
     public float pausaEntreNiveles = 2.5f;
     public ModoJuego modoActual = ModoJuego.Infinito;
     public int maxGolpesDesafio = 3;
+    public int penalizacionRecuperar = 2;
+    public bool autoRescateFueraDeLimites = true;
 
     Vector3 _salida;
     int _golpes;
@@ -24,18 +26,23 @@ public class Partida : MonoBehaviour
     int _nivel = 1;
     bool _reset;
     bool _enTransicion;
+    bool _enPausa;
     float _tiempoLenta;
     float _tiempoDesdeUltimoGolpe;
+    string _mensajeEstado;
 
+    public PlaySpace espacio;
     public CargadorNiveles cargador;
     public SelectorPalo selectorPalo;
     public bool EnTransicion => _enTransicion;
-    public bool PuedeGolpear => !_enTransicion && !_reset && (modoActual != ModoJuego.Desafio || _golpes < maxGolpesDesafio);
+    public bool EnPausa => _enPausa;
+    public bool PuedeGolpear => !_enTransicion && !_reset && !_enPausa && (modoActual != ModoJuego.Desafio || _golpes < maxGolpesDesafio);
     public ModoJuego ModoActual => modoActual;
     public int Golpes => _golpes;
     public int GolpesTotales => _golpesTotales;
     public int HoyosCompletados => _hoyosCompletados;
     public int NivelActual => _nivel;
+    public string MensajeEstado => _mensajeEstado;
     public float DistanciaBolaHoyo
     {
         get
@@ -54,8 +61,67 @@ public class Partida : MonoBehaviour
     void Awake()
     {
         if (bola) bola.isKinematic = true;
+        if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!selectorPalo) selectorPalo = FindFirstObjectByType<SelectorPalo>();
     }
+
+    public void EstablecerPausa(bool pausada)
+    {
+        _enPausa = pausada;
+        OnEstadoCambiado?.Invoke();
+    }
+
+    public bool RecuperarPosicionInicial()
+    {
+        if (_enTransicion || _reset || !bola) return false;
+        if (modoActual == ModoJuego.Desafio && _golpes >= maxGolpesDesafio) return false;
+
+        GarantizarSalidaValida();
+
+        _golpes += penalizacionRecuperar;
+        _golpesTotales += penalizacionRecuperar;
+        _mensajeEstado = $"Bola recuperada (+{penalizacionRecuperar} golpes)";
+        ReiniciarBolaEnSalida();
+        Refrescar();
+        return true;
+    }
+
+    void RescatarBolaFueraDeLimites()
+    {
+        GarantizarSalidaValida();
+        _mensajeEstado = "Bola fuera de límites: recolocada";
+        ReiniciarBolaEnSalida();
+        Refrescar();
+    }
+
+    void GarantizarSalidaValida()
+    {
+        if (!espacio) return;
+        float radio = espacio.RadioBolaPublico();
+        if (!espacio.EsPosicionBolaValida(_salida, radio) &&
+            espacio.GetSpawnPose(out Pose nuevaSalida, transform.position))
+        {
+            _salida = nuevaSalida.position;
+        }
+    }
+
+    void ReiniciarBolaEnSalida()
+    {
+        if (!bola) return;
+        bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
+        _reset = true;
+        _tiempoLenta = 0f;
+        _tiempoDesdeUltimoGolpe = 0f;
+    }
+
+#if UNITY_EDITOR
+    void Update()
+    {
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb != null && kb.bKey.wasPressedThisFrame)
+            RecuperarPosicionInicial();
+    }
+#endif
 
     void OnEnable()
     {
@@ -83,15 +149,12 @@ public class Partida : MonoBehaviour
     {
         StopAllCoroutines();
         _enTransicion = false;
+        _mensajeEstado = null;
         _salida = salida;
         _nivel = nivel;
         _golpes = 0;
         transform.SetPositionAndRotation(hoyo.position + Vector3.up * 0.02f, hoyo.rotation);
-        if (bola)
-            bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
-        _reset = true;
-        _tiempoLenta = 0f;
-        _tiempoDesdeUltimoGolpe = 0f;
+        ReiniciarBolaEnSalida();
         Refrescar();
     }
 
@@ -100,6 +163,7 @@ public class Partida : MonoBehaviour
         if (_enTransicion) return;
         _golpes++;
         _golpesTotales++;
+        _mensajeEstado = null;
         _tiempoLenta = 0f;
         _tiempoDesdeUltimoGolpe = 0f;
         Refrescar();
@@ -119,6 +183,7 @@ public class Partida : MonoBehaviour
         _enTransicion = true;
         _hoyosCompletados++;
         CongelarBola();
+        _mensajeEstado = $"¡Hoyo {_nivel}! ({_golpes} golpes)";
 
         if (cartel)
             cartel.text = $"¡Hoyo {_nivel}!\nGolpes: {_golpes}\nSiguiente hoyo...";
@@ -135,11 +200,13 @@ public class Partida : MonoBehaviour
         if (victoria)
         {
             _hoyosCompletados++;
+            _mensajeEstado = $"¡Victoria! Hoyo en {_golpes} / {maxGolpesDesafio} golpes";
             if (cartel)
                 cartel.text = $"¡Victoria!\nHoyo en {_golpes} / {maxGolpesDesafio} golpes\nNueva partida...";
         }
         else
         {
+            _mensajeEstado = $"¡Derrota! Sin golpes ({_golpes} / {maxGolpesDesafio})";
             if (cartel)
                 cartel.text = $"¡Derrota!\nSin golpes ({_golpes} / {maxGolpesDesafio})\nReiniciando...";
         }
@@ -192,6 +259,15 @@ public class Partida : MonoBehaviour
         }
 
         _tiempoDesdeUltimoGolpe += Time.fixedDeltaTime;
+
+        if (autoRescateFueraDeLimites && espacio && !bola.isKinematic &&
+            _tiempoDesdeUltimoGolpe >= 0.1f &&
+            ((bola.position - _salida).sqrMagnitude > 0.12f || bola.position.y < _salida.y - 0.35f) &&
+            !espacio.EstaEnEspacioJugable(bola.position))
+        {
+            RescatarBolaFueraDeLimites();
+            return;
+        }
 
         if (!bola.isKinematic && !bola.IsSleeping())
         {
