@@ -810,9 +810,12 @@ public class MenuJuegoUI : MonoBehaviour
 
         _txtHudTitulo.text = $"MODO TENIS AR · Cadencia: {cadencia} · Puntos: {pts}";
         _txtHudDatos.text = $"Golpes: {golpeadas}/{lanzadas}   ·   Pintadas: {pintadas}/{totalParedes}   ·   Combo: {comboParedes} (Mejor: {mejorComboP})";
+        string estadoPala = tenis && tenis.RaquetaEquipada
+            ? $"Pala equipada ({(tenis.ManoEquipada == Oculus.Interaction.Input.Handedness.Left ? "Izq" : "Der")}) · 2 dedos para soltar"
+            : "Sin pala · Puño cerrado para cogerla";
         _txtHudPalo.text = tenis && !string.IsNullOrEmpty(tenis.MensajePintura)
-            ? tenis.MensajePintura
-            : "Devuelve las bolas contra paredes/muebles distintos para pintarlos";
+            ? $"{tenis.MensajePintura}   |   {estadoPala}"
+            : estadoPala;
 
         string aviso = !string.IsNullOrEmpty(_progresoGesto)
             ? _progresoGesto

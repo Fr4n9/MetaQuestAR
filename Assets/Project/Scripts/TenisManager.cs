@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using Meta.XR.MRUtilityKit;
 using Oculus.Interaction;
+using Oculus.Interaction.HandGrab;
+using Oculus.Interaction.Input;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -58,7 +60,17 @@ public class TenisManager : MonoBehaviour
     int _indiceColor;
     string _mensajePintura = "";
 
+    bool _raquetaEquipada;
+    Handedness _manoEquipada = Handedness.Right;
+    IHand _handIzquierda;
+    IHand _handDerecha;
+    Transform _anchorIzquierdo;
+    Transform _anchorDerecho;
+    float _proximaBusquedaManos;
+
     public bool Activo => _activo;
+    public bool RaquetaEquipada => _raquetaEquipada;
+    public Handedness ManoEquipada => _manoEquipada;
     public CadenciaTenis Cadencia => _cadencia;
     public int Lanzadas => _lanzadas;
     public int Golpeadas => _golpeadas;
@@ -103,6 +115,8 @@ public class TenisManager : MonoBehaviour
         StopAllCoroutines();
         _limpiandoRonda = false;
         _activo = true;
+        _raquetaEquipada = false;
+        BuscarManosYAnchors();
         AsegurarObjetos();
         ReiniciarEstadisticas();
         LimpiarPinturasSala();
@@ -110,7 +124,7 @@ public class TenisManager : MonoBehaviour
         ColocarLanzador();
         ColocarRaquetaCerca(forzar: true);
 
-        if (_raquetaInstancia) _raquetaInstancia.SetActive(true);
+        if (_raquetaInstancia) _raquetaInstancia.SetActive(!_enPausa);
         if (_lanzador)
         {
             _lanzador.gameObject.SetActive(true);
@@ -118,7 +132,7 @@ public class TenisManager : MonoBehaviour
             _lanzador.Configurar(espacio ? espacio.cabeza : null, !_enPausa);
         }
 
-        _mensajePintura = "Golpea las bolas hacia paredes/muebles para pintarlos";
+        _mensajePintura = "Mantén PUÑO CERRADO para equipar la pala de tenis";
         OnEstadoTenisCambiado?.Invoke();
     }
 
@@ -127,6 +141,7 @@ public class TenisManager : MonoBehaviour
         StopAllCoroutines();
         _limpiandoRonda = false;
         _activo = false;
+        _raquetaEquipada = false;
         LimpiarPinturasSala();
 
         if (_lanzador)
@@ -146,6 +161,8 @@ public class TenisManager : MonoBehaviour
         _enPausa = pausado;
         if (_lanzador && _activo)
             _lanzador.EstablecerActivo(!_enPausa);
+        if (_raquetaInstancia && _activo)
+            _raquetaInstancia.SetActive(!_enPausa);
         OnEstadoTenisCambiado?.Invoke();
     }
 
@@ -154,14 +171,36 @@ public class TenisManager : MonoBehaviour
         if (!_activo) return;
         StopAllCoroutines();
         _limpiandoRonda = false;
+        _raquetaEquipada = false;
         if (_lanzador) _lanzador.LimpiarPelotas();
         ReiniciarEstadisticas();
         LimpiarPinturasSala();
         ActualizarTotalParedesObjetivo();
         ColocarLanzador();
         ColocarRaquetaCerca(forzar: true);
+        if (_raquetaInstancia) _raquetaInstancia.SetActive(!_enPausa);
         if (_lanzador) _lanzador.EstablecerActivo(!_enPausa);
-        _mensajePintura = "Tenis reiniciado · Pinta paredes distintas en combo";
+        _mensajePintura = "Tenis reiniciado · Puño cerrado para coger la pala";
+        OnEstadoTenisCambiado?.Invoke();
+    }
+
+    public void EquiparRaqueta(Handedness mano)
+    {
+        _raquetaEquipada = true;
+        _manoEquipada = mano;
+        BuscarManosYAnchors();
+        ActualizarPoseRaquetaEquipada();
+        if (_raquetaInstancia) _raquetaInstancia.SetActive(_activo && !_enPausa);
+        _mensajePintura = $"Pala equipada ({(mano == Handedness.Left ? "Izquierda" : "Derecha")}) · 2 dedos (✌️) para soltar";
+        OnEstadoTenisCambiado?.Invoke();
+    }
+
+    public void DesequiparRaqueta()
+    {
+        _raquetaEquipada = false;
+        ColocarRaquetaCerca(forzar: true);
+        if (_raquetaInstancia) _raquetaInstancia.SetActive(_activo && !_enPausa);
+        _mensajePintura = "Pala guardada · Puño cerrado para volver a cogerla";
         OnEstadoTenisCambiado?.Invoke();
     }
 
@@ -211,6 +250,13 @@ public class TenisManager : MonoBehaviour
             _raquetaInstancia = Instantiate(raquetaPrefab);
             _raquetaInstancia.name = "RaquetaTenis";
             _agarreRaqueta = _raquetaInstancia.GetComponent<Grabbable>();
+            if (_agarreRaqueta) _agarreRaqueta.enabled = false;
+
+            foreach (var hg in _raquetaInstancia.GetComponentsInChildren<HandGrabInteractable>(true))
+                hg.enabled = false;
+            foreach (var gi in _raquetaInstancia.GetComponentsInChildren<GrabInteractable>(true))
+                gi.enabled = false;
+
             _golpeRaqueta = _raquetaInstancia.GetComponentInChildren<GolpeRaqueta>(true);
             if (_golpeRaqueta) _golpeRaqueta.OnPelotaGolpeada += AlGolpearPelota;
         }
@@ -404,21 +450,100 @@ public class TenisManager : MonoBehaviour
         return "Mueble";
     }
 
-#if UNITY_EDITOR
+    void BuscarManosYAnchors()
+    {
+        var manos = FindObjectsByType<Oculus.Interaction.Input.Hand>(FindObjectsSortMode.None);
+        for (int i = 0; i < manos.Length; i++)
+        {
+            var m = manos[i];
+            if (!m || !m.gameObject.activeInHierarchy || m is SyntheticHand) continue;
+            if (m.Handedness == Handedness.Left) _handIzquierda = m;
+            else if (m.Handedness == Handedness.Right) _handDerecha = m;
+        }
+
+        if (!_anchorIzquierdo)
+        {
+            var izq = GameObject.Find("LeftHandAnchor");
+            if (izq) _anchorIzquierdo = izq.transform;
+        }
+        if (!_anchorDerecho)
+        {
+            var der = GameObject.Find("RightHandAnchor");
+            if (der) _anchorDerecho = der.transform;
+        }
+    }
+
+    void ActualizarPoseRaquetaEquipada()
+    {
+        if (!_raquetaInstancia) return;
+
+        IHand hand = _manoEquipada == Handedness.Left ? _handIzquierda : _handDerecha;
+        if (hand != null && hand.IsConnected && hand.IsTrackedDataValid &&
+            hand.GetJointPose(HandJointId.HandWristRoot, out Pose wrist) &&
+            hand.GetJointPose(HandJointId.HandMiddle1, out Pose middle1) &&
+            hand.GetJointPose(HandJointId.HandIndex1, out Pose index1) &&
+            hand.GetJointPose(HandJointId.HandPinky1, out Pose pinky1))
+        {
+            Vector3 palmaArriba = (middle1.position - wrist.position).normalized;
+            Vector3 palmaLateral = (index1.position - pinky1.position).normalized;
+            Vector3 normalPalma = Vector3.Cross(palmaArriba, palmaLateral);
+            if (_manoEquipada == Handedness.Right)
+                normalPalma = -normalPalma;
+
+            Vector3 upRaqueta = Vector3.Lerp(palmaLateral, palmaArriba, 0.28f).normalized;
+            if (upRaqueta.sqrMagnitude < 0.001f) upRaqueta = palmaArriba;
+
+            Vector3 forwardRaqueta = Vector3.ProjectOnPlane(normalPalma, upRaqueta);
+            if (forwardRaqueta.sqrMagnitude < 0.001f) forwardRaqueta = normalPalma;
+            forwardRaqueta.Normalize();
+
+            Vector3 gripPos = Vector3.Lerp(wrist.position, middle1.position, 0.58f) - upRaqueta * 0.11f;
+            _raquetaInstancia.transform.SetPositionAndRotation(gripPos, Quaternion.LookRotation(forwardRaqueta, upRaqueta));
+            return;
+        }
+
+        Transform anchor = _manoEquipada == Handedness.Left ? _anchorIzquierdo : _anchorDerecho;
+        if (anchor)
+        {
+            Quaternion rotBase = anchor.rotation * Quaternion.Euler(55f, 0f, 0f);
+            Vector3 up = rotBase * Vector3.up;
+            _raquetaInstancia.transform.SetPositionAndRotation(anchor.position - up * 0.11f, rotBase);
+        }
+    }
+
     void Update()
     {
-        if (!_activo || _enPausa) return;
+        if (!_activo) return;
+
+        if ((_handIzquierda == null || _handDerecha == null) && Time.time >= _proximaBusquedaManos)
+        {
+            _proximaBusquedaManos = Time.time + 0.5f;
+            BuscarManosYAnchors();
+        }
+
+        if (_raquetaEquipada && !_enPausa)
+            ActualizarPoseRaquetaEquipada();
+
+#if UNITY_EDITOR
+        if (_enPausa) return;
         var kb = Keyboard.current;
         if (kb == null) return;
 
         if (kb.tKey.wasPressedThisFrame && _lanzador)
             _lanzador.LanzarPelota();
+        else if (kb.eKey.wasPressedThisFrame)
+        {
+            if (_raquetaEquipada) DesequiparRaqueta();
+            else EquiparRaqueta(Handedness.Right);
+        }
         else if (kb.rKey.wasPressedThisFrame)
             RecolocarDelanteJugador();
         else if (kb.spaceKey.wasPressedThisFrame)
             GolpearPelotaCercanaEditor();
+#endif
     }
 
+#if UNITY_EDITOR
     void GolpearPelotaCercanaEditor()
     {
         if (!_lanzador || !espacio || !espacio.cabeza) return;

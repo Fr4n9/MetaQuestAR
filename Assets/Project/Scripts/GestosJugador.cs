@@ -10,7 +10,9 @@ public class GestosJugador : MonoBehaviour
         Menu,
         CambiarPalo,
         Ayuda,
-        RecuperarBola
+        RecuperarBola,
+        EquiparRaqueta,
+        DesequiparRaqueta
     }
 
     [Header("Referencias")]
@@ -40,6 +42,7 @@ public class GestosJugador : MonoBehaviour
     float _siguienteBusquedaManos;
 
     TipoGesto _gestoActual;
+    Handedness _manoDelGesto = Handedness.Right;
     float _tiempoMantenido;
     float _proximaActivacion;
 
@@ -116,8 +119,12 @@ public class GestosJugador : MonoBehaviour
         }
 
         TipoGesto detectado = EvaluarMano(_manoIzquierda);
+        Handedness manoDetectada = Handedness.Left;
         if (detectado == TipoGesto.Ninguno)
+        {
             detectado = EvaluarMano(_manoDerecha);
+            manoDetectada = Handedness.Right;
+        }
 
         if (detectado == TipoGesto.Ninguno)
         {
@@ -125,9 +132,10 @@ public class GestosJugador : MonoBehaviour
             return;
         }
 
-        if (detectado != _gestoActual)
+        if (detectado != _gestoActual || manoDetectada != _manoDelGesto)
         {
             _gestoActual = detectado;
+            _manoDelGesto = manoDetectada;
             _tiempoMantenido = 0f;
         }
 
@@ -157,7 +165,12 @@ public class GestosJugador : MonoBehaviour
 
     float ObtenerDuracionRequerida(TipoGesto gesto)
     {
-        return gesto == TipoGesto.RecuperarBola ? duracionRecuperarBola : duracionGesto;
+        return gesto switch
+        {
+            TipoGesto.RecuperarBola => duracionRecuperarBola,
+            TipoGesto.EquiparRaqueta => 0.45f,
+            _ => duracionGesto
+        };
     }
 
     TipoGesto EvaluarMano(IHand mano)
@@ -167,6 +180,10 @@ public class GestosJugador : MonoBehaviour
 
         if (EstaSujetandoPalo(mano))
             return TipoGesto.Ninguno;
+
+        bool menuAbierto = menuUI && menuUI.MenuAbierto;
+        bool esTenis = partida && partida.ModoActual == ModoJuego.Tenis;
+        bool raquetaEnEstaMano = esTenis && tenis && tenis.RaquetaEquipada && mano.Handedness == tenis.ManoEquipada;
 
         if (!mano.GetJointPose(HandJointId.HandWristRoot, out Pose wrist) ||
             !mano.GetJointPose(HandJointId.HandIndex1, out Pose index1) ||
@@ -196,8 +213,8 @@ public class GestosJugador : MonoBehaviour
 
         bool pinza = mano.GetFingerIsPinching(HandFinger.Index);
 
-        // 1. Menú: mano abierta (4 dedos extendidos) con la palma mirando hacia la cabeza
-        if (!pinza && indiceExt && medioExt && anularExt && meniqueExt && espacio && espacio.cabeza)
+        // 1. Menú: mano abierta (4 dedos extendidos) con la palma mirando hacia la cabeza (no en la mano con raqueta)
+        if (!raquetaEnEstaMano && !pinza && indiceExt && medioExt && anularExt && meniqueExt && espacio && espacio.cabeza)
         {
             Vector3 palmaArriba = (middle1.position - wrist.position).normalized;
             Vector3 palmaLateral = (index1.position - pinky1.position).normalized;
@@ -213,9 +230,21 @@ public class GestosJugador : MonoBehaviour
             }
         }
 
-        bool menuAbierto = menuUI && menuUI.MenuAbierto;
-        bool esOtroModo = partida && (partida.ModoActual == ModoJuego.Tenis ||
-                                      partida.ModoActual == ModoJuego.Bolera ||
+        if (esTenis)
+        {
+            if (menuAbierto || !tenis) return TipoGesto.Ninguno;
+
+            // En Tenis: puño cerrado equipa la pala en esta mano; señal de 2 dedos la desequipa
+            if (!tenis.RaquetaEquipada && !pinza && indiceDob && medioDob && anularDob && meniqueDob)
+                return TipoGesto.EquiparRaqueta;
+
+            if (tenis.RaquetaEquipada && indiceExt && medioExt && anularDob && meniqueDob)
+                return TipoGesto.DesequiparRaqueta;
+
+            return TipoGesto.Ninguno;
+        }
+
+        bool esOtroModo = partida && (partida.ModoActual == ModoJuego.Bolera ||
                                       partida.ModoActual == ModoJuego.TiroBolos ||
                                       partida.ModoActual == ModoJuego.Boxeo ||
                                       partida.ModoActual == ModoJuego.PVP);
@@ -319,6 +348,22 @@ public class GestosJugador : MonoBehaviour
                     if (menuUI) menuUI.MostrarAvisoGesto("Bola recuperada por gesto (+2 golpes)");
                 }
                 break;
+
+            case TipoGesto.EquiparRaqueta:
+                if (tenis)
+                {
+                    tenis.EquiparRaqueta(_manoDelGesto);
+                    if (menuUI) menuUI.MostrarAvisoGesto("Pala equipada (gesto puño)");
+                }
+                break;
+
+            case TipoGesto.DesequiparRaqueta:
+                if (tenis)
+                {
+                    tenis.DesequiparRaqueta();
+                    if (menuUI) menuUI.MostrarAvisoGesto("Pala guardada (gesto 2 dedos)");
+                }
+                break;
         }
     }
 
@@ -348,6 +393,8 @@ public class GestosJugador : MonoBehaviour
             TipoGesto.CambiarPalo => $"Gesto Cambiar palo: {pct}%",
             TipoGesto.Ayuda => $"Gesto Ayuda: {pct}%",
             TipoGesto.RecuperarBola => $"Mantén puño para recuperar (+2): {pct}%",
+            TipoGesto.EquiparRaqueta => $"Puño cerrado para coger pala: {pct}%",
+            TipoGesto.DesequiparRaqueta => $"2 dedos para soltar pala: {pct}%",
             _ => null
         };
     }
