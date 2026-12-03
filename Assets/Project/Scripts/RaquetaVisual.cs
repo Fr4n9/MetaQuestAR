@@ -16,6 +16,9 @@ public class RaquetaVisual : MonoBehaviour
     Material _matCuerdas;
     Mesh _mallaMarco;
 
+    static Mesh _mallaCilindro;
+    static Mesh _mallaCubo;
+
     void Awake()
     {
         ConstruirVisual();
@@ -93,18 +96,28 @@ public class RaquetaVisual : MonoBehaviour
 
     static void CrearPrimitiva(PrimitiveType tipo, Transform padre, string nombre, Vector3 pos, Quaternion rot, Vector3 escala, Material mat)
     {
-        var go = GameObject.CreatePrimitive(tipo);
-        go.name = nombre;
+        var go = new GameObject(nombre);
         go.transform.SetParent(padre, false);
         go.transform.localPosition = pos;
         go.transform.localRotation = rot;
         go.transform.localScale = escala;
 
-        var col = go.GetComponent<Collider>();
-        if (col) Destroy(col);
+        go.AddComponent<MeshFilter>().sharedMesh = ObtenerMalla(tipo);
+        go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+    }
 
-        var mr = go.GetComponent<MeshRenderer>();
-        if (mr) mr.sharedMaterial = mat;
+    static Mesh ObtenerMalla(PrimitiveType tipo)
+    {
+        if (tipo == PrimitiveType.Cylinder && _mallaCilindro) return _mallaCilindro;
+        if (tipo == PrimitiveType.Cube && _mallaCubo) return _mallaCubo;
+
+        var temp = GameObject.CreatePrimitive(tipo);
+        var mesh = temp.GetComponent<MeshFilter>().sharedMesh;
+        DestroyImmediate(temp);
+
+        if (tipo == PrimitiveType.Cylinder) _mallaCilindro = mesh;
+        else if (tipo == PrimitiveType.Cube) _mallaCubo = mesh;
+        return mesh;
     }
 
     static Mesh CrearMallaToroEliptico(float rx, float ry, float rTubo, int segAnillo, int segTubo)
