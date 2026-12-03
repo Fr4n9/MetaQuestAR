@@ -3026,6 +3026,7 @@ GameObject:
   - component: {fileID: 2053998790}
   - component: {fileID: 2053998791}
   - component: {fileID: 2053998792}
+  - component: {fileID: 2053998793}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -3142,6 +3143,7 @@ MonoBehaviour:
   tenis: {fileID: 2053998789}
   bolera: {fileID: 2053998791}
   boxeo: {fileID: 2053998792}
+  pvp: {fileID: 2053998793}
   mostrarMenuInicial: 1
   distanciaMenu: 0.62
   alturaRelativaMenu: -0.1
@@ -3167,6 +3169,7 @@ MonoBehaviour:
   tenis: {fileID: 2053998789}
   bolera: {fileID: 2053998791}
   boxeo: {fileID: 2053998792}
+  pvp: {fileID: 2053998793}
   agarrePalo: {fileID: 0}
   duracionGesto: 0.55
   duracionRecuperarBola: 1.1
@@ -3219,6 +3222,7 @@ MonoBehaviour:
   clipImpactoBolos: {fileID: 0}
   clipLanzamientoBola: {fileID: 0}
   clipGolpeSaco: {fileID: 0}
+  clipKnockoutPvp: {fileID: 0}
 --- !u!114 &2053998791
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3256,6 +3260,22 @@ MonoBehaviour:
   distanciaMinSaco: 0.68
   distanciaMaxSaco: 1.4
   ventanaCombo: 2.2
+--- !u!114 &2053998793
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5f6a7b8c9d04123e4f5000000000005, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PvpManager
+  espacio: {fileID: 2053998784}
+  partida: {fileID: 1721968564}
+  distanciaMinimaSpawn: 1.6
+  retardoSiguienteEnemigo: 0.45
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -9,7 +9,8 @@ public enum ModoJuego
     Desafio,
     Tenis,
     Bolera,
-    Boxeo
+    Boxeo,
+    PVP
 }
 
 public class Partida : MonoBehaviour

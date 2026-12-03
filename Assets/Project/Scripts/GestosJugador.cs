@@ -22,6 +22,7 @@ public class GestosJugador : MonoBehaviour
     public TenisManager tenis;
     public BoleraManager bolera;
     public BoxeoManager boxeo;
+    public PvpManager pvp;
     public Grabbable agarrePalo;
 
     [Header("Tiempos anti-falsos positivos")]
@@ -66,6 +67,8 @@ public class GestosJugador : MonoBehaviour
         if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
         if (!boxeo) boxeo = GetComponent<BoxeoManager>();
         if (!boxeo) boxeo = FindFirstObjectByType<BoxeoManager>();
+        if (!pvp) pvp = GetComponent<PvpManager>();
+        if (!pvp) pvp = FindFirstObjectByType<PvpManager>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
         if (!selectorPalo && partida) selectorPalo = partida.selectorPalo;
@@ -210,7 +213,8 @@ public class GestosJugador : MonoBehaviour
         bool menuAbierto = menuUI && menuUI.MenuAbierto;
         bool esOtroModo = partida && (partida.ModoActual == ModoJuego.Tenis ||
                                       partida.ModoActual == ModoJuego.Bolera ||
-                                      partida.ModoActual == ModoJuego.Boxeo);
+                                      partida.ModoActual == ModoJuego.Boxeo ||
+                                      partida.ModoActual == ModoJuego.PVP);
         if (esOtroModo) return TipoGesto.Ninguno;
 
         // 2. Cambiar palo/skin: señal de 2 dedos (índice + medio extendidos, anular + meñique doblados)

@@ -1,6 +1,11 @@
 using Oculus.Interaction.Input;
 using UnityEngine;
 
+public interface IGolpeableBoxeo
+{
+    void RecibirGolpe(Vector3 puntoMundo, Vector3 velocidadPuno, Handedness lado);
+}
+
 public class GuanteBoxeo : MonoBehaviour
 {
     public Handedness lado = Handedness.Right;
@@ -10,7 +15,7 @@ public class GuanteBoxeo : MonoBehaviour
 
     IHand _mano;
     Transform _anchorMando;
-    SacoBoxeo _saco;
+    MonoBehaviour _objetivoFallback;
 
     GameObject _visualRaiz;
     SphereCollider _col;
@@ -40,20 +45,20 @@ public class GuanteBoxeo : MonoBehaviour
         if (_matBlanco) Destroy(_matBlanco);
     }
 
-    public void Configurar(Handedness handedness, IHand mano, Transform anchorMando, SacoBoxeo saco)
+    public void Configurar(Handedness handedness, IHand mano, Transform anchorMando, MonoBehaviour objetivo = null)
     {
         lado = handedness;
         _mano = mano;
         _anchorMando = anchorMando;
-        _saco = saco;
+        _objetivoFallback = objetivo;
         AjustarLadoPulgar();
     }
 
-    public void ActualizarReferencias(IHand mano, Transform anchorMando, SacoBoxeo saco)
+    public void ActualizarReferencias(IHand mano, Transform anchorMando, MonoBehaviour objetivo = null)
     {
         if (mano != null) _mano = mano;
         if (anchorMando) _anchorMando = anchorMando;
-        if (saco) _saco = saco;
+        if (objetivo) _objetivoFallback = objetivo;
     }
 
     public void EstablecerVisible(bool visible)
@@ -197,14 +202,17 @@ public class GuanteBoxeo : MonoBehaviour
         if (!_visible || !_tienePose || Time.time < _proximoGolpe) return;
         if (_velocidad.magnitude < velocidadMinimaGolpe) return;
 
-        var saco = otro.GetComponentInParent<SacoBoxeo>();
-        if (!saco && _saco && otro.transform.IsChildOf(_saco.transform))
-            saco = _saco;
-        if (!saco) return;
+        var objetivo = otro.GetComponentInParent<IGolpeableBoxeo>();
+        if (objetivo == null && _objetivoFallback is IGolpeableBoxeo fallback &&
+            otro.transform.IsChildOf(_objetivoFallback.transform))
+        {
+            objetivo = fallback;
+        }
+        if (objetivo == null) return;
 
         _proximoGolpe = Time.time + enfriamientoGolpe;
         Vector3 punto = otro.ClosestPoint(transform.position);
-        saco.RecibirGolpe(punto, _velocidad, lado);
+        objetivo.RecibirGolpe(punto, _velocidad, lado);
 
         OVRInput.Controller ctrl = lado == Handedness.Left ? OVRInput.Controller.LTouch : OVRInput.Controller.RTouch;
         float intensidad = Mathf.Clamp01(_velocidad.magnitude / 6.5f);

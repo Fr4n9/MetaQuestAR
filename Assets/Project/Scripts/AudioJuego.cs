@@ -25,6 +25,7 @@ public class AudioJuego : MonoBehaviour
     public AudioClip clipImpactoBolos;
     public AudioClip clipLanzamientoBola;
     public AudioClip clipGolpeSaco;
+    public AudioClip clipKnockoutPvp;
 
     const int Frecuencia = 22050;
     const int TamanoPool3D = 4;
@@ -95,6 +96,7 @@ public class AudioJuego : MonoBehaviour
         if (!clipImpactoBolos) clipImpactoBolos = Registrar(CrearClipImpactoBolos());
         if (!clipLanzamientoBola) clipLanzamientoBola = Registrar(CrearClipBarrido("SfxLanzamientoBola", 0.18f, 150f, 75f, 0.28f));
         if (!clipGolpeSaco) clipGolpeSaco = Registrar(CrearClipGolpeSaco());
+        if (!clipKnockoutPvp) clipKnockoutPvp = Registrar(CrearClipMelodia("SfxKnockoutPvp", new[] { 440f, 659.25f }, 0.06f, 0.24f));
     }
 
     AudioClip Registrar(AudioClip clip)
@@ -154,6 +156,11 @@ public class AudioJuego : MonoBehaviour
         float vol = Mathf.Lerp(0.38f, 1.0f, Mathf.Clamp01(intensidadNormalizada));
         float pitch = UnityEngine.Random.Range(0.88f, 1.06f);
         Reproducir3D(clipGolpeSaco, posicion, vol, pitch);
+    }
+
+    public void ReproducirKnockoutPvp(Vector3 posicion)
+    {
+        Reproducir3D(clipKnockoutPvp, posicion, 0.85f, UnityEngine.Random.Range(0.96f, 1.06f));
     }
 
     void Reproducir2D(AudioClip clip, float volumen, float pitch)

@@ -2,7 +2,7 @@ using System;
 using Oculus.Interaction.Input;
 using UnityEngine;
 
-public class SacoBoxeo : MonoBehaviour
+public class SacoBoxeo : MonoBehaviour, IGolpeableBoxeo
 {
     [Header("Dimensiones")]
     public float radioSaco = 0.165f;

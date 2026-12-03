@@ -7,6 +7,7 @@ public class CargadorNiveles : MonoBehaviour
     public TenisManager tenis;
     public BoleraManager bolera;
     public BoxeoManager boxeo;
+    public PvpManager pvp;
     public float distanciaMinima = 2f;
 
     int _indice = 1;
@@ -16,13 +17,15 @@ public class CargadorNiveles : MonoBehaviour
         if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
         if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
         if (!boxeo) boxeo = FindFirstObjectByType<BoxeoManager>();
+        if (!pvp) pvp = FindFirstObjectByType<PvpManager>();
     }
 
     public void Empezar()
     {
         if (partida && (partida.ModoActual == ModoJuego.Tenis ||
                         partida.ModoActual == ModoJuego.Bolera ||
-                        partida.ModoActual == ModoJuego.Boxeo))
+                        partida.ModoActual == ModoJuego.Boxeo ||
+                        partida.ModoActual == ModoJuego.PVP))
         {
             CambiarModo(partida.ModoActual);
             return;
@@ -53,6 +56,12 @@ public class CargadorNiveles : MonoBehaviour
             return;
         }
 
+        if (partida && partida.ModoActual == ModoJuego.PVP)
+        {
+            if (pvp) pvp.Reiniciar();
+            return;
+        }
+
         if (partida && partida.ModoActual == ModoJuego.Desafio)
         {
             Empezar();
@@ -68,11 +77,13 @@ public class CargadorNiveles : MonoBehaviour
         if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
         if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
         if (!boxeo) boxeo = FindFirstObjectByType<BoxeoManager>();
+        if (!pvp) pvp = FindFirstObjectByType<PvpManager>();
 
         if (nuevoModo == ModoJuego.Tenis)
         {
             if (bolera) bolera.Desactivar();
             if (boxeo) boxeo.Desactivar();
+            if (pvp) pvp.Desactivar();
             if (partida)
             {
                 partida.modoActual = ModoJuego.Tenis;
@@ -86,6 +97,7 @@ public class CargadorNiveles : MonoBehaviour
         {
             if (tenis) tenis.Desactivar();
             if (boxeo) boxeo.Desactivar();
+            if (pvp) pvp.Desactivar();
             if (partida)
             {
                 partida.modoActual = ModoJuego.Bolera;
@@ -99,6 +111,7 @@ public class CargadorNiveles : MonoBehaviour
         {
             if (tenis) tenis.Desactivar();
             if (bolera) bolera.Desactivar();
+            if (pvp) pvp.Desactivar();
             if (partida)
             {
                 partida.modoActual = ModoJuego.Boxeo;
@@ -108,9 +121,24 @@ public class CargadorNiveles : MonoBehaviour
             return;
         }
 
+        if (nuevoModo == ModoJuego.PVP)
+        {
+            if (tenis) tenis.Desactivar();
+            if (bolera) bolera.Desactivar();
+            if (boxeo) boxeo.Desactivar();
+            if (partida)
+            {
+                partida.modoActual = ModoJuego.PVP;
+                partida.EstablecerVisibilidadGolf(false);
+            }
+            if (pvp) pvp.Activar();
+            return;
+        }
+
         if (tenis) tenis.Desactivar();
         if (bolera) bolera.Desactivar();
         if (boxeo) boxeo.Desactivar();
+        if (pvp) pvp.Desactivar();
         if (partida)
         {
             partida.EstablecerVisibilidadGolf(true);
@@ -139,6 +167,11 @@ public class CargadorNiveles : MonoBehaviour
             if (boxeo) boxeo.RecolocarDelanteJugador();
             return;
         }
+        if (partida && partida.ModoActual == ModoJuego.PVP)
+        {
+            if (pvp) pvp.RecolocarDelanteJugador();
+            return;
+        }
         Aplicar(esInicio: true);
     }
 
@@ -153,7 +186,7 @@ public class CargadorNiveles : MonoBehaviour
             RecolocarHoyo();
         else if (UnityEngine.InputSystem.Keyboard.current.mKey.wasPressedThisFrame && partida)
         {
-            ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 5);
+            ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 6);
             CambiarModo(siguiente);
         }
     }
