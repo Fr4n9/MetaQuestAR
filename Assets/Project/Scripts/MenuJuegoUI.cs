@@ -609,28 +609,6 @@ public class MenuJuegoUI : MonoBehaviour
         _txtHudAviso.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
     }
 
-    void RefrescarHudBolera()
-    {
-        int ronda = bolera ? bolera.Ronda : 1;
-        int tiro = bolera ? bolera.Tiro : 1;
-        int derribados = bolera ? bolera.BolosDerribadosRonda : 0;
-        int puntos = bolera ? bolera.PuntosTotales : 0;
-        int strikes = bolera ? bolera.Strikes : 0;
-        int spares = bolera ? bolera.Spares : 0;
-
-        _txtHudTitulo.text = $"MODO BOLERA · Ronda {ronda} · Tiro {tiro}/2";
-        _txtHudDatos.text = $"Bolos: {derribados}/{BoleraManager.TotalBolos}   ·   Puntos: {puntos}   ·   Strikes: {strikes} (Spares: {spares})";
-        _txtHudPalo.text = bolera && !string.IsNullOrEmpty(bolera.MensajeEstado)
-            ? bolera.MensajeEstado
-            : "Coge la bola del soporte y lánzala por el pasillo de madera";
-
-        string aviso = !string.IsNullOrEmpty(_progresoGesto)
-            ? _progresoGesto
-            : (!string.IsNullOrEmpty(_avisoGesto) ? _avisoGesto : "");
-        _txtHudAviso.text = aviso;
-        _txtHudAviso.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
-    }
-
     void RefrescarHudTenis()
     {
         int golpeadas = tenis ? tenis.Golpeadas : 0;

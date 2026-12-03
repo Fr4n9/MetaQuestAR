@@ -446,7 +446,7 @@ public class PlaySpace : MonoBehaviour
         return true;
     }
 
-    public Vector3 ProyectarAlSueloPublico(Vector3 mundo) => ProyectarAlSuelo(mundo);
+    public Vector3 ProyectarAlSueloPublico(Vector3 mundo) => _sala != null ? ProyectarAlSuelo(mundo) : mundo;
 
     bool[] CalcularManchaAccesible(Vector3 desde)
     {

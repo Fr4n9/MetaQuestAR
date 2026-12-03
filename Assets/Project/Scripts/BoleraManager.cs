@@ -269,7 +269,7 @@ public class BoleraManager : MonoBehaviour
         _pasilloRaiz = new GameObject("PasilloBoleraMadera");
         _pasilloRaiz.transform.SetPositionAndRotation(inicio.position, inicio.rotation);
 
-        float largoTotal = largo + 0.44f;
+        float largoTotal = largo + 0.52f;
         float centroZ = largoTotal * 0.5f;
 
         // Tablero principal marrón de madera con collider de baja fricción
@@ -311,7 +311,7 @@ public class BoleraManager : MonoBehaviour
 
         // Bordes laterales de madera oscura (guías bajas con collider para encauzar el tiro)
         float anchoBorde = 0.032f;
-        float altoBorde = 0.034f;
+        float altoBorde = 0.055f;
         float offsetX = anchoPasillo * 0.5f + anchoBorde * 0.5f;
 
         var bordeIzq = CrearParte(_pasilloRaiz.transform, PrimitiveType.Cube, "BordeMaderaIzq",
@@ -426,14 +426,16 @@ public class BoleraManager : MonoBehaviour
         // Tiempo mínimo de vuelo/rodaje inicial
         yield return EsperarSinPausa(0.95f);
 
-        float tiempoLimite = Time.time + 3.4f;
-        while (Time.time < tiempoLimite)
+        float tiempoRestante = 3.4f;
+        while (tiempoRestante > 0f)
         {
             if (_enPausa)
             {
                 yield return null;
                 continue;
             }
+
+            tiempoRestante -= Time.deltaTime;
 
             int caidosAhora = ContarBolosDerribados();
             bool todosCaidos = caidosAhora >= TotalBolos;
@@ -542,14 +544,8 @@ public class BoleraManager : MonoBehaviour
 
 #if UNITY_EDITOR
         var kb = Keyboard.current;
-        if (kb == null) return;
-
-        if (kb.spaceKey.wasPressedThisFrame && !_evaluandoTiro)
+        if (kb != null && kb.spaceKey.wasPressedThisFrame && !_evaluandoTiro)
             LanzarBolaEditor();
-        else if (kb.rKey.wasPressedThisFrame)
-            RecolocarDelanteJugador();
-        else if (kb.nKey.wasPressedThisFrame)
-            Reiniciar();
 #endif
     }
 
