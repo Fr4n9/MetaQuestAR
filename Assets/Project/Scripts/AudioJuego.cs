@@ -24,6 +24,7 @@ public class AudioJuego : MonoBehaviour
     public AudioClip clipDisparoTenis;
     public AudioClip clipImpactoBolos;
     public AudioClip clipLanzamientoBola;
+    public AudioClip clipGolpeSaco;
 
     const int Frecuencia = 22050;
     const int TamanoPool3D = 4;
@@ -93,6 +94,7 @@ public class AudioJuego : MonoBehaviour
         if (!clipDisparoTenis) clipDisparoTenis = Registrar(CrearClipBarrido("SfxDisparoTenis", 0.13f, 210f, 85f, 0.30f));
         if (!clipImpactoBolos) clipImpactoBolos = Registrar(CrearClipImpactoBolos());
         if (!clipLanzamientoBola) clipLanzamientoBola = Registrar(CrearClipBarrido("SfxLanzamientoBola", 0.18f, 150f, 75f, 0.28f));
+        if (!clipGolpeSaco) clipGolpeSaco = Registrar(CrearClipGolpeSaco());
     }
 
     AudioClip Registrar(AudioClip clip)
@@ -145,6 +147,13 @@ public class AudioJuego : MonoBehaviour
     public void ReproducirLanzamientoBola(Vector3 posicion)
     {
         Reproducir3D(clipLanzamientoBola, posicion, 0.65f, UnityEngine.Random.Range(0.95f, 1.05f));
+    }
+
+    public void ReproducirGolpeSaco(Vector3 posicion, float intensidadNormalizada)
+    {
+        float vol = Mathf.Lerp(0.38f, 1.0f, Mathf.Clamp01(intensidadNormalizada));
+        float pitch = UnityEngine.Random.Range(0.88f, 1.06f);
+        Reproducir3D(clipGolpeSaco, posicion, vol, pitch);
     }
 
     void Reproducir2D(AudioClip clip, float volumen, float pitch)
@@ -310,6 +319,23 @@ public class AudioJuego : MonoBehaviour
             datos[i] = Mathf.Clamp(golpe + madera1 + madera2 + eco, -1f, 1f);
         }
         return ConstruirClip("SfxImpactoBolos", datos);
+    }
+
+    static AudioClip CrearClipGolpeSaco()
+    {
+        int muestras = Mathf.RoundToInt(Frecuencia * 0.18f);
+        var datos = new float[muestras];
+        var rng = new System.Random(91);
+
+        for (int i = 0; i < muestras; i++)
+        {
+            float t = (float)i / Frecuencia;
+            float cuero = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 95f) * 0.42f;
+            float grave = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(145f, 58f, t / 0.18f) * t) * Mathf.Exp(-t * 22f) * 0.65f;
+            float medio = Mathf.Sin(2f * Mathf.PI * 220f * t) * Mathf.Exp(-t * 40f) * 0.25f;
+            datos[i] = Mathf.Clamp(cuero + grave + medio, -1f, 1f);
+        }
+        return ConstruirClip("SfxGolpeSaco", datos);
     }
 
     static AudioClip ConstruirClip(string nombre, float[] datos)

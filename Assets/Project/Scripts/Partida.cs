@@ -8,7 +8,8 @@ public enum ModoJuego
     Infinito,
     Desafio,
     Tenis,
-    Bolera
+    Bolera,
+    Boxeo
 }
 
 public class Partida : MonoBehaviour

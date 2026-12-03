@@ -17,6 +17,7 @@ public class MenuJuegoUI : MonoBehaviour
     public GuiaVisual guiaVisual;
     public TenisManager tenis;
     public BoleraManager bolera;
+    public BoxeoManager boxeo;
 
     [Header("Configuración MR")]
     public bool mostrarMenuInicial = true;
@@ -48,6 +49,7 @@ public class MenuJuegoUI : MonoBehaviour
     Button _btnDesafio;
     Button _btnTenis;
     Button _btnBolera;
+    Button _btnBoxeo;
     GameObject _lblPalo;
     GameObject _filaPalos;
     Button[] _btnsPalos;
@@ -126,6 +128,7 @@ public class MenuJuegoUI : MonoBehaviour
         if (espacio) espacio.OnJugadorMovido -= AlMoverseJugador;
         if (tenis) tenis.OnEstadoTenisCambiado -= RefrescarTodo;
         if (bolera) bolera.OnEstadoBoleraCambiado -= RefrescarTodo;
+        if (boxeo) boxeo.OnEstadoBoxeoCambiado -= RefrescarTodo;
         _suscrito = false;
     }
 
@@ -139,6 +142,8 @@ public class MenuJuegoUI : MonoBehaviour
         if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
         if (!bolera) bolera = GetComponent<BoleraManager>();
         if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
+        if (!boxeo) boxeo = GetComponent<BoxeoManager>();
+        if (!boxeo) boxeo = FindFirstObjectByType<BoxeoManager>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
         if (!cargador && espacio) cargador = espacio.cargador;
@@ -155,6 +160,7 @@ public class MenuJuegoUI : MonoBehaviour
         if (espacio) espacio.OnJugadorMovido += AlMoverseJugador;
         if (tenis) tenis.OnEstadoTenisCambiado += RefrescarTodo;
         if (bolera) bolera.OnEstadoBoleraCambiado += RefrescarTodo;
+        if (boxeo) boxeo.OnEstadoBoxeoCambiado += RefrescarTodo;
         _suscrito = true;
     }
 
@@ -256,6 +262,7 @@ public class MenuJuegoUI : MonoBehaviour
         if (partida) partida.EstablecerPausa(pausado);
         if (tenis) tenis.EstablecerPausa(pausado);
         if (bolera) bolera.EstablecerPausa(pausado);
+        if (boxeo) boxeo.EstablecerPausa(pausado);
     }
 
     void AsegurarEventSystem()
@@ -305,7 +312,7 @@ public class MenuJuegoUI : MonoBehaviour
     void CrearMenu()
     {
         const float ancho = 760f;
-        const float alto = 800f;
+        const float alto = 860f;
 
         var go = new GameObject("MenuJuegoCanvas");
         _menuCanvas = go.AddComponent<Canvas>();
@@ -336,11 +343,14 @@ public class MenuJuegoUI : MonoBehaviour
         _txtMenuInfo = CrearTexto(fondo, "Info", "", 18, FontStyles.Normal, new Color(0.88f, 0.92f, 0.97f, 1f), 50f, TextAlignmentOptions.Center);
 
         CrearTexto(fondo, "LblModo", "MODO DE JUEGO", 18, FontStyles.Bold, ColorSeccion, 24f);
-        var filaModos = CrearFilaHorizontal(fondo, "FilaModos", 66f, 10f);
+        var filaModos = CrearFilaHorizontal(fondo, "FilaModos", 60f, 10f);
         _btnInfinito = CrearBoton(filaModos, "BtnInfinito", "Golf Infinito\n(Sin fin)", 17, () => SeleccionarModo(ModoJuego.Infinito));
         _btnDesafio = CrearBoton(filaModos, "BtnDesafio", "Golf Desafío\n(Máx. 3 golpes)", 17, () => SeleccionarModo(ModoJuego.Desafio));
         _btnTenis = CrearBoton(filaModos, "BtnTenis", "Tenis\n(Lanzapelotas)", 17, () => SeleccionarModo(ModoJuego.Tenis));
-        _btnBolera = CrearBoton(filaModos, "BtnBolera", "Bolera\n(10 bolos)", 17, () => SeleccionarModo(ModoJuego.Bolera));
+
+        var filaModos2 = CrearFilaHorizontal(fondo, "FilaModos2", 60f, 10f);
+        _btnBolera = CrearBoton(filaModos2, "BtnBolera", "Bolera\n(10 bolos)", 17, () => SeleccionarModo(ModoJuego.Bolera));
+        _btnBoxeo = CrearBoton(filaModos2, "BtnBoxeo", "Boxeo\n(Saco)", 17, () => SeleccionarModo(ModoJuego.Boxeo));
 
         var txtLblPalo = CrearTexto(fondo, "LblPalo", "SELECCIONAR PALO", 18, FontStyles.Bold, ColorSeccion, 24f);
         _lblPalo = txtLblPalo.gameObject;
@@ -471,13 +481,16 @@ public class MenuJuegoUI : MonoBehaviour
         ModoJuego modo = _enMenuInicial ? _modoSeleccionado : (partida ? partida.ModoActual : _modoSeleccionado);
         bool esTenis = modo == ModoJuego.Tenis;
         bool esBolera = modo == ModoJuego.Bolera;
-        bool esGolf = !esTenis && !esBolera;
+        bool esBoxeo = modo == ModoJuego.Boxeo;
+        bool esGolf = !esTenis && !esBolera && !esBoxeo;
         bool esDesafio = modo == ModoJuego.Desafio;
 
         if (esTenis)
             RefrescarHudTenis();
         else if (esBolera)
             RefrescarHudBolera();
+        else if (esBoxeo)
+            RefrescarHudBoxeo();
         else
             RefrescarHudGolf(esDesafio);
 
@@ -485,7 +498,7 @@ public class MenuJuegoUI : MonoBehaviour
             ? _progresoGesto
             : (_enMenuInicial
                 ? "Menú Inicial · Elige modo de juego"
-                : (esTenis ? "Menú de Tenis" : (esBolera ? "Menú de Bolera" : "Menú de Golf")));
+                : (esTenis ? "Menú de Tenis" : (esBolera ? "Menú de Bolera" : (esBoxeo ? "Menú de Boxeo" : "Menú de Golf"))));
 
         if (_enMenuInicial)
         {
@@ -506,6 +519,13 @@ public class MenuJuegoUI : MonoBehaviour
             int puntos = bolera ? bolera.PuntosTotales : 0;
             _txtMenuInfo.text = $"Bolera · Ronda {ronda} (Tiro {tiro}/2) · Derribados: {caidos}/10 · Puntos: {puntos}";
         }
+        else if (esBoxeo)
+        {
+            int golpesBox = boxeo ? boxeo.Golpes : 0;
+            float maxFuerza = boxeo ? boxeo.FuerzaMaxima : 0f;
+            int combo = boxeo ? boxeo.ComboActual : 0;
+            _txtMenuInfo.text = $"Boxeo · Golpes: {golpesBox} · Fuerza máx: {maxFuerza:0.0} m/s · Combo: {combo}";
+        }
         else
         {
             int golpes = partida ? partida.Golpes : 0;
@@ -522,6 +542,7 @@ public class MenuJuegoUI : MonoBehaviour
         ActualizarColorBoton(_btnDesafio, modo == ModoJuego.Desafio ? ColorBotonActivo : ColorBotonNormal);
         ActualizarColorBoton(_btnTenis, modo == ModoJuego.Tenis ? ColorBotonActivo : ColorBotonNormal);
         ActualizarColorBoton(_btnBolera, modo == ModoJuego.Bolera ? ColorBotonActivo : ColorBotonNormal);
+        ActualizarColorBoton(_btnBoxeo, modo == ModoJuego.Boxeo ? ColorBotonActivo : ColorBotonNormal);
 
         if (_lblPalo) _lblPalo.SetActive(esGolf);
         if (_filaPalos) _filaPalos.SetActive(esGolf);
@@ -565,9 +586,9 @@ public class MenuJuegoUI : MonoBehaviour
             _txtCadenciaTenis.text = $"Cadencia lanzador: {tenis.Cadencia}";
         }
 
-        _txtRecolocar.text = esTenis ? "Recolocar lanzapelotas" : (esBolera ? "Recolocar bolera" : "Recolocar hoyo aquí");
+        _txtRecolocar.text = esTenis ? "Recolocar lanzapelotas" : (esBolera ? "Recolocar bolera" : (esBoxeo ? "Recolocar saco" : "Recolocar hoyo aquí"));
         _btnRecolocar.interactable = cargador != null;
-        _txtReiniciar.text = esTenis ? "REINICIAR TENIS" : (esBolera ? "REINICIAR BOLERA" : "REINICIAR PARTIDA");
+        _txtReiniciar.text = esTenis ? "REINICIAR TENIS" : (esBolera ? "REINICIAR BOLERA" : (esBoxeo ? "REINICIAR BOXEO" : "REINICIAR PARTIDA"));
         _btnReiniciar.gameObject.SetActive(!_enMenuInicial);
     }
 
@@ -645,6 +666,26 @@ public class MenuJuegoUI : MonoBehaviour
         _txtHudPalo.text = bolera && !string.IsNullOrEmpty(bolera.MensajeEstado)
             ? bolera.MensajeEstado
             : "Coge la bola del soporte y lánzala por el pasillo de madera";
+
+        string aviso = !string.IsNullOrEmpty(_progresoGesto)
+            ? _progresoGesto
+            : (!string.IsNullOrEmpty(_avisoGesto) ? _avisoGesto : "");
+        _txtHudAviso.text = aviso;
+        _txtHudAviso.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
+    }
+
+    void RefrescarHudBoxeo()
+    {
+        int golpes = boxeo ? boxeo.Golpes : 0;
+        float fuerzaMax = boxeo ? boxeo.FuerzaMaxima : 0f;
+        int combo = boxeo ? boxeo.ComboActual : 0;
+        int mejorCombo = boxeo ? boxeo.MejorCombo : 0;
+
+        _txtHudTitulo.text = "MODO BOXEO · Saco pesado";
+        _txtHudDatos.text = $"Golpes: {golpes}   ·   Fuerza máx: {fuerzaMax:0.0} m/s   ·   Combo: {combo} (Mejor: {mejorCombo})";
+        _txtHudPalo.text = boxeo && !string.IsNullOrEmpty(boxeo.UltimoTipoGolpe)
+            ? $"Último golpe: {boxeo.UltimoTipoGolpe}"
+            : "Golpea el saco frente a ti con tus guantes de boxeo";
 
         string aviso = !string.IsNullOrEmpty(_progresoGesto)
             ? _progresoGesto
