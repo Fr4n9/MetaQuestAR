@@ -618,8 +618,11 @@ public class MenuJuegoUI : MonoBehaviour
         {
             int g = tenis ? tenis.Golpeadas : 0;
             int l = tenis ? tenis.Lanzadas : 0;
-            int r = tenis ? tenis.RachaActual : 0;
-            _txtMenuInfo.text = $"Tenis · Golpeadas: {g}/{l} · Racha: {r}";
+            int pint = tenis ? tenis.ParedesPintadas : 0;
+            int totP = tenis ? tenis.TotalParedesObjetivo : 0;
+            int combP = tenis ? tenis.ComboParedes : 0;
+            int ptsP = tenis ? tenis.PuntosPintura : 0;
+            _txtMenuInfo.text = $"Tenis AR · Golpes: {g}/{l} · Pintadas: {pint}/{totP} · Combo: {combP} · Pts: {ptsP}";
         }
         else if (esBolera)
         {
@@ -778,16 +781,18 @@ public class MenuJuegoUI : MonoBehaviour
     {
         int golpeadas = tenis ? tenis.Golpeadas : 0;
         int lanzadas = tenis ? tenis.Lanzadas : 0;
-        int racha = tenis ? tenis.RachaActual : 0;
-        int mejor = tenis ? tenis.MejorRacha : 0;
+        int pintadas = tenis ? tenis.ParedesPintadas : 0;
+        int totalParedes = tenis ? tenis.TotalParedesObjetivo : 0;
+        int comboParedes = tenis ? tenis.ComboParedes : 0;
+        int mejorComboP = tenis ? tenis.MejorComboParedes : 0;
+        int pts = tenis ? tenis.PuntosPintura : 0;
         string cadencia = tenis ? tenis.Cadencia.ToString() : "Normal";
-        float vel = tenis ? tenis.UltimaVelocidadGolpe : 0f;
 
-        _txtHudTitulo.text = $"MODO TENIS · Cadencia: {cadencia}";
-        _txtHudDatos.text = $"Golpeadas: {golpeadas} / {lanzadas}   ·   Racha: {racha} (Mejor: {mejor})";
-        _txtHudPalo.text = vel > 0.1f
-            ? $"Último golpe: {vel:0.0} m/s · Agarra la raqueta y devuelve las bolas"
-            : "Agarra la raqueta frente a ti y golpea las pelotas";
+        _txtHudTitulo.text = $"MODO TENIS AR · Cadencia: {cadencia} · Puntos: {pts}";
+        _txtHudDatos.text = $"Golpes: {golpeadas}/{lanzadas}   ·   Pintadas: {pintadas}/{totalParedes}   ·   Combo: {comboParedes} (Mejor: {mejorComboP})";
+        _txtHudPalo.text = tenis && !string.IsNullOrEmpty(tenis.MensajePintura)
+            ? tenis.MensajePintura
+            : "Devuelve las bolas contra paredes/muebles distintos para pintarlos";
 
         string aviso = !string.IsNullOrEmpty(_progresoGesto)
             ? _progresoGesto

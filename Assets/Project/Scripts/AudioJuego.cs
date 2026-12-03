@@ -26,6 +26,8 @@ public class AudioJuego : MonoBehaviour
     public AudioClip clipLanzamientoBola;
     public AudioClip clipGolpeSaco;
     public AudioClip clipKnockoutPvp;
+    public AudioClip clipPintarSuperficie;
+    public AudioClip clipSuperficieRepetida;
 
     const int Frecuencia = 22050;
     const int TamanoPool3D = 4;
@@ -97,6 +99,8 @@ public class AudioJuego : MonoBehaviour
         if (!clipLanzamientoBola) clipLanzamientoBola = Registrar(CrearClipBarrido("SfxLanzamientoBola", 0.18f, 150f, 75f, 0.28f));
         if (!clipGolpeSaco) clipGolpeSaco = Registrar(CrearClipGolpeSaco());
         if (!clipKnockoutPvp) clipKnockoutPvp = Registrar(CrearClipMelodia("SfxKnockoutPvp", new[] { 440f, 659.25f }, 0.06f, 0.24f));
+        if (!clipPintarSuperficie) clipPintarSuperficie = Registrar(CrearClipMelodia("SfxPintarSuperficie", new[] { 587.33f, 880f }, 0.045f, 0.24f));
+        if (!clipSuperficieRepetida) clipSuperficieRepetida = Registrar(CrearClipSuperficieRepetida());
     }
 
     AudioClip Registrar(AudioClip clip)
@@ -161,6 +165,17 @@ public class AudioJuego : MonoBehaviour
     public void ReproducirKnockoutPvp(Vector3 posicion)
     {
         Reproducir3D(clipKnockoutPvp, posicion, 0.85f, UnityEngine.Random.Range(0.96f, 1.06f));
+    }
+
+    public void ReproducirPintarSuperficie(Vector3 posicion, int combo)
+    {
+        float pitch = Mathf.Clamp(0.90f + Mathf.Max(0, combo - 1) * 0.08f, 0.90f, 1.55f);
+        Reproducir3D(clipPintarSuperficie, posicion, 0.90f, pitch);
+    }
+
+    public void ReproducirSuperficieRepetida(Vector3 posicion)
+    {
+        Reproducir3D(clipSuperficieRepetida, posicion, 0.88f, 1f);
     }
 
     void Reproducir2D(AudioClip clip, float volumen, float pitch)
@@ -343,6 +358,24 @@ public class AudioJuego : MonoBehaviour
             datos[i] = Mathf.Clamp(cuero + grave + medio, -1f, 1f);
         }
         return ConstruirClip("SfxGolpeSaco", datos);
+    }
+
+    static AudioClip CrearClipSuperficieRepetida()
+    {
+        int muestras = Mathf.RoundToInt(Frecuencia * 0.22f);
+        var datos = new float[muestras];
+
+        for (int i = 0; i < muestras; i++)
+        {
+            float t = (float)i / Frecuencia;
+            float freq = t < 0.10f ? 290f : 195f;
+            float dt = t < 0.10f ? t : t - 0.10f;
+            float env = Mathf.Min(1f, dt / 0.008f) * Mathf.Exp(-dt * 18f);
+            float onda = Mathf.Sin(2f * Mathf.PI * freq * dt) * 0.65f +
+                         Mathf.Sin(2f * Mathf.PI * freq * 1.5f * dt) * 0.35f;
+            datos[i] = Mathf.Clamp(onda * env * 0.34f, -1f, 1f);
+        }
+        return ConstruirClip("SfxSuperficieRepetida", datos);
     }
 
     static AudioClip ConstruirClip(string nombre, float[] datos)

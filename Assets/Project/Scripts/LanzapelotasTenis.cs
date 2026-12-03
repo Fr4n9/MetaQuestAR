@@ -9,14 +9,21 @@ public class PelotaTenis : MonoBehaviour
 
     float _proximaPermitida;
     float _expira;
+    float _instanteGolpe;
+    Collider _ultimoColSuperficie;
+    float _proximoMismoCol;
 
     public event Action<PelotaTenis> OnExpirada;
+    public event Action<PelotaTenis, Collider, Vector3> OnImpactoCollider;
 
     public void Inicializar(Rigidbody rb, float vidaSegundos)
     {
         Cuerpo = rb;
         Golpeada = false;
         _proximaPermitida = 0f;
+        _instanteGolpe = 0f;
+        _ultimoColSuperficie = null;
+        _proximoMismoCol = 0f;
         _expira = Time.time + vidaSegundos;
     }
 
@@ -28,7 +35,28 @@ public class PelotaTenis : MonoBehaviour
     public void MarcarGolpeada(float enfriamiento = 0.22f)
     {
         Golpeada = true;
+        _instanteGolpe = Time.time;
+        _ultimoColSuperficie = null;
+        _proximoMismoCol = 0f;
         _proximaPermitida = Time.time + enfriamiento;
+    }
+
+    public bool PuedeContarImpacto(Collider col)
+    {
+        if (!Golpeada || !col) return false;
+        if (Time.time < _instanteGolpe + 0.05f) return false;
+        if (col == _ultimoColSuperficie && Time.time < _proximoMismoCol) return false;
+
+        _ultimoColSuperficie = col;
+        _proximoMismoCol = Time.time + 0.45f;
+        return true;
+    }
+
+    void OnCollisionEnter(Collision colision)
+    {
+        if (!Golpeada || colision.collider == null) return;
+        Vector3 punto = colision.contactCount > 0 ? colision.GetContact(0).point : transform.position;
+        OnImpactoCollider?.Invoke(this, colision.collider, punto);
     }
 
     void Update()
@@ -64,6 +92,7 @@ public class LanzapelotasTenis : MonoBehaviour
 
     public event Action OnPelotaLanzada;
     public event Action OnPelotaPerdida;
+    public event Action<PelotaTenis, Collider, Vector3> OnPelotaImpactoCollider;
 
     public IReadOnlyList<PelotaTenis> PelotasActivas => _pelotas;
 
@@ -163,6 +192,7 @@ public class LanzapelotasTenis : MonoBehaviour
         var pelota = go.AddComponent<PelotaTenis>();
         pelota.Inicializar(rb, vidaPelota);
         pelota.OnExpirada += RetirarPelota;
+        pelota.OnImpactoCollider += AlImpactarPelota;
         _pelotas.Add(pelota);
 
         var rebote = go.AddComponent<SonidoReboteBola>();
@@ -175,10 +205,16 @@ public class LanzapelotasTenis : MonoBehaviour
         OnPelotaLanzada?.Invoke();
     }
 
+    void AlImpactarPelota(PelotaTenis pelota, Collider col, Vector3 punto)
+    {
+        OnPelotaImpactoCollider?.Invoke(pelota, col, punto);
+    }
+
     void RetirarPelota(PelotaTenis pelota)
     {
         if (!pelota) return;
         pelota.OnExpirada -= RetirarPelota;
+        pelota.OnImpactoCollider -= AlImpactarPelota;
         _pelotas.Remove(pelota);
         if (!pelota.Golpeada)
             OnPelotaPerdida?.Invoke();

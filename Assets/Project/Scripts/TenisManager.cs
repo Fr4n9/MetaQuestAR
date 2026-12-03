@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using Meta.XR.MRUtilityKit;
 using Oculus.Interaction;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,12 +17,23 @@ public class TenisManager : MonoBehaviour
     [Header("Referencias")]
     public PlaySpace espacio;
     public Partida partida;
+    public ControladorMeshesMR controladorMeshes;
     public GameObject raquetaPrefab;
 
     [Header("Colocación MR")]
     public float distanciaIdealLanzador = 2.5f;
     public float distanciaMinLanzador = 1.4f;
     public float distanciaMaxLanzador = 3.6f;
+
+    static readonly Color[] PaletaPintura =
+    {
+        new Color(0.14f, 0.90f, 1.00f, 1f),
+        new Color(0.24f, 0.96f, 0.44f, 1f),
+        new Color(0.74f, 0.34f, 1.00f, 1f),
+        new Color(1.00f, 0.78f, 0.16f, 1f),
+        new Color(1.00f, 0.28f, 0.68f, 1f),
+        new Color(1.00f, 0.48f, 0.16f, 1f)
+    };
 
     GameObject _raquetaInstancia;
     GolpeRaqueta _golpeRaqueta;
@@ -29,12 +42,21 @@ public class TenisManager : MonoBehaviour
 
     bool _activo;
     bool _enPausa;
+    bool _limpiandoRonda;
     CadenciaTenis _cadencia = CadenciaTenis.Normal;
     int _lanzadas;
     int _golpeadas;
     int _rachaActual;
     int _mejorRacha;
     float _ultimaVelocidadGolpe;
+
+    int _paredesPintadas;
+    int _totalParedesObjetivo;
+    int _comboParedes;
+    int _mejorComboParedes;
+    int _puntosPintura;
+    int _indiceColor;
+    string _mensajePintura = "";
 
     public bool Activo => _activo;
     public CadenciaTenis Cadencia => _cadencia;
@@ -43,6 +65,12 @@ public class TenisManager : MonoBehaviour
     public int RachaActual => _rachaActual;
     public int MejorRacha => _mejorRacha;
     public float UltimaVelocidadGolpe => _ultimaVelocidadGolpe;
+    public int ParedesPintadas => _paredesPintadas;
+    public int TotalParedesObjetivo => _totalParedesObjetivo;
+    public int ComboParedes => _comboParedes;
+    public int MejorComboParedes => _mejorComboParedes;
+    public int PuntosPintura => _puntosPintura;
+    public string MensajePintura => _mensajePintura;
     public Grabbable AgarreRaqueta => _agarreRaqueta;
 
     public event Action OnEstadoTenisCambiado;
@@ -51,6 +79,8 @@ public class TenisManager : MonoBehaviour
     {
         if (!espacio) espacio = GetComponent<PlaySpace>();
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
+        if (!controladorMeshes) controladorMeshes = GetComponent<ControladorMeshesMR>();
+        if (!controladorMeshes) controladorMeshes = FindFirstObjectByType<ControladorMeshesMR>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
     }
@@ -62,6 +92,7 @@ public class TenisManager : MonoBehaviour
         {
             _lanzador.OnPelotaLanzada -= AlLanzarPelota;
             _lanzador.OnPelotaPerdida -= AlPerderPelota;
+            _lanzador.OnPelotaImpactoCollider -= AlImpactarSuperficie;
         }
         if (_raquetaInstancia) Destroy(_raquetaInstancia);
         if (_lanzador) Destroy(_lanzador.gameObject);
@@ -69,9 +100,13 @@ public class TenisManager : MonoBehaviour
 
     public void Activar()
     {
+        StopAllCoroutines();
+        _limpiandoRonda = false;
         _activo = true;
         AsegurarObjetos();
         ReiniciarEstadisticas();
+        LimpiarPinturasSala();
+        ActualizarTotalParedesObjetivo();
         ColocarLanzador();
         ColocarRaquetaCerca(forzar: true);
 
@@ -83,12 +118,17 @@ public class TenisManager : MonoBehaviour
             _lanzador.Configurar(espacio ? espacio.cabeza : null, !_enPausa);
         }
 
+        _mensajePintura = "Golpea las bolas hacia paredes/muebles para pintarlos";
         OnEstadoTenisCambiado?.Invoke();
     }
 
     public void Desactivar()
     {
+        StopAllCoroutines();
+        _limpiandoRonda = false;
         _activo = false;
+        LimpiarPinturasSala();
+
         if (_lanzador)
         {
             _lanzador.EstablecerActivo(false);
@@ -112,11 +152,16 @@ public class TenisManager : MonoBehaviour
     public void Reiniciar()
     {
         if (!_activo) return;
+        StopAllCoroutines();
+        _limpiandoRonda = false;
         if (_lanzador) _lanzador.LimpiarPelotas();
         ReiniciarEstadisticas();
+        LimpiarPinturasSala();
+        ActualizarTotalParedesObjetivo();
         ColocarLanzador();
         ColocarRaquetaCerca(forzar: true);
         if (_lanzador) _lanzador.EstablecerActivo(!_enPausa);
+        _mensajePintura = "Tenis reiniciado · Pinta paredes distintas en combo";
         OnEstadoTenisCambiado?.Invoke();
     }
 
@@ -152,6 +197,11 @@ public class TenisManager : MonoBehaviour
         _golpeadas = 0;
         _rachaActual = 0;
         _ultimaVelocidadGolpe = 0f;
+        _paredesPintadas = 0;
+        _comboParedes = 0;
+        _puntosPintura = 0;
+        _indiceColor = 0;
+        _mensajePintura = "";
     }
 
     void AsegurarObjetos()
@@ -171,6 +221,7 @@ public class TenisManager : MonoBehaviour
             _lanzador = go.AddComponent<LanzapelotasTenis>();
             _lanzador.OnPelotaLanzada += AlLanzarPelota;
             _lanzador.OnPelotaPerdida += AlPerderPelota;
+            _lanzador.OnPelotaImpactoCollider += AlImpactarSuperficie;
         }
     }
 
@@ -236,6 +287,123 @@ public class TenisManager : MonoBehaviour
         OnEstadoTenisCambiado?.Invoke();
     }
 
+    void LimpiarPinturasSala()
+    {
+        _paredesPintadas = 0;
+        if (controladorMeshes)
+            controladorMeshes.LimpiarPinturas();
+    }
+
+    void ActualizarTotalParedesObjetivo()
+    {
+        if (!controladorMeshes)
+        {
+            _totalParedesObjetivo = 0;
+            return;
+        }
+
+        if (controladorMeshes.Superficies.Count == 0)
+            controladorMeshes.RefrescarSuperficies();
+
+        int cuenta = 0;
+        var lista = controladorMeshes.Superficies;
+        for (int i = 0; i < lista.Count; i++)
+        {
+            if (EsSuperficiePintable(lista[i]))
+                cuenta++;
+        }
+        _totalParedesObjetivo = cuenta;
+    }
+
+    static bool EsSuperficiePintable(SuperficieEscaneadaMR sup)
+    {
+        return sup && !sup.Tiene(MRUKAnchor.SceneLabels.FLOOR);
+    }
+
+    void AlImpactarSuperficie(PelotaTenis pelota, Collider col, Vector3 punto)
+    {
+        if (!_activo || _limpiandoRonda || !pelota || !controladorMeshes) return;
+
+        var sup = controladorMeshes.ObtenerSuperficieDeCollider(col);
+        if (!EsSuperficiePintable(sup)) return;
+        if (!pelota.PuedeContarImpacto(col)) return;
+
+        if (!sup.EstaPintada)
+        {
+            Color color = PaletaPintura[_indiceColor % PaletaPintura.Length];
+            _indiceColor++;
+
+            sup.PintarSuperficie(color, 1f);
+            _paredesPintadas++;
+            _comboParedes++;
+            if (_comboParedes > _mejorComboParedes)
+                _mejorComboParedes = _comboParedes;
+
+            int puntos = 10 * _comboParedes;
+            _puntosPintura += puntos;
+
+            if (AudioJuego.Instancia)
+                AudioJuego.Instancia.ReproducirPintarSuperficie(punto, _comboParedes);
+
+            _mensajePintura = $"¡{NombreCortoSuperficie(sup)} pintada! Combo x{_comboParedes} (+{puntos})";
+
+            if (_totalParedesObjetivo > 0 && _paredesPintadas >= _totalParedesObjetivo)
+            {
+                _puntosPintura += 50;
+                _mensajePintura = "¡SALA COMPLETA! +50 bonus · Nueva ronda de paredes";
+                if (AudioJuego.Instancia)
+                    AudioJuego.Instancia.ReproducirVictoria();
+                StartCoroutine(ReiniciarParedesTrasPausaCoroutine(1.6f));
+            }
+        }
+        else
+        {
+            sup.LanzarPulso(new Color(1f, 0.20f, 0.14f, 1f), 1f);
+            if (AudioJuego.Instancia)
+                AudioJuego.Instancia.ReproducirSuperficieRepetida(punto);
+
+            _comboParedes = 0;
+            _mensajePintura = $"¡{NombreCortoSuperficie(sup)} ya estaba pintada! Combo perdido";
+        }
+
+        OnEstadoTenisCambiado?.Invoke();
+    }
+
+    IEnumerator ReiniciarParedesTrasPausaCoroutine(float pausa)
+    {
+        _limpiandoRonda = true;
+        float restante = pausa;
+        while (restante > 0f)
+        {
+            if (!_enPausa)
+                restante -= Time.deltaTime;
+            yield return null;
+        }
+
+        _limpiandoRonda = false;
+        if (_activo)
+        {
+            LimpiarPinturasSala();
+            ActualizarTotalParedesObjetivo();
+            _mensajePintura = "Paredes reiniciadas · ¡Sigue el combo!";
+            OnEstadoTenisCambiado?.Invoke();
+        }
+    }
+
+    static string NombreCortoSuperficie(SuperficieEscaneadaMR sup)
+    {
+        if (!sup) return "Superficie";
+        if (sup.Tiene(MRUKAnchor.SceneLabels.WALL_FACE | MRUKAnchor.SceneLabels.INNER_WALL_FACE))
+            return "Pared";
+        if (sup.Tiene(MRUKAnchor.SceneLabels.CEILING))
+            return "Techo";
+        if (sup.Tiene(MRUKAnchor.SceneLabels.TABLE))
+            return "Mesa";
+        if (sup.Tiene(MRUKAnchor.SceneLabels.COUCH))
+            return "Sofá";
+        return "Mueble";
+    }
+
 #if UNITY_EDITOR
     void Update()
     {
@@ -270,8 +438,12 @@ public class TenisManager : MonoBehaviour
 
         if (!masCercana || !masCercana.Cuerpo) return;
 
-        Vector3 dir = (_lanzador.transform.position + Vector3.up * 0.7f - masCercana.transform.position).normalized;
-        Vector3 vel = dir * 6.5f + Vector3.up * 1.8f;
+        Vector3 dir = Vector3.ProjectOnPlane(espacio.cabeza.forward, Vector3.up);
+        if (dir.sqrMagnitude < 0.01f)
+            dir = (_lanzador.transform.position + Vector3.up * 0.7f - masCercana.transform.position);
+        dir.Normalize();
+
+        Vector3 vel = dir * 7.2f + Vector3.up * 1.4f;
         masCercana.Cuerpo.linearVelocity = vel;
         masCercana.MarcarGolpeada();
         AlGolpearPelota(vel.magnitude);

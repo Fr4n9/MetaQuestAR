@@ -3192,6 +3192,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TenisManager
   espacio: {fileID: 2053998784}
   partida: {fileID: 1721968564}
+  controladorMeshes: {fileID: 2053998794}
   raquetaPrefab: {fileID: 1000001, guid: f581c26437eb4d05ce6f9102b3c45678, type: 3}
   distanciaIdealLanzador: 2.5
   distanciaMinLanzador: 1.4
@@ -3225,6 +3226,8 @@ MonoBehaviour:
   clipLanzamientoBola: {fileID: 0}
   clipGolpeSaco: {fileID: 0}
   clipKnockoutPvp: {fileID: 0}
+  clipPintarSuperficie: {fileID: 0}
+  clipSuperficieRepetida: {fileID: 0}
 --- !u!114 &2053998791
 MonoBehaviour:
   m_ObjectHideFlags: 0
