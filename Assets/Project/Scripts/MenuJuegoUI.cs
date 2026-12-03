@@ -768,8 +768,10 @@ public class MenuJuegoUI : MonoBehaviour
         if (_btnFijarApuntada) _btnFijarApuntada.interactable = controladorMeshes.Apuntada != null;
 
         bool reescaneando = controladorMeshes.EstaReescaneando;
+        if (reescaneando && _txtMeshesDetalle)
+            _txtMeshesDetalle.text = "Space Setup activo: camina y mira toda la sala a tu ritmo\nPulsa Continuar/Terminar en Quest cuando acabes";
         if (_btnReescanearSala) _btnReescanearSala.interactable = !reescaneando;
-        if (_txtReescanearSala) _txtReescanearSala.text = reescaneando ? "REESCANEANDO SALA..." : "REESCANEAR SALA (QUEST 3)";
+        if (_txtReescanearSala) _txtReescanearSala.text = reescaneando ? "ESCANEANDO EN QUEST..." : "REESCANEAR SALA (QUEST 3)";
     }
 
     void RefrescarHudGolf(bool esDesafio)

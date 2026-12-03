@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Meta.XR.MRUtilityKit;
 using Oculus.Interaction.Input;
 using UnityEngine;
@@ -274,83 +275,87 @@ public class ControladorMeshesMR : MonoBehaviour
         OnMeshesActualizadas?.Invoke();
     }
 
-    public void ReescanearSala()
+    public async void ReescanearSala()
     {
         if (_reescaneando || !MRUK.Instance) return;
-        StartCoroutine(ReescanearSalaCoroutine());
-    }
 
-    IEnumerator ReescanearSalaCoroutine()
-    {
         _reescaneando = true;
-        _modoVisualGlobal = ModoVisualMeshMR.Oclusion;
-        _modoFisicoGlobal = ModoFisicoMeshMR.Normal;
-        _nivelOpacidad = 0;
-        _apuntada = null;
-        _seleccionadaManual = null;
-        _superficies.Clear();
-        _porCollider.Clear();
         OnMeshesActualizadas?.Invoke();
 
-        if (espacio)
-            espacio.PrepararReescaneo();
+        try
+        {
+#if !UNITY_EDITOR
+            // Espera exactamente lo que tarde el usuario dentro del Space Setup de Quest 3 (sin límite de tiempo)
+            await OVRScene.RequestSpaceSetup();
+            if (!this || !Application.isPlaying) return;
 
-        MRUK.Instance.ClearScene();
+            while (!OVRManager.hasInputFocus && Application.isPlaying)
+                await Task.Yield();
+
+            // Margen para que Horizon OS termine de guardar las nuevas anclas/mallas
+            await Task.Delay(500);
+            if (!this || !Application.isPlaying || !MRUK.Instance) return;
+#endif
+
+            _modoVisualGlobal = ModoVisualMeshMR.Oclusion;
+            _modoFisicoGlobal = ModoFisicoMeshMR.Normal;
+            _nivelOpacidad = 0;
+            _apuntada = null;
+            _seleccionadaManual = null;
+            _superficies.Clear();
+            _porCollider.Clear();
+
+            if (espacio)
+                espacio.PrepararReescaneo();
+
+            MRUK.Instance.ClearScene();
 
 #if !UNITY_EDITOR
-        OVRScene.RequestSpaceSetup();
-
-        float esperaFoco = 2.0f;
-        while (OVRManager.hasInputFocus && esperaFoco > 0f)
-        {
-            esperaFoco -= Time.unscaledDeltaTime;
-            yield return null;
-        }
-        while (!OVRManager.hasInputFocus)
-        {
-            yield return null;
-        }
-        yield return new WaitForSecondsRealtime(0.55f);
-
-        MRUK.Instance.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: false);
+            await MRUK.Instance.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: false, removeMissingRooms: true);
 #else
-        if (MRUK.Instance.SceneSettings.RoomPrefabs != null)
-        {
             GameObject prefabSala = null;
-            foreach (var p in MRUK.Instance.SceneSettings.RoomPrefabs)
+            if (MRUK.Instance.SceneSettings.RoomPrefabs != null)
             {
-                if (p) { prefabSala = p; break; }
+                foreach (var p in MRUK.Instance.SceneSettings.RoomPrefabs)
+                {
+                    if (p) { prefabSala = p; break; }
+                }
             }
+
             if (prefabSala)
                 MRUK.Instance.LoadSceneFromPrefab(prefabSala);
             else
-                MRUK.Instance.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: false);
-        }
-        else
-        {
-            MRUK.Instance.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: false);
-        }
+                await MRUK.Instance.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: false, removeMissingRooms: true);
 #endif
 
-        float timeoutSala = 6.0f;
-        while (timeoutSala > 0f && MRUK.Instance.GetCurrentRoom() == null && MRUK.Instance.Rooms.Count == 0)
-        {
-            timeoutSala -= Time.unscaledDeltaTime;
-            yield return null;
+            if (!this || !Application.isPlaying || !MRUK.Instance) return;
+
+            float timeoutSala = 6.0f;
+            while (timeoutSala > 0f && Application.isPlaying &&
+                   MRUK.Instance.GetCurrentRoom() == null && MRUK.Instance.Rooms.Count == 0)
+            {
+                timeoutSala -= Time.unscaledDeltaTime;
+                await Task.Yield();
+            }
+
+            // Espera un par de frames para que EffectMesh y RoomColliders terminen de generar mallas y colliders
+            await Task.Yield();
+            await Task.Yield();
+            if (!this || !Application.isPlaying) return;
+
+            RefrescarSuperficies();
+
+            if (!cargador) cargador = FindFirstObjectByType<CargadorNiveles>();
+            if (cargador) cargador.RecolocarHoyo();
+
+            OnReescaneoCompletado?.Invoke();
         }
-
-        // Espera un par de frames para que EffectMesh y RoomColliders terminen de generar mallas y colliders
-        yield return null;
-        yield return null;
-
-        RefrescarSuperficies();
-
-        _reescaneando = false;
-        if (!cargador) cargador = FindFirstObjectByType<CargadorNiveles>();
-        if (cargador) cargador.RecolocarHoyo();
-
-        OnReescaneoCompletado?.Invoke();
-        OnMeshesActualizadas?.Invoke();
+        finally
+        {
+            _reescaneando = false;
+            if (this && Application.isPlaying)
+                OnMeshesActualizadas?.Invoke();
+        }
     }
 
     public string EtiquetaOpacidadActual()
