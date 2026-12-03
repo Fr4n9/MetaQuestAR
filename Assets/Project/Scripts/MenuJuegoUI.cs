@@ -19,6 +19,7 @@ public class MenuJuegoUI : MonoBehaviour
     public BoleraManager bolera;
     public BoxeoManager boxeo;
     public PvpManager pvp;
+    public ControladorMeshesMR controladorMeshes;
 
     [Header("Configuración MR")]
     public bool mostrarMenuInicial = true;
@@ -68,9 +69,26 @@ public class MenuJuegoUI : MonoBehaviour
     Button _btnReiniciar;
     TextMeshProUGUI _txtReiniciar;
 
+    GameObject _seccionDeportes;
+    GameObject _seccionMeshesAR;
+    Button _btnAbrirMeshesAR;
+    TextMeshProUGUI _txtMeshesDetalle;
+    Button _btnAmbitoMesh;
+    TextMeshProUGUI _txtAmbitoMesh;
+    Button _btnFijarApuntada;
+    Button _btnVisualMesh;
+    TextMeshProUGUI _txtVisualMesh;
+    Button _btnOpacidadMesh;
+    TextMeshProUGUI _txtOpacidadMesh;
+    Button _btnFisicaMesh;
+    TextMeshProUGUI _txtFisicaMesh;
+    Button _btnPulsoMesh;
+    Button _btnRestaurarMeshes;
+
     ModoJuego _modoSeleccionado = ModoJuego.Infinito;
     bool _menuAbierto;
     bool _enMenuInicial;
+    bool _viendoMeshesAR;
     bool _inicioCompletado;
     bool _suscrito;
     string _progresoGesto;
@@ -132,6 +150,7 @@ public class MenuJuegoUI : MonoBehaviour
         if (bolera) bolera.OnEstadoBoleraCambiado -= RefrescarTodo;
         if (boxeo) boxeo.OnEstadoBoxeoCambiado -= RefrescarTodo;
         if (pvp) pvp.OnEstadoPvpCambiado -= RefrescarTodo;
+        if (controladorMeshes) controladorMeshes.OnMeshesActualizadas -= RefrescarTodo;
         _suscrito = false;
     }
 
@@ -149,6 +168,8 @@ public class MenuJuegoUI : MonoBehaviour
         if (!boxeo) boxeo = FindFirstObjectByType<BoxeoManager>();
         if (!pvp) pvp = GetComponent<PvpManager>();
         if (!pvp) pvp = FindFirstObjectByType<PvpManager>();
+        if (!controladorMeshes) controladorMeshes = GetComponent<ControladorMeshesMR>();
+        if (!controladorMeshes) controladorMeshes = FindFirstObjectByType<ControladorMeshesMR>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
         if (!cargador && espacio) cargador = espacio.cargador;
@@ -167,6 +188,7 @@ public class MenuJuegoUI : MonoBehaviour
         if (bolera) bolera.OnEstadoBoleraCambiado += RefrescarTodo;
         if (boxeo) boxeo.OnEstadoBoxeoCambiado += RefrescarTodo;
         if (pvp) pvp.OnEstadoPvpCambiado += RefrescarTodo;
+        if (controladorMeshes) controladorMeshes.OnMeshesActualizadas += RefrescarTodo;
         _suscrito = true;
     }
 
@@ -223,6 +245,7 @@ public class MenuJuegoUI : MonoBehaviour
     {
         _enMenuInicial = esInicio;
         _menuAbierto = true;
+        _viendoMeshesAR = false;
         if (partida)
             _modoSeleccionado = partida.ModoActual;
         EstablecerPausaGlobal(true);
@@ -319,7 +342,7 @@ public class MenuJuegoUI : MonoBehaviour
     void CrearMenu()
     {
         const float ancho = 760f;
-        const float alto = 860f;
+        const float alto = 910f;
 
         var go = new GameObject("MenuJuegoCanvas");
         _menuCanvas = go.AddComponent<Canvas>();
@@ -349,20 +372,23 @@ public class MenuJuegoUI : MonoBehaviour
         _txtMenuSubtitulo = CrearTexto(fondo, "Subtitulo", "Menú Inicial", 20, FontStyles.Normal, ColorSeccion, 28f, TextAlignmentOptions.Center);
         _txtMenuInfo = CrearTexto(fondo, "Info", "", 18, FontStyles.Normal, new Color(0.88f, 0.92f, 0.97f, 1f), 50f, TextAlignmentOptions.Center);
 
-        CrearTexto(fondo, "LblModo", "MODO DE JUEGO", 18, FontStyles.Bold, ColorSeccion, 24f);
-        var filaModos = CrearFilaHorizontal(fondo, "FilaModos", 60f, 10f);
+        var secDeportes = CrearSeccionVertical(fondo, "SeccionDeportes", 10f);
+        _seccionDeportes = secDeportes.gameObject;
+
+        CrearTexto(secDeportes, "LblModo", "MODO DE JUEGO", 18, FontStyles.Bold, ColorSeccion, 24f);
+        var filaModos = CrearFilaHorizontal(secDeportes, "FilaModos", 58f, 10f);
         _btnInfinito = CrearBoton(filaModos, "BtnInfinito", "Golf Infinito\n(Sin fin)", 17, () => SeleccionarModo(ModoJuego.Infinito));
         _btnDesafio = CrearBoton(filaModos, "BtnDesafio", "Golf Desafío\n(Máx. 3 golpes)", 17, () => SeleccionarModo(ModoJuego.Desafio));
         _btnTenis = CrearBoton(filaModos, "BtnTenis", "Tenis\n(Lanzapelotas)", 17, () => SeleccionarModo(ModoJuego.Tenis));
 
-        var filaModos2 = CrearFilaHorizontal(fondo, "FilaModos2", 60f, 10f);
+        var filaModos2 = CrearFilaHorizontal(secDeportes, "FilaModos2", 58f, 10f);
         _btnBolera = CrearBoton(filaModos2, "BtnBolera", "Bolera\n(10 bolos)", 17, () => SeleccionarModo(ModoJuego.Bolera));
         _btnBoxeo = CrearBoton(filaModos2, "BtnBoxeo", "Boxeo\n(Saco)", 17, () => SeleccionarModo(ModoJuego.Boxeo));
         _btnPvp = CrearBoton(filaModos2, "BtnPvp", "PVP\n(Enemigos)", 17, () => SeleccionarModo(ModoJuego.PVP));
 
-        var txtLblPalo = CrearTexto(fondo, "LblPalo", "SELECCIONAR PALO", 18, FontStyles.Bold, ColorSeccion, 24f);
+        var txtLblPalo = CrearTexto(secDeportes, "LblPalo", "SELECCIONAR PALO", 18, FontStyles.Bold, ColorSeccion, 24f);
         _lblPalo = txtLblPalo.gameObject;
-        var filaPalos = CrearFilaHorizontal(fondo, "FilaPalos", 78f, 10f);
+        var filaPalos = CrearFilaHorizontal(secDeportes, "FilaPalos", 74f, 10f);
         _filaPalos = filaPalos.gameObject;
         int numPalos = selectorPalo && selectorPalo.CantidadPalos > 0 ? selectorPalo.CantidadPalos : 3;
         _btnsPalos = new Button[numPalos];
@@ -373,16 +399,39 @@ public class MenuJuegoUI : MonoBehaviour
             _btnsPalos[i] = CrearBoton(filaPalos, $"BtnPalo{i}", $"Palo {i + 1}", 17, () => SeleccionarPalo(idx), out _txtsPalos[i]);
         }
 
-        CrearTexto(fondo, "LblAcciones", "ACCIONES", 18, FontStyles.Bold, ColorSeccion, 24f);
-        _btnPrincipal = CrearBoton(fondo, "BtnPrincipal", "EMPEZAR PARTIDA", 24, AlPulsarPrincipal, out _txtPrincipal, 64f, ColorBotonPrimario);
-        _btnRecuperar = CrearBoton(fondo, "BtnRecuperar", "RECUPERAR BOLA (+2 golpes)", 20, AlPulsarRecuperar, out _, 56f, ColorBotonAviso);
-        _btnCadenciaTenis = CrearBoton(fondo, "BtnCadenciaTenis", "Cadencia lanzador: Normal", 20, AlPulsarCadenciaTenis, out _txtCadenciaTenis, 56f, ColorBotonNormal);
+        CrearTexto(secDeportes, "LblAcciones", "ACCIONES", 18, FontStyles.Bold, ColorSeccion, 24f);
+        _btnPrincipal = CrearBoton(secDeportes, "BtnPrincipal", "EMPEZAR PARTIDA", 24, AlPulsarPrincipal, out _txtPrincipal, 60f, ColorBotonPrimario);
+        _btnRecuperar = CrearBoton(secDeportes, "BtnRecuperar", "RECUPERAR BOLA (+2 golpes)", 20, AlPulsarRecuperar, out _, 54f, ColorBotonAviso);
+        _btnCadenciaTenis = CrearBoton(secDeportes, "BtnCadenciaTenis", "Cadencia lanzador: Normal", 20, AlPulsarCadenciaTenis, out _txtCadenciaTenis, 54f, ColorBotonNormal);
 
-        var filaUtil = CrearFilaHorizontal(fondo, "FilaUtilidades", 56f, 12f);
+        var filaUtil = CrearFilaHorizontal(secDeportes, "FilaUtilidades", 54f, 12f);
         _btnRecolocar = CrearBoton(filaUtil, "BtnRecolocar", "Recolocar hoyo aquí", 18, AlPulsarRecolocar, out _txtRecolocar);
         _btnGuia = CrearBoton(filaUtil, "BtnGuia", "Guía visual: ON", 18, AlPulsarGuia, out _txtGuia);
 
-        _btnReiniciar = CrearBoton(fondo, "BtnReiniciar", "REINICIAR PARTIDA", 20, AlPulsarReiniciar, out _txtReiniciar, 54f, ColorBotonNormal);
+        _btnReiniciar = CrearBoton(secDeportes, "BtnReiniciar", "REINICIAR PARTIDA", 20, AlPulsarReiniciar, out _txtReiniciar, 52f, ColorBotonNormal);
+        _btnAbrirMeshesAR = CrearBoton(secDeportes, "BtnAbrirMeshesAR", "EDITAR MESHES ESCANEADAS (AR)", 19, () => AlternarEditorMeshes(true), out _, 52f, new Color(0.16f, 0.36f, 0.58f, 1f));
+
+        // Subpanel de edición directa de las meshes escaneadas de MRUK
+        var secMeshes = CrearSeccionVertical(fondo, "SeccionMeshesAR", 12f);
+        _seccionMeshesAR = secMeshes.gameObject;
+        CrearTexto(secMeshes, "LblMeshes", "EDITOR DE MESHES ESCANEADAS (AR)", 20, FontStyles.Bold, ColorSeccion, 28f, TextAlignmentOptions.Center);
+        _txtMeshesDetalle = CrearTexto(secMeshes, "MeshesDetalle", "Apunta a una pared/mueble/suelo real", 18, FontStyles.Normal, new Color(0.92f, 0.96f, 1f, 1f), 64f, TextAlignmentOptions.Center);
+
+        var filaMeshes1 = CrearFilaHorizontal(secMeshes, "FilaMeshes1", 60f, 12f);
+        _btnAmbitoMesh = CrearBoton(filaMeshes1, "BtnAmbitoMesh", "Ámbito: Todo", 18, AlPulsarAmbitoMesh, out _txtAmbitoMesh);
+        _btnFijarApuntada = CrearBoton(filaMeshes1, "BtnFijarApuntada", "Fijar superficie apuntada", 18, AlPulsarFijarApuntada, out _);
+
+        var filaMeshes2 = CrearFilaHorizontal(secMeshes, "FilaMeshes2", 60f, 12f);
+        _btnVisualMesh = CrearBoton(filaMeshes2, "BtnVisualMesh", "Visual: Oclusion", 18, AlPulsarVisualMesh, out _txtVisualMesh);
+        _btnOpacidadMesh = CrearBoton(filaMeshes2, "BtnOpacidadMesh", "Opacidad: Auto", 18, AlPulsarOpacidadMesh, out _txtOpacidadMesh);
+
+        var filaMeshes3 = CrearFilaHorizontal(secMeshes, "FilaMeshes3", 60f, 12f);
+        _btnFisicaMesh = CrearBoton(filaMeshes3, "BtnFisicaMesh", "Física: Normal", 18, AlPulsarFisicaMesh, out _txtFisicaMesh);
+        _btnPulsoMesh = CrearBoton(filaMeshes3, "BtnPulsoMesh", "Pulso luminoso test", 18, AlPulsarPulsoMesh, out _);
+
+        _btnRestaurarMeshes = CrearBoton(secMeshes, "BtnRestaurarMeshes", "RESTAURAR TODAS LAS MESHES", 20, AlPulsarRestaurarMeshes, out _, 56f, ColorBotonAviso);
+        CrearBoton(secMeshes, "BtnVolverDeportes", "VOLVER A DEPORTES", 22, () => AlternarEditorMeshes(false), out _, 60f, ColorBotonPrimario);
+        _seccionMeshesAR.SetActive(false);
     }
 
     void ConfigurarInteraccionXR(GameObject canvasGo, Canvas canvas, float ancho, float alto)
@@ -479,6 +528,56 @@ public class MenuJuegoUI : MonoBehaviour
         _menuCanvas.gameObject.SetActive(false);
         EstablecerPausaGlobal(false);
         if (cargador) cargador.CambiarModo(_modoSeleccionado);
+        RefrescarTodo();
+    }
+
+    void AlternarEditorMeshes(bool verMeshes)
+    {
+        _viendoMeshesAR = verMeshes;
+        if (_viendoMeshesAR && controladorMeshes && controladorMeshes.Superficies.Count == 0)
+            controladorMeshes.RefrescarSuperficies();
+        RefrescarTodo();
+    }
+
+    void AlPulsarAmbitoMesh()
+    {
+        if (controladorMeshes) controladorMeshes.SiguienteAmbito();
+        RefrescarTodo();
+    }
+
+    void AlPulsarFijarApuntada()
+    {
+        if (controladorMeshes) controladorMeshes.FijarSeleccionApuntada();
+        RefrescarTodo();
+    }
+
+    void AlPulsarVisualMesh()
+    {
+        if (controladorMeshes) controladorMeshes.SiguienteModoVisual();
+        RefrescarTodo();
+    }
+
+    void AlPulsarOpacidadMesh()
+    {
+        if (controladorMeshes) controladorMeshes.SiguienteOpacidad();
+        RefrescarTodo();
+    }
+
+    void AlPulsarFisicaMesh()
+    {
+        if (controladorMeshes) controladorMeshes.SiguienteModoFisico();
+        RefrescarTodo();
+    }
+
+    void AlPulsarPulsoMesh()
+    {
+        if (controladorMeshes) controladorMeshes.LanzarPulsoPrueba();
+        RefrescarTodo();
+    }
+
+    void AlPulsarRestaurarMeshes()
+    {
+        if (controladorMeshes) controladorMeshes.RestaurarSala();
         RefrescarTodo();
     }
 
@@ -609,6 +708,32 @@ public class MenuJuegoUI : MonoBehaviour
         _btnRecolocar.interactable = cargador != null;
         _txtReiniciar.text = esTenis ? "REINICIAR TENIS" : (esBolera ? "REINICIAR BOLERA" : (esBoxeo ? "REINICIAR BOXEO" : (esPvp ? "REINICIAR PVP" : "REINICIAR PARTIDA")));
         _btnReiniciar.gameObject.SetActive(!_enMenuInicial);
+
+        if (_seccionDeportes) _seccionDeportes.SetActive(!_viendoMeshesAR);
+        if (_seccionMeshesAR) _seccionMeshesAR.SetActive(_viendoMeshesAR);
+        if (_viendoMeshesAR)
+            RefrescarPanelMeshesAR();
+    }
+
+    void RefrescarPanelMeshesAR()
+    {
+        if (!controladorMeshes)
+        {
+            if (_txtMeshesDetalle) _txtMeshesDetalle.text = "ControladorMeshesMR no disponible";
+            return;
+        }
+
+        int total = controladorMeshes.Superficies.Count;
+        var sel = controladorMeshes.Seleccionada;
+        string infoSel = sel ? sel.DescripcionCorta() : "Ninguna apuntada (usa el rayo/mirada)";
+        if (_txtMeshesDetalle)
+            _txtMeshesDetalle.text = $"Meshes MRUK detectadas: {total}\nSeleccionada: {infoSel}";
+
+        if (_txtAmbitoMesh) _txtAmbitoMesh.text = $"Ámbito: {controladorMeshes.Ambito}";
+        if (_txtVisualMesh) _txtVisualMesh.text = $"Visual: {controladorMeshes.ModoVisualGlobal}";
+        if (_txtOpacidadMesh) _txtOpacidadMesh.text = $"Opacidad: {controladorMeshes.EtiquetaOpacidadActual()}";
+        if (_txtFisicaMesh) _txtFisicaMesh.text = $"Física: {controladorMeshes.ModoFisicoGlobal}";
+        if (_btnFijarApuntada) _btnFijarApuntada.interactable = controladorMeshes.Apuntada != null;
     }
 
     void RefrescarHudGolf(bool esDesafio)
@@ -779,6 +904,21 @@ public class MenuJuegoUI : MonoBehaviour
         var img = go.AddComponent<Image>();
         img.color = color;
         img.raycastTarget = raycastTarget;
+        return rt;
+    }
+
+    static RectTransform CrearSeccionVertical(RectTransform padre, string nombre, float espaciado)
+    {
+        var go = new GameObject(nombre);
+        var rt = go.AddComponent<RectTransform>();
+        rt.SetParent(padre, false);
+
+        var vl = go.AddComponent<VerticalLayoutGroup>();
+        vl.spacing = espaciado;
+        vl.childControlWidth = true;
+        vl.childControlHeight = true;
+        vl.childForceExpandWidth = true;
+        vl.childForceExpandHeight = false;
         return rt;
     }
 

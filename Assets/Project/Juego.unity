@@ -3027,6 +3027,7 @@ GameObject:
   - component: {fileID: 2053998791}
   - component: {fileID: 2053998792}
   - component: {fileID: 2053998793}
+  - component: {fileID: 2053998794}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -3144,6 +3145,7 @@ MonoBehaviour:
   bolera: {fileID: 2053998791}
   boxeo: {fileID: 2053998792}
   pvp: {fileID: 2053998793}
+  controladorMeshes: {fileID: 2053998794}
   mostrarMenuInicial: 1
   distanciaMenu: 0.62
   alturaRelativaMenu: -0.1
@@ -3276,6 +3278,22 @@ MonoBehaviour:
   partida: {fileID: 1721968564}
   distanciaMinimaSpawn: 1.6
   retardoSiguienteEnemigo: 0.45
+--- !u!114 &2053998794
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c9d0e1f2a34456c7d8e9f000000003, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ControladorMeshesMR
+  espacio: {fileID: 2053998784}
+  roomColliders: {fileID: 2053998782}
+  shaderSuperficieAR: {fileID: 4800000, guid: f6a7b8c9d0e14234a5b6c7d8e9f00001, type: 3}
+  distanciaMaximaApuntado: 8
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0

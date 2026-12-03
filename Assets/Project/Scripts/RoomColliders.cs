@@ -1,3 +1,4 @@
+using System;
 using Meta.XR.MRUtilityKit;
 using UnityEngine;
 
@@ -5,6 +6,8 @@ public class RoomColliders : MonoBehaviour
 {
     public PhysicsMaterial suelo;
     public PhysicsMaterial mueble;
+
+    public event Action OnCollidersCreados;
 
     void Start()
     {
@@ -15,6 +18,7 @@ public class RoomColliders : MonoBehaviour
     {
         foreach (var sala in MRUK.Instance.Rooms)
             Crear(sala);
+        OnCollidersCreados?.Invoke();
     }
 
     void Crear(MRUKRoom sala)
@@ -23,7 +27,10 @@ public class RoomColliders : MonoBehaviour
         {
             if (Tiene(ancla, MRUKAnchor.SceneLabels.FLOOR))
                 CrearSuelo(ancla);
-            else if (Tiene(ancla, MRUKAnchor.SceneLabels.WALL_FACE))
+            else if (Tiene(ancla, MRUKAnchor.SceneLabels.WALL_FACE
+                                  | MRUKAnchor.SceneLabels.INNER_WALL_FACE
+                                  | MRUKAnchor.SceneLabels.INVISIBLE_WALL_FACE
+                                  | MRUKAnchor.SceneLabels.CEILING))
                 CrearPared(ancla);
             else if (Tiene(ancla, MRUKAnchor.SceneLabels.TABLE)
                   || Tiene(ancla, MRUKAnchor.SceneLabels.COUCH)
