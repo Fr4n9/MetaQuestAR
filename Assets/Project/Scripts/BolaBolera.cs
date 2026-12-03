@@ -43,6 +43,7 @@ public class BolaBolera : MonoBehaviour
     public Rigidbody Cuerpo => _rb;
 
     public event Action OnLanzada;
+    public event Action<Collision> OnColisionFisica;
 
     void Awake()
     {
@@ -263,6 +264,12 @@ public class BolaBolera : MonoBehaviour
         }
 
         return pesoTotal > 0f ? sumaVel / pesoTotal : Vector3.zero;
+    }
+
+    void OnCollisionEnter(Collision colision)
+    {
+        if (_estado == EstadoBola.Lanzada)
+            OnColisionFisica?.Invoke(colision);
     }
 
     void CambiarEstado(EstadoBola nuevo)

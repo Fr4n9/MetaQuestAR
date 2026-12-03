@@ -3028,6 +3028,7 @@ GameObject:
   - component: {fileID: 2053998792}
   - component: {fileID: 2053998793}
   - component: {fileID: 2053998794}
+  - component: {fileID: 2053998795}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -3143,6 +3144,7 @@ MonoBehaviour:
   guiaVisual: {fileID: 2053998786}
   tenis: {fileID: 2053998789}
   bolera: {fileID: 2053998791}
+  tiroBolos: {fileID: 2053998795}
   boxeo: {fileID: 2053998792}
   pvp: {fileID: 2053998793}
   controladorMeshes: {fileID: 2053998794}
@@ -3170,6 +3172,7 @@ MonoBehaviour:
   menuUI: {fileID: 2053998787}
   tenis: {fileID: 2053998789}
   bolera: {fileID: 2053998791}
+  tiroBolos: {fileID: 2053998795}
   boxeo: {fileID: 2053998792}
   pvp: {fileID: 2053998793}
   agarrePalo: {fileID: 0}
@@ -3228,6 +3231,7 @@ MonoBehaviour:
   clipKnockoutPvp: {fileID: 0}
   clipPintarSuperficie: {fileID: 0}
   clipSuperficieRepetida: {fileID: 0}
+  clipDespegueBolo: {fileID: 0}
 --- !u!114 &2053998791
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3297,6 +3301,25 @@ MonoBehaviour:
   roomColliders: {fileID: 2053998782}
   shaderSuperficieAR: {fileID: 4800000, guid: f6a7b8c9d0e14234a5b6c7d8e9f00001, type: 3}
   distanciaMaximaApuntado: 8
+--- !u!114 &2053998795
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9d0e1f2a3b44567c8d9e0f100000004, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TiroBolosManager
+  espacio: {fileID: 2053998784}
+  partida: {fileID: 1721968564}
+  controladorMeshes: {fileID: 2053998794}
+  bolaBoleraPrefab: {fileID: 3000001, guid: e3c4d5f6a7b84901c2d3e4f500000003, type: 3}
+  separacionMinimaBolos: 0.55
+  distanciaMinObjetivo: 1.15
+  distanciaMaxObjetivo: 4.2
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0

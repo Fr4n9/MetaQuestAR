@@ -28,6 +28,7 @@ public class AudioJuego : MonoBehaviour
     public AudioClip clipKnockoutPvp;
     public AudioClip clipPintarSuperficie;
     public AudioClip clipSuperficieRepetida;
+    public AudioClip clipDespegueBolo;
 
     const int Frecuencia = 22050;
     const int TamanoPool3D = 4;
@@ -101,6 +102,7 @@ public class AudioJuego : MonoBehaviour
         if (!clipKnockoutPvp) clipKnockoutPvp = Registrar(CrearClipMelodia("SfxKnockoutPvp", new[] { 440f, 659.25f }, 0.06f, 0.24f));
         if (!clipPintarSuperficie) clipPintarSuperficie = Registrar(CrearClipMelodia("SfxPintarSuperficie", new[] { 587.33f, 880f }, 0.045f, 0.24f));
         if (!clipSuperficieRepetida) clipSuperficieRepetida = Registrar(CrearClipSuperficieRepetida());
+        if (!clipDespegueBolo) clipDespegueBolo = Registrar(CrearClipBarrido("SfxDespegueBolo", 0.16f, 360f, 920f, 0.28f));
     }
 
     AudioClip Registrar(AudioClip clip)
@@ -176,6 +178,11 @@ public class AudioJuego : MonoBehaviour
     public void ReproducirSuperficieRepetida(Vector3 posicion)
     {
         Reproducir3D(clipSuperficieRepetida, posicion, 0.88f, 1f);
+    }
+
+    public void ReproducirDespegueBolo(Vector3 posicion)
+    {
+        Reproducir3D(clipDespegueBolo, posicion, 0.85f, UnityEngine.Random.Range(0.95f, 1.08f));
     }
 
     void Reproducir2D(AudioClip clip, float volumen, float pitch)

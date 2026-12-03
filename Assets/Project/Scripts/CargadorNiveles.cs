@@ -6,6 +6,7 @@ public class CargadorNiveles : MonoBehaviour
     public Partida partida;
     public TenisManager tenis;
     public BoleraManager bolera;
+    public TiroBolosManager tiroBolos;
     public BoxeoManager boxeo;
     public PvpManager pvp;
     public float distanciaMinima = 2f;
@@ -16,6 +17,7 @@ public class CargadorNiveles : MonoBehaviour
     {
         if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
         if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
+        if (!tiroBolos) tiroBolos = FindFirstObjectByType<TiroBolosManager>();
         if (!boxeo) boxeo = FindFirstObjectByType<BoxeoManager>();
         if (!pvp) pvp = FindFirstObjectByType<PvpManager>();
     }
@@ -24,6 +26,7 @@ public class CargadorNiveles : MonoBehaviour
     {
         if (partida && (partida.ModoActual == ModoJuego.Tenis ||
                         partida.ModoActual == ModoJuego.Bolera ||
+                        partida.ModoActual == ModoJuego.TiroBolos ||
                         partida.ModoActual == ModoJuego.Boxeo ||
                         partida.ModoActual == ModoJuego.PVP))
         {
@@ -47,6 +50,12 @@ public class CargadorNiveles : MonoBehaviour
         if (partida && partida.ModoActual == ModoJuego.Bolera)
         {
             if (bolera) bolera.Reiniciar();
+            return;
+        }
+
+        if (partida && partida.ModoActual == ModoJuego.TiroBolos)
+        {
+            if (tiroBolos) tiroBolos.Reiniciar();
             return;
         }
 
@@ -76,12 +85,14 @@ public class CargadorNiveles : MonoBehaviour
     {
         if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
         if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
+        if (!tiroBolos) tiroBolos = FindFirstObjectByType<TiroBolosManager>();
         if (!boxeo) boxeo = FindFirstObjectByType<BoxeoManager>();
         if (!pvp) pvp = FindFirstObjectByType<PvpManager>();
 
         if (nuevoModo == ModoJuego.Tenis)
         {
             if (bolera) bolera.Desactivar();
+            if (tiroBolos) tiroBolos.Desactivar();
             if (boxeo) boxeo.Desactivar();
             if (pvp) pvp.Desactivar();
             if (partida)
@@ -96,6 +107,7 @@ public class CargadorNiveles : MonoBehaviour
         if (nuevoModo == ModoJuego.Bolera)
         {
             if (tenis) tenis.Desactivar();
+            if (tiroBolos) tiroBolos.Desactivar();
             if (boxeo) boxeo.Desactivar();
             if (pvp) pvp.Desactivar();
             if (partida)
@@ -107,10 +119,26 @@ public class CargadorNiveles : MonoBehaviour
             return;
         }
 
+        if (nuevoModo == ModoJuego.TiroBolos)
+        {
+            if (tenis) tenis.Desactivar();
+            if (bolera) bolera.Desactivar();
+            if (boxeo) boxeo.Desactivar();
+            if (pvp) pvp.Desactivar();
+            if (partida)
+            {
+                partida.modoActual = ModoJuego.TiroBolos;
+                partida.EstablecerVisibilidadGolf(false);
+            }
+            if (tiroBolos) tiroBolos.Activar();
+            return;
+        }
+
         if (nuevoModo == ModoJuego.Boxeo)
         {
             if (tenis) tenis.Desactivar();
             if (bolera) bolera.Desactivar();
+            if (tiroBolos) tiroBolos.Desactivar();
             if (pvp) pvp.Desactivar();
             if (partida)
             {
@@ -125,6 +153,7 @@ public class CargadorNiveles : MonoBehaviour
         {
             if (tenis) tenis.Desactivar();
             if (bolera) bolera.Desactivar();
+            if (tiroBolos) tiroBolos.Desactivar();
             if (boxeo) boxeo.Desactivar();
             if (partida)
             {
@@ -137,6 +166,7 @@ public class CargadorNiveles : MonoBehaviour
 
         if (tenis) tenis.Desactivar();
         if (bolera) bolera.Desactivar();
+        if (tiroBolos) tiroBolos.Desactivar();
         if (boxeo) boxeo.Desactivar();
         if (pvp) pvp.Desactivar();
         if (partida)
@@ -160,6 +190,11 @@ public class CargadorNiveles : MonoBehaviour
         if (partida && partida.ModoActual == ModoJuego.Bolera)
         {
             if (bolera) bolera.RecolocarDelanteJugador();
+            return;
+        }
+        if (partida && partida.ModoActual == ModoJuego.TiroBolos)
+        {
+            if (tiroBolos) tiroBolos.RecolocarDelanteJugador();
             return;
         }
         if (partida && partida.ModoActual == ModoJuego.Boxeo)
@@ -186,7 +221,7 @@ public class CargadorNiveles : MonoBehaviour
             RecolocarHoyo();
         else if (UnityEngine.InputSystem.Keyboard.current.mKey.wasPressedThisFrame && partida)
         {
-            ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 6);
+            ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 7);
             CambiarModo(siguiente);
         }
     }

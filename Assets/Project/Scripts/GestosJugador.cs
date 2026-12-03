@@ -21,6 +21,7 @@ public class GestosJugador : MonoBehaviour
     public MenuJuegoUI menuUI;
     public TenisManager tenis;
     public BoleraManager bolera;
+    public TiroBolosManager tiroBolos;
     public BoxeoManager boxeo;
     public PvpManager pvp;
     public Grabbable agarrePalo;
@@ -65,6 +66,8 @@ public class GestosJugador : MonoBehaviour
         if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
         if (!bolera) bolera = GetComponent<BoleraManager>();
         if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
+        if (!tiroBolos) tiroBolos = GetComponent<TiroBolosManager>();
+        if (!tiroBolos) tiroBolos = FindFirstObjectByType<TiroBolosManager>();
         if (!boxeo) boxeo = GetComponent<BoxeoManager>();
         if (!boxeo) boxeo = FindFirstObjectByType<BoxeoManager>();
         if (!pvp) pvp = GetComponent<PvpManager>();
@@ -213,6 +216,7 @@ public class GestosJugador : MonoBehaviour
         bool menuAbierto = menuUI && menuUI.MenuAbierto;
         bool esOtroModo = partida && (partida.ModoActual == ModoJuego.Tenis ||
                                       partida.ModoActual == ModoJuego.Bolera ||
+                                      partida.ModoActual == ModoJuego.TiroBolos ||
                                       partida.ModoActual == ModoJuego.Boxeo ||
                                       partida.ModoActual == ModoJuego.PVP);
         if (esOtroModo) return TipoGesto.Ninguno;
@@ -249,6 +253,8 @@ public class GestosJugador : MonoBehaviour
         if (tenis && EstaAgarrandoObjeto(tenis.AgarreRaqueta, wrist.position, radio2))
             return true;
         if (bolera && EstaAgarrandoObjeto(bolera.AgarreBola, wrist.position, radio2))
+            return true;
+        if (tiroBolos && EstaAgarrandoObjeto(tiroBolos.AgarreBola, wrist.position, radio2))
             return true;
 
         return false;

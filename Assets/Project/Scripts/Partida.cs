@@ -9,6 +9,7 @@ public enum ModoJuego
     Desafio,
     Tenis,
     Bolera,
+    TiroBolos,
     Boxeo,
     PVP
 }

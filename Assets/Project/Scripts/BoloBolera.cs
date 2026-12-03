@@ -4,6 +4,13 @@ using UnityEngine;
 
 public class BoloBolera : MonoBehaviour
 {
+    public enum TipoBolo
+    {
+        Normal,
+        Magnetico,
+        Bonus
+    }
+
     public const float AlturaBolo = 0.28f;
 
     public float anguloCaida = 38f;
@@ -12,18 +19,31 @@ public class BoloBolera : MonoBehaviour
 
     Rigidbody _rb;
     MeshCollider _col;
+    MeshRenderer _mr;
+    MeshRenderer _mrFranja1;
+    MeshRenderer _mrFranja2;
     float _alturaSuelo;
     float _ignorarHasta;
     float _proximoSonido;
     bool _derribado;
+    bool _adherido;
+    TipoBolo _tipo = TipoBolo.Normal;
+    SuperficieEscaneadaMR _superficieAsociada;
 
     static Mesh _mallaBolo;
     static Mesh _mallaCilindro;
     static Material _matBlanco;
     static Material _matRojo;
+    static Material _matMagnetico;
+    static Material _matCian;
+    static Material _matBonus;
+    static Material _matOscuro;
     static PhysicsMaterial _matFisico;
 
     public bool Derribado => _derribado;
+    public bool Adherido => _adherido;
+    public TipoBolo Tipo => _tipo;
+    public SuperficieEscaneadaMR SuperficieAsociada => _superficieAsociada;
     public Rigidbody Cuerpo => _rb;
 
     public event Action<BoloBolera> OnDerribado;
@@ -41,10 +61,11 @@ public class BoloBolera : MonoBehaviour
             var mf = gameObject.AddComponent<MeshFilter>();
             mf.sharedMesh = _mallaBolo;
         }
-        if (!GetComponent<MeshRenderer>())
+        _mr = GetComponent<MeshRenderer>();
+        if (!_mr)
         {
-            var mr = gameObject.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = _matBlanco;
+            _mr = gameObject.AddComponent<MeshRenderer>();
+            _mr.sharedMaterial = _matBlanco;
         }
 
         _col = GetComponent<MeshCollider>();
@@ -64,40 +85,105 @@ public class BoloBolera : MonoBehaviour
         _rb.interpolation = RigidbodyInterpolation.Interpolate;
         _rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
 
-        // Dos franjas rojas en el cuello (solo visuales, sin collider)
+        // Dos franjas en el cuello (solo visuales, sin collider)
         if (!transform.Find("Franja1"))
         {
-            CrearFranja("Franja1", 0.194f, 0.0055f, 0.0225f);
-            CrearFranja("Franja2", 0.209f, 0.0055f, 0.0235f);
+            _mrFranja1 = CrearFranja("Franja1", 0.194f, 0.0055f, 0.0225f);
+            _mrFranja2 = CrearFranja("Franja2", 0.209f, 0.0055f, 0.0235f);
         }
     }
 
-    void CrearFranja(string nombre, float y, float semiAlto, float radio)
+    MeshRenderer CrearFranja(string nombre, float y, float semiAlto, float radio)
     {
         var go = new GameObject(nombre);
         go.transform.SetParent(transform, false);
         go.transform.localPosition = new Vector3(0f, y, 0f);
         go.transform.localScale = new Vector3(radio * 2f, semiAlto, radio * 2f);
         go.AddComponent<MeshFilter>().sharedMesh = _mallaCilindro;
-        go.AddComponent<MeshRenderer>().sharedMaterial = _matRojo;
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = _matRojo;
+        return mr;
     }
 
     public void ColocarEnPie(Vector3 posicionSuelo, Quaternion rotacion, float alturaSuelo)
     {
         _derribado = false;
+        _adherido = false;
+        _tipo = TipoBolo.Normal;
+        _superficieAsociada = null;
         _alturaSuelo = alturaSuelo;
         _ignorarHasta = Time.time + graciaInicial;
 
+        AplicarVisualTipo(_tipo);
         gameObject.SetActive(true);
         transform.SetPositionAndRotation(posicionSuelo, rotacion);
 
         if (_rb)
         {
             _rb.isKinematic = false;
+            _rb.useGravity = true;
             _rb.linearVelocity = Vector3.zero;
             _rb.angularVelocity = Vector3.zero;
             _rb.Sleep();
         }
+    }
+
+    public void ColocarEnSuperficie(
+        Vector3 posicionSuperficie,
+        Vector3 normalSuperficie,
+        TipoBolo tipo,
+        SuperficieEscaneadaMR superficie = null)
+    {
+        _derribado = false;
+        _tipo = tipo;
+        _superficieAsociada = superficie;
+        _ignorarHasta = Time.time + graciaInicial;
+
+        Vector3 normal = normalSuperficie.sqrMagnitude > 0.001f ? normalSuperficie.normalized : Vector3.up;
+        _adherido = Vector3.Dot(normal, Vector3.up) < 0.70f;
+        _alturaSuelo = posicionSuperficie.y;
+
+        AplicarVisualTipo(_tipo);
+        Quaternion rot = Quaternion.FromToRotation(Vector3.up, normal);
+        gameObject.SetActive(true);
+        transform.SetPositionAndRotation(posicionSuperficie, rot);
+
+        if (_rb)
+        {
+            if (_adherido)
+            {
+                _rb.isKinematic = true;
+                _rb.useGravity = false;
+            }
+            else
+            {
+                _rb.isKinematic = false;
+                _rb.useGravity = true;
+                _rb.linearVelocity = Vector3.zero;
+                _rb.angularVelocity = Vector3.zero;
+                _rb.Sleep();
+            }
+        }
+    }
+
+    void AplicarVisualTipo(TipoBolo tipo)
+    {
+        Material cuerpo = tipo switch
+        {
+            TipoBolo.Magnetico => _matMagnetico,
+            TipoBolo.Bonus => _matBonus,
+            _ => _matBlanco
+        };
+        Material franja = tipo switch
+        {
+            TipoBolo.Magnetico => _matCian,
+            TipoBolo.Bonus => _matOscuro,
+            _ => _matRojo
+        };
+
+        if (_mr && cuerpo) _mr.sharedMaterial = cuerpo;
+        if (_mrFranja1 && franja) _mrFranja1.sharedMaterial = franja;
+        if (_mrFranja2 && franja) _mrFranja2.sharedMaterial = franja;
     }
 
     public void OcultarSiDerribado()
@@ -108,26 +194,54 @@ public class BoloBolera : MonoBehaviour
 
     void Update()
     {
-        if (_derribado || Time.time < _ignorarHasta) return;
+        if (_derribado || _adherido || Time.time < _ignorarHasta) return;
 
         float inclinacion = Vector3.Angle(transform.up, Vector3.up);
         bool fuera = transform.position.y < _alturaSuelo + alturaMinimaRelativa;
         if (inclinacion >= anguloCaida || fuera)
         {
             _derribado = true;
+            if (_superficieAsociada)
+                _superficieAsociada.LanzarPulso(ColorPulsoTipo(), 0.85f);
             OnDerribado?.Invoke(this);
         }
     }
 
     void OnCollisionEnter(Collision colision)
     {
-        if (Time.time < _ignorarHasta || Time.time < _proximoSonido) return;
+        if (Time.time < _ignorarHasta) return;
+
+        bool esBola = colision.gameObject.GetComponent<BolaBolera>() != null;
         float impacto = colision.relativeVelocity.magnitude;
-        if (impacto < 0.75f) return;
+
+        if (_adherido && esBola && !_derribado)
+        {
+            _adherido = false;
+            _derribado = true;
+
+            if (_rb)
+            {
+                _rb.isKinematic = false;
+                _rb.useGravity = true;
+                Vector3 impulso = colision.relativeVelocity * 0.45f + transform.up * 1.4f;
+                _rb.linearVelocity = Vector3.ClampMagnitude(impulso, 5.5f);
+                _rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 8f;
+            }
+
+            if (_superficieAsociada)
+                _superficieAsociada.LanzarPulso(ColorPulsoTipo(), 1.0f);
+
+            if (AudioJuego.Instancia)
+                AudioJuego.Instancia.ReproducirDespegueBolo(transform.position);
+
+            OnDerribado?.Invoke(this);
+            return;
+        }
+
+        if (Time.time < _proximoSonido || impacto < 0.75f) return;
 
         // Solo sonar ante bola o choques fuertes entre bolos (no el reposo inicial sobre el pasillo)
-        bool esBolaOBolo = colision.gameObject.GetComponent<BolaBolera>() != null ||
-                           colision.gameObject.GetComponent<BoloBolera>() != null;
+        bool esBolaOBolo = esBola || colision.gameObject.GetComponent<BoloBolera>() != null;
         if (!esBolaOBolo && impacto < 1.8f) return;
 
         _proximoSonido = Time.time + 0.08f;
@@ -136,6 +250,16 @@ public class BoloBolera : MonoBehaviour
             float intensidad = Mathf.InverseLerp(0.75f, 6.0f, impacto);
             AudioJuego.Instancia.ReproducirImpactoBolos(transform.position, intensidad);
         }
+    }
+
+    Color ColorPulsoTipo()
+    {
+        return _tipo switch
+        {
+            TipoBolo.Magnetico => new Color(0.15f, 0.88f, 1.0f, 1f),
+            TipoBolo.Bonus => new Color(1.0f, 0.80f, 0.15f, 1f),
+            _ => new Color(1.0f, 0.45f, 0.16f, 1f)
+        };
     }
 
     static void AsegurarRecursos()
@@ -155,6 +279,18 @@ public class BoloBolera : MonoBehaviour
 
         if (!_matRojo)
             _matRojo = CrearMaterial(new Color(0.84f, 0.14f, 0.14f, 1f), 0.55f);
+
+        if (!_matMagnetico)
+            _matMagnetico = CrearMaterial(new Color(0.14f, 0.48f, 0.96f, 1f), 0.72f);
+
+        if (!_matCian)
+            _matCian = CrearMaterial(new Color(0.32f, 0.96f, 1.00f, 1f), 0.75f);
+
+        if (!_matBonus)
+            _matBonus = CrearMaterial(new Color(0.98f, 0.76f, 0.14f, 1f), 0.78f);
+
+        if (!_matOscuro)
+            _matOscuro = CrearMaterial(new Color(0.15f, 0.16f, 0.20f, 1f), 0.40f);
 
         if (!_matFisico)
         {
