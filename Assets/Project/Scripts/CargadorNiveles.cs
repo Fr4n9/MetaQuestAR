@@ -5,6 +5,7 @@ public class CargadorNiveles : MonoBehaviour
     public PlaySpace espacio;
     public Partida partida;
     public TenisManager tenis;
+    public BoleraManager bolera;
     public float distanciaMinima = 2f;
 
     int _indice = 1;
@@ -12,13 +13,14 @@ public class CargadorNiveles : MonoBehaviour
     void Awake()
     {
         if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
+        if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
     }
 
     public void Empezar()
     {
-        if (partida && partida.ModoActual == ModoJuego.Tenis)
+        if (partida && (partida.ModoActual == ModoJuego.Tenis || partida.ModoActual == ModoJuego.Bolera))
         {
-            CambiarModo(ModoJuego.Tenis);
+            CambiarModo(partida.ModoActual);
             return;
         }
 
@@ -35,6 +37,12 @@ public class CargadorNiveles : MonoBehaviour
             return;
         }
 
+        if (partida && partida.ModoActual == ModoJuego.Bolera)
+        {
+            if (bolera) bolera.Reiniciar();
+            return;
+        }
+
         if (partida && partida.ModoActual == ModoJuego.Desafio)
         {
             Empezar();
@@ -48,9 +56,11 @@ public class CargadorNiveles : MonoBehaviour
     public void CambiarModo(ModoJuego nuevoModo)
     {
         if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
+        if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
 
         if (nuevoModo == ModoJuego.Tenis)
         {
+            if (bolera) bolera.Desactivar();
             if (partida)
             {
                 partida.modoActual = ModoJuego.Tenis;
@@ -60,7 +70,20 @@ public class CargadorNiveles : MonoBehaviour
             return;
         }
 
+        if (nuevoModo == ModoJuego.Bolera)
+        {
+            if (tenis) tenis.Desactivar();
+            if (partida)
+            {
+                partida.modoActual = ModoJuego.Bolera;
+                partida.EstablecerVisibilidadGolf(false);
+            }
+            if (bolera) bolera.Activar();
+            return;
+        }
+
         if (tenis) tenis.Desactivar();
+        if (bolera) bolera.Desactivar();
         if (partida)
         {
             partida.EstablecerVisibilidadGolf(true);
@@ -79,6 +102,11 @@ public class CargadorNiveles : MonoBehaviour
             if (tenis) tenis.RecolocarDelanteJugador();
             return;
         }
+        if (partida && partida.ModoActual == ModoJuego.Bolera)
+        {
+            if (bolera) bolera.RecolocarDelanteJugador();
+            return;
+        }
         Aplicar(esInicio: true);
     }
 
@@ -93,7 +121,7 @@ public class CargadorNiveles : MonoBehaviour
             RecolocarHoyo();
         else if (UnityEngine.InputSystem.Keyboard.current.mKey.wasPressedThisFrame && partida)
         {
-            ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 3);
+            ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 4);
             CambiarModo(siguiente);
         }
     }

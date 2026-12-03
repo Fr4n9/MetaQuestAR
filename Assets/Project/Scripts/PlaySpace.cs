@@ -371,6 +371,83 @@ public class PlaySpace : MonoBehaviour
         return true;
     }
 
+    public bool GetPosePasilloDelanteJugador(
+        float inicioDesdeCabeza,
+        float largoIdeal,
+        float largoMin,
+        float anchoPasillo,
+        out Pose inicioPose,
+        out float largoElegido)
+    {
+        inicioPose = default;
+        largoElegido = largoIdeal;
+
+        if (MRUK.Instance)
+        {
+            var salaActual = MRUK.Instance.GetCurrentRoom();
+            if (salaActual != null) _sala = salaActual;
+        }
+        if (_sala == null || !cabeza) return false;
+
+        Vector3 frente = FrenteHorizontal();
+        float[] largos = { largoIdeal, (largoIdeal + largoMin) * 0.5f, largoMin };
+        float[] angulos = { 0f, 15f, -15f, 30f, -30f, 45f, -45f, 70f, -70f, 95f, -95f, 135f, -135f, 180f };
+
+        foreach (float largo in largos)
+        {
+            foreach (float angulo in angulos)
+            {
+                Vector3 dir = (Quaternion.Euler(0f, angulo, 0f) * frente).normalized;
+                Vector3 inicio = ProyectarAlSuelo(cabeza.position + dir * inicioDesdeCabeza);
+                if (PasilloLibre(inicio, dir, largo + 0.35f, anchoPasillo))
+                {
+                    inicioPose = new Pose(inicio, Quaternion.LookRotation(dir, Vector3.up));
+                    largoElegido = largo;
+                    return true;
+                }
+            }
+        }
+
+        // Si el pasillo completo no cabe libre, al menos intentar colocar los bolos en zona libre delante
+        Vector3 tamanoBolos = new Vector3(anchoPasillo, 0.35f, 0.55f);
+        if (GetPoseDelanteJugador(inicioDesdeCabeza + largoMin, 1.3f, inicioDesdeCabeza + largoIdeal, tamanoBolos, out Pose poseBolos))
+        {
+            Vector3 haciaBolos = Vector3.ProjectOnPlane(poseBolos.position - cabeza.position, Vector3.up);
+            float dist = haciaBolos.magnitude;
+            if (dist > 0.3f)
+            {
+                Vector3 dir = haciaBolos / dist;
+                Vector3 inicio = ProyectarAlSuelo(cabeza.position + dir * Mathf.Min(inicioDesdeCabeza, Mathf.Max(0.45f, dist - largoMin)));
+                float largo = Mathf.Clamp(DistanciaHorizontal(inicio, poseBolos.position), 1.1f, largoIdeal);
+                inicioPose = new Pose(inicio, Quaternion.LookRotation(dir, Vector3.up));
+                largoElegido = largo;
+                return true;
+            }
+        }
+
+        Vector3 fallbackInicio = ProyectarAlSuelo(cabeza.position + frente * inicioDesdeCabeza);
+        inicioPose = new Pose(fallbackInicio, Quaternion.LookRotation(frente, Vector3.up));
+        largoElegido = largoMin;
+        return true;
+    }
+
+    bool PasilloLibre(Vector3 inicioSuelo, Vector3 dirHorizontal, float largoTotal, float ancho)
+    {
+        int muestras = Mathf.Max(3, Mathf.CeilToInt(largoTotal / 0.45f));
+        Vector3 tamanoBloque = new Vector3(ancho, 0.35f, 0.42f);
+
+        for (int i = 0; i <= muestras; i++)
+        {
+            float dist = (i / (float)muestras) * largoTotal;
+            Vector3 punto = ProyectarAlSuelo(inicioSuelo + dirHorizontal * dist);
+            if (!IsFree(new Bounds(punto + Vector3.up * 0.18f, tamanoBloque)))
+                return false;
+        }
+        return true;
+    }
+
+    public Vector3 ProyectarAlSueloPublico(Vector3 mundo) => ProyectarAlSuelo(mundo);
+
     bool[] CalcularManchaAccesible(Vector3 desde)
     {
         var mancha = Mancha(IndiceCercano(desde));

@@ -7,7 +7,8 @@ public enum ModoJuego
 {
     Infinito,
     Desafio,
-    Tenis
+    Tenis,
+    Bolera
 }
 
 public class Partida : MonoBehaviour
@@ -38,7 +39,7 @@ public class Partida : MonoBehaviour
     public bool EnTransicion => _enTransicion;
     public bool EnPausa => _enPausa;
     public bool PuedeGolpear => !_enTransicion && !_reset && !_enPausa &&
-                                modoActual != ModoJuego.Tenis &&
+                                (modoActual == ModoJuego.Infinito || modoActual == ModoJuego.Desafio) &&
                                 (modoActual != ModoJuego.Desafio || _golpes < maxGolpesDesafio);
     public ModoJuego ModoActual => modoActual;
     public int Golpes => _golpes;

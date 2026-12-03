@@ -3024,6 +3024,7 @@ GameObject:
   - component: {fileID: 2053998788}
   - component: {fileID: 2053998789}
   - component: {fileID: 2053998790}
+  - component: {fileID: 2053998791}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -3138,6 +3139,7 @@ MonoBehaviour:
   selectorPalo: {fileID: 0}
   guiaVisual: {fileID: 2053998786}
   tenis: {fileID: 2053998789}
+  bolera: {fileID: 2053998791}
   mostrarMenuInicial: 1
   distanciaMenu: 0.62
   alturaRelativaMenu: -0.1
@@ -3161,6 +3163,7 @@ MonoBehaviour:
   guiaVisual: {fileID: 2053998786}
   menuUI: {fileID: 2053998787}
   tenis: {fileID: 2053998789}
+  bolera: {fileID: 2053998791}
   agarrePalo: {fileID: 0}
   duracionGesto: 0.55
   duracionRecuperarBola: 1.1
@@ -3210,6 +3213,27 @@ MonoBehaviour:
   clipReboteTenis: {fileID: 0}
   clipGolpeRaqueta: {fileID: 0}
   clipDisparoTenis: {fileID: 0}
+  clipImpactoBolos: {fileID: 0}
+  clipLanzamientoBola: {fileID: 0}
+--- !u!114 &2053998791
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4d5e6a7b8c94012d3e4f56789012345, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoleraManager
+  espacio: {fileID: 2053998784}
+  partida: {fileID: 1721968564}
+  bolaBoleraPrefab: {fileID: 3000001, guid: e3c4d5f6a7b84901c2d3e4f567890123, type: 3}
+  distanciaInicioJugador: 0.68
+  largoPasilloIdeal: 2.45
+  largoPasilloMin: 1.45
+  anchoPasillo: 0.58
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0
