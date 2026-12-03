@@ -25,6 +25,9 @@ public class RoomColliders : MonoBehaviour
     {
         foreach (var ancla in sala.Anchors)
         {
+            if (!ancla || ancla.GetComponentInChildren<Collider>(true) != null)
+                continue;
+
             if (Tiene(ancla, MRUKAnchor.SceneLabels.FLOOR))
                 CrearSuelo(ancla);
             else if (Tiene(ancla, MRUKAnchor.SceneLabels.WALL_FACE

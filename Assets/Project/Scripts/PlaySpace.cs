@@ -25,6 +25,7 @@ public class PlaySpace : MonoBehaviour
     bool _tieneReferenciaJugador;
     bool _jugadorSeHaMovido;
     bool _cambioSala;
+    bool _enReescaneo;
     float _siguienteComprobacion;
     readonly List<Vector3> _libres = new();
     readonly List<Vector3> _ocupados = new();
@@ -52,6 +53,18 @@ public class PlaySpace : MonoBehaviour
         MRUK.Instance.RegisterSceneLoadedCallback(AlCargar);
     }
 
+    public void PrepararReescaneo()
+    {
+        _enReescaneo = true;
+        _sala = null;
+        _hayHoyo = false;
+        _tieneReferenciaJugador = false;
+        _jugadorSeHaMovido = false;
+        _cambioSala = false;
+        _libres.Clear();
+        _ocupados.Clear();
+    }
+
     void AlCargar()
     {
         if (!cabeza)
@@ -65,9 +78,18 @@ public class PlaySpace : MonoBehaviour
 
         if (_sala == null)
         {
+            _enReescaneo = false;
             Debug.LogWarning("[PlaySpace] MRUK no cargó ninguna sala (Rooms=0). Revisa Space Setup y permisos en Quest 3.");
             if (partida && partida.cartel)
                 partida.cartel.text = "Sin sala MRUK\nHaz Space Setup";
+            return;
+        }
+
+        if (_enReescaneo)
+        {
+            _enReescaneo = false;
+            ActualizarReferenciaJugador();
+            Debug.Log($"[PlaySpace] Sala reescaneada '{_sala.name}' ({_sala.Anchors.Count} anclas).");
             return;
         }
 

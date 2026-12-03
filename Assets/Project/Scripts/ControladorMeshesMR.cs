@@ -19,6 +19,7 @@ public class ControladorMeshesMR : MonoBehaviour
     [Header("Referencias")]
     public PlaySpace espacio;
     public RoomColliders roomColliders;
+    public CargadorNiveles cargador;
     public Shader shaderSuperficieAR;
 
     [Header("Selección")]
@@ -37,6 +38,7 @@ public class ControladorMeshesMR : MonoBehaviour
     ModoFisicoMeshMR _modoFisicoGlobal = ModoFisicoMeshMR.Normal;
     int _nivelOpacidad = 0; // 0=Auto, 1=25%, 2=55%, 3=80%
     float _siguienteBusquedaManos;
+    bool _reescaneando;
 
     public IReadOnlyList<SuperficieEscaneadaMR> Superficies => _superficies;
     public SuperficieEscaneadaMR Apuntada => _apuntada;
@@ -45,8 +47,10 @@ public class ControladorMeshesMR : MonoBehaviour
     public ModoVisualMeshMR ModoVisualGlobal => _modoVisualGlobal;
     public ModoFisicoMeshMR ModoFisicoGlobal => _modoFisicoGlobal;
     public int NivelOpacidad => _nivelOpacidad;
+    public bool EstaReescaneando => _reescaneando;
 
     public event Action OnMeshesActualizadas;
+    public event Action OnReescaneoCompletado;
 
     void Awake()
     {
@@ -54,6 +58,8 @@ public class ControladorMeshesMR : MonoBehaviour
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!roomColliders) roomColliders = GetComponent<RoomColliders>();
         if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
+        if (!cargador && espacio) cargador = espacio.cargador;
+        if (!cargador) cargador = FindFirstObjectByType<CargadorNiveles>();
         if (!shaderSuperficieAR) shaderSuperficieAR = Shader.Find("Project/SuperficieAR");
     }
 
@@ -265,6 +271,85 @@ public class ControladorMeshesMR : MonoBehaviour
         for (int i = 0; i < _superficies.Count; i++)
             _superficies[i].RestaurarOriginal();
 
+        OnMeshesActualizadas?.Invoke();
+    }
+
+    public void ReescanearSala()
+    {
+        if (_reescaneando || !MRUK.Instance) return;
+        StartCoroutine(ReescanearSalaCoroutine());
+    }
+
+    IEnumerator ReescanearSalaCoroutine()
+    {
+        _reescaneando = true;
+        _modoVisualGlobal = ModoVisualMeshMR.Oclusion;
+        _modoFisicoGlobal = ModoFisicoMeshMR.Normal;
+        _nivelOpacidad = 0;
+        _apuntada = null;
+        _seleccionadaManual = null;
+        _superficies.Clear();
+        _porCollider.Clear();
+        OnMeshesActualizadas?.Invoke();
+
+        if (espacio)
+            espacio.PrepararReescaneo();
+
+        MRUK.Instance.ClearScene();
+
+#if !UNITY_EDITOR
+        OVRScene.RequestSpaceSetup();
+
+        float esperaFoco = 2.0f;
+        while (OVRManager.hasInputFocus && esperaFoco > 0f)
+        {
+            esperaFoco -= Time.unscaledDeltaTime;
+            yield return null;
+        }
+        while (!OVRManager.hasInputFocus)
+        {
+            yield return null;
+        }
+        yield return new WaitForSecondsRealtime(0.55f);
+
+        MRUK.Instance.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: false);
+#else
+        if (MRUK.Instance.SceneSettings.RoomPrefabs != null)
+        {
+            GameObject prefabSala = null;
+            foreach (var p in MRUK.Instance.SceneSettings.RoomPrefabs)
+            {
+                if (p) { prefabSala = p; break; }
+            }
+            if (prefabSala)
+                MRUK.Instance.LoadSceneFromPrefab(prefabSala);
+            else
+                MRUK.Instance.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: false);
+        }
+        else
+        {
+            MRUK.Instance.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: false);
+        }
+#endif
+
+        float timeoutSala = 6.0f;
+        while (timeoutSala > 0f && MRUK.Instance.GetCurrentRoom() == null && MRUK.Instance.Rooms.Count == 0)
+        {
+            timeoutSala -= Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        // Espera un par de frames para que EffectMesh y RoomColliders terminen de generar mallas y colliders
+        yield return null;
+        yield return null;
+
+        RefrescarSuperficies();
+
+        _reescaneando = false;
+        if (!cargador) cargador = FindFirstObjectByType<CargadorNiveles>();
+        if (cargador) cargador.RecolocarHoyo();
+
+        OnReescaneoCompletado?.Invoke();
         OnMeshesActualizadas?.Invoke();
     }
 

@@ -95,10 +95,12 @@ public class TenisManager : MonoBehaviour
         if (!controladorMeshes) controladorMeshes = FindFirstObjectByType<ControladorMeshesMR>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
+        if (controladorMeshes) controladorMeshes.OnReescaneoCompletado += AlReescanearSala;
     }
 
     void OnDestroy()
     {
+        if (controladorMeshes) controladorMeshes.OnReescaneoCompletado -= AlReescanearSala;
         if (_golpeRaqueta) _golpeRaqueta.OnPelotaGolpeada -= AlGolpearPelota;
         if (_lanzador)
         {
@@ -330,6 +332,15 @@ public class TenisManager : MonoBehaviour
     void AlPerderPelota()
     {
         _rachaActual = 0;
+        OnEstadoTenisCambiado?.Invoke();
+    }
+
+    void AlReescanearSala()
+    {
+        if (!_activo) return;
+        LimpiarPinturasSala();
+        ActualizarTotalParedesObjetivo();
+        _mensajePintura = "Sala reescaneada · Paredes actualizadas";
         OnEstadoTenisCambiado?.Invoke();
     }
 

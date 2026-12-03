@@ -86,6 +86,8 @@ public class MenuJuegoUI : MonoBehaviour
     TextMeshProUGUI _txtFisicaMesh;
     Button _btnPulsoMesh;
     Button _btnRestaurarMeshes;
+    Button _btnReescanearSala;
+    TextMeshProUGUI _txtReescanearSala;
 
     ModoJuego _modoSeleccionado = ModoJuego.Infinito;
     bool _menuAbierto;
@@ -437,8 +439,9 @@ public class MenuJuegoUI : MonoBehaviour
         _btnFisicaMesh = CrearBoton(filaMeshes3, "BtnFisicaMesh", "Física: Normal", 18, AlPulsarFisicaMesh, out _txtFisicaMesh);
         _btnPulsoMesh = CrearBoton(filaMeshes3, "BtnPulsoMesh", "Pulso luminoso test", 18, AlPulsarPulsoMesh, out _);
 
-        _btnRestaurarMeshes = CrearBoton(secMeshes, "BtnRestaurarMeshes", "RESTAURAR TODAS LAS MESHES", 20, AlPulsarRestaurarMeshes, out _, 56f, ColorBotonAviso);
-        CrearBoton(secMeshes, "BtnVolverDeportes", "VOLVER A DEPORTES", 22, () => AlternarEditorMeshes(false), out _, 60f, ColorBotonPrimario);
+        _btnRestaurarMeshes = CrearBoton(secMeshes, "BtnRestaurarMeshes", "RESTAURAR TODAS LAS MESHES", 20, AlPulsarRestaurarMeshes, out _, 54f, ColorBotonAviso);
+        _btnReescanearSala = CrearBoton(secMeshes, "BtnReescanearSala", "REESCANEAR SALA (QUEST 3)", 20, AlPulsarReescanearSala, out _txtReescanearSala, 54f, new Color(0.16f, 0.36f, 0.58f, 1f));
+        CrearBoton(secMeshes, "BtnVolverDeportes", "VOLVER A DEPORTES", 22, () => AlternarEditorMeshes(false), out _, 56f, ColorBotonPrimario);
         _seccionMeshesAR.SetActive(false);
     }
 
@@ -586,6 +589,12 @@ public class MenuJuegoUI : MonoBehaviour
     void AlPulsarRestaurarMeshes()
     {
         if (controladorMeshes) controladorMeshes.RestaurarSala();
+        RefrescarTodo();
+    }
+
+    void AlPulsarReescanearSala()
+    {
+        if (controladorMeshes) controladorMeshes.ReescanearSala();
         RefrescarTodo();
     }
 
@@ -757,6 +766,10 @@ public class MenuJuegoUI : MonoBehaviour
         if (_txtOpacidadMesh) _txtOpacidadMesh.text = $"Opacidad: {controladorMeshes.EtiquetaOpacidadActual()}";
         if (_txtFisicaMesh) _txtFisicaMesh.text = $"Física: {controladorMeshes.ModoFisicoGlobal}";
         if (_btnFijarApuntada) _btnFijarApuntada.interactable = controladorMeshes.Apuntada != null;
+
+        bool reescaneando = controladorMeshes.EstaReescaneando;
+        if (_btnReescanearSala) _btnReescanearSala.interactable = !reescaneando;
+        if (_txtReescanearSala) _txtReescanearSala.text = reescaneando ? "REESCANEANDO SALA..." : "REESCANEAR SALA (QUEST 3)";
     }
 
     void RefrescarHudGolf(bool esDesafio)
