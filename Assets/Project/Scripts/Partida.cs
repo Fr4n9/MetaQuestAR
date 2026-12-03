@@ -112,6 +112,7 @@ public class Partida : MonoBehaviour
         _golpesTotales += penalizacionRecuperar;
         _mensajeEstado = $"Bola recuperada (+{penalizacionRecuperar} golpes)";
         ReiniciarBolaEnSalida();
+        if (AudioJuego.Instancia) AudioJuego.Instancia.ReproducirPenalizacion();
         Refrescar();
         return true;
     }
@@ -138,6 +139,8 @@ public class Partida : MonoBehaviour
     void ReiniciarBolaEnSalida()
     {
         if (!bola) return;
+        var sonidoRebote = bola.GetComponent<SonidoReboteBola>();
+        if (sonidoRebote) sonidoRebote.SilenciarBrevemente();
         bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
         _reset = true;
         _tiempoLenta = 0f;
@@ -213,6 +216,7 @@ public class Partida : MonoBehaviour
         _enTransicion = true;
         _hoyosCompletados++;
         CongelarBola();
+        if (AudioJuego.Instancia) AudioJuego.Instancia.ReproducirHoyo(transform.position);
         _mensajeEstado = $"¡Hoyo {_nivel}! ({_golpes} golpes)";
 
         if (cartel)
@@ -230,12 +234,14 @@ public class Partida : MonoBehaviour
         if (victoria)
         {
             _hoyosCompletados++;
+            if (AudioJuego.Instancia) AudioJuego.Instancia.ReproducirVictoria();
             _mensajeEstado = $"¡Victoria! Hoyo en {_golpes} / {maxGolpesDesafio} golpes";
             if (cartel)
                 cartel.text = $"¡Victoria!\nHoyo en {_golpes} / {maxGolpesDesafio} golpes\nNueva partida...";
         }
         else
         {
+            if (AudioJuego.Instancia) AudioJuego.Instancia.ReproducirDerrota();
             _mensajeEstado = $"¡Derrota! Sin golpes ({_golpes} / {maxGolpesDesafio})";
             if (cartel)
                 cartel.text = $"¡Derrota!\nSin golpes ({_golpes} / {maxGolpesDesafio})\nReiniciando...";

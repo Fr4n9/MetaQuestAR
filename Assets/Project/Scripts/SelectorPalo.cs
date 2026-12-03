@@ -57,6 +57,7 @@ public class SelectorPalo : MonoBehaviour
 
     GameObject[] _instanciasVisuales;
     int _indiceActual;
+    bool _inicializado;
 
     public int IndiceActual => _indiceActual;
     public ConfiguracionPalo PaloActual =>
@@ -72,6 +73,7 @@ public class SelectorPalo : MonoBehaviour
 
         PrepararVisuales();
         SeleccionarPalo(indiceInicial);
+        _inicializado = true;
     }
 
     void PrepararVisuales()
@@ -152,6 +154,9 @@ public class SelectorPalo : MonoBehaviour
         var actual = PaloActual;
         if (golpePalo && actual != null)
             golpePalo.ConfigurarFuerza(actual.multiplicadorFuerza, actual.velocidadMaxima, actual.velocidadMinima);
+
+        if (_inicializado && AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirCambioPalo();
 
         OnPaloCambiado?.Invoke(_indiceActual);
     }

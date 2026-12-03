@@ -72,6 +72,9 @@ public class GolpeRaqueta : MonoBehaviour
         OVRInput.SetControllerVibration(0.25f, 0.45f, OVRInput.Controller.RTouch);
         OVRInput.SetControllerVibration(0.25f, 0.45f, OVRInput.Controller.LTouch);
 
+        if (AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirGolpeRaqueta(transform.position, velSalida.magnitude / Mathf.Max(0.1f, velocidadMaximaSalida));
+
         OnPelotaGolpeada?.Invoke(velSalida.magnitude);
     }
 }

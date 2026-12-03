@@ -737,7 +737,12 @@ public class MenuJuegoUI : MonoBehaviour
         colores.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
         colores.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
         btn.colors = colores;
-        btn.onClick.AddListener(accion);
+        btn.onClick.AddListener(() =>
+        {
+            if (AudioJuego.Instancia)
+                AudioJuego.Instancia.ReproducirUIClick();
+            accion?.Invoke();
+        });
 
         var txtGo = new GameObject("Texto");
         var txtRt = txtGo.AddComponent<RectTransform>();

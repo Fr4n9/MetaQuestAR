@@ -38,6 +38,8 @@ public class GolpeTeclado : MonoBehaviour
         Vector3 golpe = Vector3.ClampMagnitude(direccion.normalized * (velocidad * mult), maxVel);
         bola.linearVelocity = Vector3.zero;
         bola.AddForce(golpe, ForceMode.VelocityChange);
+        if (AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirGolpeGolf(bola.position, golpe.magnitude / Mathf.Max(0.1f, maxVel));
         if (partida) partida.SumarGolpe();
     }
 }

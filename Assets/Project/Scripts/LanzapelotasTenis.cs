@@ -165,6 +165,13 @@ public class LanzapelotasTenis : MonoBehaviour
         pelota.OnExpirada += RetirarPelota;
         _pelotas.Add(pelota);
 
+        var rebote = go.AddComponent<SonidoReboteBola>();
+        rebote.esTenis = true;
+        rebote.SilenciarBrevemente(0.15f);
+
+        if (AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirDisparoTenis(origen);
+
         OnPelotaLanzada?.Invoke();
     }
 

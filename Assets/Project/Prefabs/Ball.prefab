@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 8406070643416751848}
   - component: {fileID: 2892062715246759563}
   - component: {fileID: 5518282407341269368}
+  - component: {fileID: 9182736450123456789}
   m_Layer: 0
   m_Name: Ball
   m_TagString: Ball
@@ -140,3 +141,18 @@ Rigidbody:
   m_Interpolate: 1
   m_Constraints: 0
   m_CollisionDetection: 2
+--- !u!114 &9182736450123456789
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2936417910123187855}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b703e486590d4f27e081b324d5e6789a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SonidoReboteBola
+  esTenis: 0
+  velocidadMinima: 0.75
+  enfriamiento: 0.09

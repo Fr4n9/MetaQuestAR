@@ -58,6 +58,8 @@ public class GolpePalo : MonoBehaviour
         velocidad = Vector3.ClampMagnitude(velocidad * multiplicadorFuerza, velocidadMaxima);
         cuerpo.AddForce(velocidad, ForceMode.VelocityChange);
         _proxima = Time.time + enfriamiento;
+        if (AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirGolpeGolf(transform.position, velocidad.magnitude / Mathf.Max(0.1f, velocidadMaxima));
         if (partida) partida.SumarGolpe();
     }
 }

@@ -3023,6 +3023,7 @@ GameObject:
   - component: {fileID: 2053998787}
   - component: {fileID: 2053998788}
   - component: {fileID: 2053998789}
+  - component: {fileID: 2053998790}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -3184,6 +3185,31 @@ MonoBehaviour:
   distanciaIdealLanzador: 2.5
   distanciaMinLanzador: 1.4
   distanciaMaxLanzador: 3.6
+--- !u!114 &2053998790
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a692d37548fc4e16df70a213c4d56789, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AudioJuego
+  volumenMaestro: 0.85
+  clipGolpeGolf: {fileID: 0}
+  clipHoyo: {fileID: 0}
+  clipVictoria: {fileID: 0}
+  clipDerrota: {fileID: 0}
+  clipUiClick: {fileID: 0}
+  clipCambioPalo: {fileID: 0}
+  clipGesto: {fileID: 0}
+  clipPenalizacion: {fileID: 0}
+  clipReboteGolf: {fileID: 0}
+  clipReboteTenis: {fileID: 0}
+  clipGolpeRaqueta: {fileID: 0}
+  clipDisparoTenis: {fileID: 0}
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0

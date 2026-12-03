@@ -267,6 +267,9 @@ public class GestosJugador : MonoBehaviour
 
     void EjecutarGesto(TipoGesto gesto)
     {
+        if (AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirGesto();
+
         switch (gesto)
         {
             case TipoGesto.Menu:
