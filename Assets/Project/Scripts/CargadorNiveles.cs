@@ -4,12 +4,24 @@ public class CargadorNiveles : MonoBehaviour
 {
     public PlaySpace espacio;
     public Partida partida;
+    public TenisManager tenis;
     public float distanciaMinima = 2f;
 
     int _indice = 1;
 
+    void Awake()
+    {
+        if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
+    }
+
     public void Empezar()
     {
+        if (partida && partida.ModoActual == ModoJuego.Tenis)
+        {
+            CambiarModo(ModoJuego.Tenis);
+            return;
+        }
+
         _indice = 1;
         if (partida) partida.ReiniciarEstadisticas();
         Aplicar(esInicio: true);
@@ -17,6 +29,12 @@ public class CargadorNiveles : MonoBehaviour
 
     public void Siguiente()
     {
+        if (partida && partida.ModoActual == ModoJuego.Tenis)
+        {
+            if (tenis) tenis.Reiniciar();
+            return;
+        }
+
         if (partida && partida.ModoActual == ModoJuego.Desafio)
         {
             Empezar();
@@ -29,12 +47,38 @@ public class CargadorNiveles : MonoBehaviour
 
     public void CambiarModo(ModoJuego nuevoModo)
     {
-        if (partida) partida.modoActual = nuevoModo;
-        Empezar();
+        if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
+
+        if (nuevoModo == ModoJuego.Tenis)
+        {
+            if (partida)
+            {
+                partida.modoActual = ModoJuego.Tenis;
+                partida.EstablecerVisibilidadGolf(false);
+            }
+            if (tenis) tenis.Activar();
+            return;
+        }
+
+        if (tenis) tenis.Desactivar();
+        if (partida)
+        {
+            partida.EstablecerVisibilidadGolf(true);
+            partida.modoActual = nuevoModo;
+        }
+
+        _indice = 1;
+        if (partida) partida.ReiniciarEstadisticas();
+        Aplicar(esInicio: true);
     }
 
     public void RecolocarHoyo()
     {
+        if (partida && partida.ModoActual == ModoJuego.Tenis)
+        {
+            if (tenis) tenis.RecolocarDelanteJugador();
+            return;
+        }
         Aplicar(esInicio: true);
     }
 
@@ -48,7 +92,10 @@ public class CargadorNiveles : MonoBehaviour
         else if (UnityEngine.InputSystem.Keyboard.current.rKey.wasPressedThisFrame)
             RecolocarHoyo();
         else if (UnityEngine.InputSystem.Keyboard.current.mKey.wasPressedThisFrame && partida)
-            CambiarModo(partida.ModoActual == ModoJuego.Infinito ? ModoJuego.Desafio : ModoJuego.Infinito);
+        {
+            ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 3);
+            CambiarModo(siguiente);
+        }
     }
 #endif
 

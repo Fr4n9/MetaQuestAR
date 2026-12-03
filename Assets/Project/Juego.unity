@@ -3022,6 +3022,7 @@ GameObject:
   - component: {fileID: 2053998786}
   - component: {fileID: 2053998787}
   - component: {fileID: 2053998788}
+  - component: {fileID: 2053998789}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -3135,6 +3136,7 @@ MonoBehaviour:
   cargador: {fileID: 1721968569}
   selectorPalo: {fileID: 0}
   guiaVisual: {fileID: 2053998786}
+  tenis: {fileID: 2053998789}
   mostrarMenuInicial: 1
   distanciaMenu: 0.62
   alturaRelativaMenu: -0.1
@@ -3157,12 +3159,31 @@ MonoBehaviour:
   selectorPalo: {fileID: 0}
   guiaVisual: {fileID: 2053998786}
   menuUI: {fileID: 2053998787}
+  tenis: {fileID: 2053998789}
   agarrePalo: {fileID: 0}
   duracionGesto: 0.55
   duracionRecuperarBola: 1.1
   enfriamiento: 1.2
   radioAgarreMano: 0.28
   minDotPalmaACara: 0.55
+--- !u!114 &2053998789
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e470b15326da4cf4bd5e8091a2b34567, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TenisManager
+  espacio: {fileID: 2053998784}
+  partida: {fileID: 1721968564}
+  raquetaPrefab: {fileID: 1000001, guid: f581c26437eb4d05ce6f9102b3c45678, type: 3}
+  distanciaIdealLanzador: 2.5
+  distanciaMinLanzador: 1.4
+  distanciaMaxLanzador: 3.6
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0

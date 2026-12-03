@@ -19,6 +19,7 @@ public class GestosJugador : MonoBehaviour
     public SelectorPalo selectorPalo;
     public GuiaVisual guiaVisual;
     public MenuJuegoUI menuUI;
+    public TenisManager tenis;
     public Grabbable agarrePalo;
 
     [Header("Tiempos anti-falsos positivos")]
@@ -57,6 +58,8 @@ public class GestosJugador : MonoBehaviour
         if (!guiaVisual) guiaVisual = FindFirstObjectByType<GuiaVisual>();
         if (!menuUI) menuUI = GetComponent<MenuJuegoUI>();
         if (!menuUI) menuUI = FindFirstObjectByType<MenuJuegoUI>();
+        if (!tenis) tenis = GetComponent<TenisManager>();
+        if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
         if (!selectorPalo && partida) selectorPalo = partida.selectorPalo;
@@ -199,13 +202,15 @@ public class GestosJugador : MonoBehaviour
         }
 
         bool menuAbierto = menuUI && menuUI.MenuAbierto;
+        bool esTenis = partida && partida.ModoActual == ModoJuego.Tenis;
+        if (esTenis) return TipoGesto.Ninguno;
 
         // 2. Cambiar palo/skin: señal de 2 dedos (índice + medio extendidos, anular + meñique doblados)
-        if (!pinza && indiceExt && medioExt && anularDob && meniqueDob)
+        if (indiceExt && medioExt && anularDob && meniqueDob)
             return TipoGesto.CambiarPalo;
 
         // 3. Ayuda: solo índice extendido (1 dedo) con menú cerrado para no chocar con Poke
-        if (!menuAbierto && !pinza && indiceExt && medioDob && anularDob && meniqueDob)
+        if (!menuAbierto && indiceExt && medioDob && anularDob && meniqueDob)
             return TipoGesto.Ayuda;
 
         // 4. Recuperar bola (+2 golpes): puño cerrado mantenido con menú cerrado y al menos 1 golpe previo
@@ -223,16 +228,24 @@ public class GestosJugador : MonoBehaviour
         if (!agarrePalo && selectorPalo)
             agarrePalo = selectorPalo.GetComponent<Grabbable>();
 
-        if (!agarrePalo || agarrePalo.SelectingPointsCount == 0)
-            return false;
-
         if (!mano.GetJointPose(HandJointId.HandWristRoot, out Pose wrist))
             return false;
 
         float radio2 = radioAgarreMano * radioAgarreMano;
-        foreach (Pose punto in agarrePalo.SelectingPoints)
+        if (EstaAgarrandoObjeto(agarrePalo, wrist.position, radio2))
+            return true;
+        if (tenis && EstaAgarrandoObjeto(tenis.AgarreRaqueta, wrist.position, radio2))
+            return true;
+
+        return false;
+    }
+
+    static bool EstaAgarrandoObjeto(Grabbable objeto, Vector3 munecaPos, float radio2)
+    {
+        if (!objeto || objeto.SelectingPointsCount == 0) return false;
+        foreach (Pose punto in objeto.SelectingPoints)
         {
-            if ((punto.position - wrist.position).sqrMagnitude <= radio2)
+            if ((punto.position - munecaPos).sqrMagnitude <= radio2)
                 return true;
         }
         return false;
@@ -242,14 +255,14 @@ public class GestosJugador : MonoBehaviour
     {
         float distPunta = Vector3.Distance(muneca, punta);
         float distNudillo = Vector3.Distance(muneca, nudillo);
-        return distPunta > distNudillo + palma * 0.55f;
+        return distPunta > distNudillo + palma * 0.50f;
     }
 
     static bool DedoDoblado(Vector3 muneca, Vector3 nudillo, Vector3 punta, float palma)
     {
         float distPunta = Vector3.Distance(muneca, punta);
         float distNudillo = Vector3.Distance(muneca, nudillo);
-        return distPunta < distNudillo + palma * 0.30f;
+        return distPunta < distNudillo + palma * 0.42f;
     }
 
     void EjecutarGesto(TipoGesto gesto)

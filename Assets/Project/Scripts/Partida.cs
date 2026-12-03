@@ -6,7 +6,8 @@ using UnityEngine;
 public enum ModoJuego
 {
     Infinito,
-    Desafio
+    Desafio,
+    Tenis
 }
 
 public class Partida : MonoBehaviour
@@ -36,7 +37,9 @@ public class Partida : MonoBehaviour
     public SelectorPalo selectorPalo;
     public bool EnTransicion => _enTransicion;
     public bool EnPausa => _enPausa;
-    public bool PuedeGolpear => !_enTransicion && !_reset && !_enPausa && (modoActual != ModoJuego.Desafio || _golpes < maxGolpesDesafio);
+    public bool PuedeGolpear => !_enTransicion && !_reset && !_enPausa &&
+                                modoActual != ModoJuego.Tenis &&
+                                (modoActual != ModoJuego.Desafio || _golpes < maxGolpesDesafio);
     public ModoJuego ModoActual => modoActual;
     public int Golpes => _golpes;
     public int GolpesTotales => _golpesTotales;
@@ -69,6 +72,33 @@ public class Partida : MonoBehaviour
     {
         _enPausa = pausada;
         OnEstadoCambiado?.Invoke();
+    }
+
+    public void EstablecerVisibilidadGolf(bool visible)
+    {
+        if (!visible)
+        {
+            StopAllCoroutines();
+            _enTransicion = false;
+            CongelarBola();
+        }
+
+        foreach (var mr in GetComponentsInChildren<MeshRenderer>(true))
+            mr.enabled = visible;
+
+        var col = GetComponent<Collider>();
+        if (col) col.enabled = visible;
+
+        if (bola) bola.gameObject.SetActive(visible);
+
+        if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
+        if (espacio && espacio.palo)
+            espacio.palo.gameObject.SetActive(visible);
+        else if (selectorPalo)
+            selectorPalo.gameObject.SetActive(visible);
+
+        var guia = espacio ? espacio.GetComponent<GuiaVisual>() : FindFirstObjectByType<GuiaVisual>();
+        if (guia) guia.enabled = visible;
     }
 
     public bool RecuperarPosicionInicial()

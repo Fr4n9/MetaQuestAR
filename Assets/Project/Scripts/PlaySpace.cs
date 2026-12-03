@@ -204,32 +204,7 @@ public class PlaySpace : MonoBehaviour
         }
         if (_sala == null || !cabeza) return false;
 
-        _libres.Clear();
-        _ocupados.Clear();
-
-        foreach (var suelo in _sala.FloorAnchors)
-        {
-            if (!suelo.PlaneRect.HasValue) continue;
-            var rect = suelo.PlaneRect.Value;
-            float alturaNivelada = suelo.transform.TransformPoint(new Vector3(rect.center.x, rect.center.y, 0f)).y;
-
-            for (float x = rect.xMin; x <= rect.xMax; x += pasoRejilla)
-            {
-                for (float y = rect.yMin; y <= rect.yMax; y += pasoRejilla)
-                {
-                    if (!suelo.IsPositionInBoundary(new Vector2(x, y))) continue;
-
-                    Vector3 mundo = suelo.transform.TransformPoint(new Vector3(x, y, 0f));
-                    mundo.y = alturaNivelada;
-                    var caja = new Bounds(mundo + Vector3.up * (tamanoHoyo.y * 0.5f), tamanoHoyo);
-                    if (IsFree(caja))
-                        _libres.Add(mundo);
-                    else
-                        _ocupados.Add(mundo);
-                }
-            }
-        }
-
+        EscanearLibres(tamanoHoyo);
         if (_libres.Count == 0) return false;
 
         var mancha = CalcularManchaAccesible(cabeza.position);
@@ -301,6 +276,98 @@ public class PlaySpace : MonoBehaviour
         _hayHoyo = true;
         ActualizarReferenciaJugador();
         pose = new Pose(_hoyo, _rotacionHoyo);
+        return true;
+    }
+
+    void EscanearLibres(Vector3 tamano)
+    {
+        _libres.Clear();
+        _ocupados.Clear();
+        if (_sala == null) return;
+
+        foreach (var suelo in _sala.FloorAnchors)
+        {
+            if (!suelo.PlaneRect.HasValue) continue;
+            var rect = suelo.PlaneRect.Value;
+            float alturaNivelada = suelo.transform.TransformPoint(new Vector3(rect.center.x, rect.center.y, 0f)).y;
+
+            for (float x = rect.xMin; x <= rect.xMax; x += pasoRejilla)
+            {
+                for (float y = rect.yMin; y <= rect.yMax; y += pasoRejilla)
+                {
+                    if (!suelo.IsPositionInBoundary(new Vector2(x, y))) continue;
+
+                    Vector3 mundo = suelo.transform.TransformPoint(new Vector3(x, y, 0f));
+                    mundo.y = alturaNivelada;
+                    var caja = new Bounds(mundo + Vector3.up * (tamano.y * 0.5f), tamano);
+                    if (IsFree(caja))
+                        _libres.Add(mundo);
+                    else
+                        _ocupados.Add(mundo);
+                }
+            }
+        }
+    }
+
+    public bool GetPoseDelanteJugador(float distanciaIdeal, float distanciaMin, float distanciaMax, Vector3 tamanoObjeto, out Pose pose)
+    {
+        pose = default;
+        if (MRUK.Instance)
+        {
+            var salaActual = MRUK.Instance.GetCurrentRoom();
+            if (salaActual != null) _sala = salaActual;
+        }
+        if (_sala == null || !cabeza) return false;
+
+        if (_libres.Count == 0)
+            EscanearLibres(tamanoObjeto);
+
+        if (_libres.Count == 0) return false;
+
+        var mancha = CalcularManchaAccesible(cabeza.position);
+        Vector3 frente = FrenteHorizontal();
+
+        float mejorDifDelante = float.MaxValue;
+        float mejorDif360 = float.MaxValue;
+        Vector3 elegidoDelante = Vector3.zero;
+        Vector3 elegido360 = Vector3.zero;
+        bool hayDelante = false;
+        bool hay360 = false;
+
+        for (int i = 0; i < _libres.Count; i++)
+        {
+            if (!mancha[i]) continue;
+
+            Vector3 mundo = _libres[i];
+            Vector3 delta = mundo - cabeza.position;
+            delta.y = 0f;
+            float dist = delta.magnitude;
+            if (dist < distanciaMin || dist > distanciaMax) continue;
+
+            var caja = new Bounds(mundo + Vector3.up * (tamanoObjeto.y * 0.5f), tamanoObjeto);
+            if (!IsFree(caja)) continue;
+
+            float dif = Mathf.Abs(dist - distanciaIdeal);
+            bool delante = Vector3.Dot(frente, delta / dist) > 0.45f;
+
+            if (delante && dif < mejorDifDelante)
+            {
+                mejorDifDelante = dif;
+                elegidoDelante = mundo;
+                hayDelante = true;
+            }
+            if (dif < mejorDif360)
+            {
+                mejorDif360 = dif;
+                elegido360 = mundo;
+                hay360 = true;
+            }
+        }
+
+        if (!hayDelante && !hay360) return false;
+
+        Vector3 elegido = hayDelante ? elegidoDelante : elegido360;
+        pose = new Pose(elegido, MirarEnPlanta(elegido, cabeza.position));
         return true;
     }
 

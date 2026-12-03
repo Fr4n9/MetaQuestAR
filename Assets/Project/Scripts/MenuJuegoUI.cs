@@ -15,6 +15,7 @@ public class MenuJuegoUI : MonoBehaviour
     public CargadorNiveles cargador;
     public SelectorPalo selectorPalo;
     public GuiaVisual guiaVisual;
+    public TenisManager tenis;
 
     [Header("Configuración MR")]
     public bool mostrarMenuInicial = true;
@@ -44,15 +45,22 @@ public class MenuJuegoUI : MonoBehaviour
     TextMeshProUGUI _txtMenuInfo;
     Button _btnInfinito;
     Button _btnDesafio;
+    Button _btnTenis;
+    GameObject _lblPalo;
+    GameObject _filaPalos;
     Button[] _btnsPalos;
     TextMeshProUGUI[] _txtsPalos;
     Button _btnPrincipal;
     TextMeshProUGUI _txtPrincipal;
     Button _btnRecuperar;
+    Button _btnCadenciaTenis;
+    TextMeshProUGUI _txtCadenciaTenis;
     Button _btnRecolocar;
+    TextMeshProUGUI _txtRecolocar;
     Button _btnGuia;
     TextMeshProUGUI _txtGuia;
     Button _btnReiniciar;
+    TextMeshProUGUI _txtReiniciar;
 
     ModoJuego _modoSeleccionado = ModoJuego.Infinito;
     bool _menuAbierto;
@@ -114,6 +122,7 @@ public class MenuJuegoUI : MonoBehaviour
         if (partida) partida.OnEstadoCambiado -= RefrescarTodo;
         if (selectorPalo) selectorPalo.OnPaloCambiado -= AlCambiarPalo;
         if (espacio) espacio.OnJugadorMovido -= AlMoverseJugador;
+        if (tenis) tenis.OnEstadoTenisCambiado -= RefrescarTodo;
         _suscrito = false;
     }
 
@@ -123,6 +132,8 @@ public class MenuJuegoUI : MonoBehaviour
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!guiaVisual) guiaVisual = GetComponent<GuiaVisual>();
         if (!guiaVisual) guiaVisual = FindFirstObjectByType<GuiaVisual>();
+        if (!tenis) tenis = GetComponent<TenisManager>();
+        if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
         if (!cargador && espacio) cargador = espacio.cargador;
@@ -137,6 +148,7 @@ public class MenuJuegoUI : MonoBehaviour
         if (partida) partida.OnEstadoCambiado += RefrescarTodo;
         if (selectorPalo) selectorPalo.OnPaloCambiado += AlCambiarPalo;
         if (espacio) espacio.OnJugadorMovido += AlMoverseJugador;
+        if (tenis) tenis.OnEstadoTenisCambiado += RefrescarTodo;
         _suscrito = true;
     }
 
@@ -194,10 +206,8 @@ public class MenuJuegoUI : MonoBehaviour
         _enMenuInicial = esInicio;
         _menuAbierto = true;
         if (partida)
-        {
             _modoSeleccionado = partida.ModoActual;
-            partida.EstablecerPausa(true);
-        }
+        EstablecerPausaGlobal(true);
 
         PosicionarMenuFrenteAJugador();
         _menuCanvas.gameObject.SetActive(true);
@@ -214,7 +224,7 @@ public class MenuJuegoUI : MonoBehaviour
 
         _menuAbierto = false;
         _menuCanvas.gameObject.SetActive(false);
-        if (partida) partida.EstablecerPausa(false);
+        EstablecerPausaGlobal(false);
         RefrescarTodo();
     }
 
@@ -230,9 +240,15 @@ public class MenuJuegoUI : MonoBehaviour
         _menuAbierto = false;
         _menuCanvas.gameObject.SetActive(false);
 
-        if (partida) partida.EstablecerPausa(false);
+        EstablecerPausaGlobal(false);
         if (cargador) cargador.CambiarModo(_modoSeleccionado);
         RefrescarTodo();
+    }
+
+    void EstablecerPausaGlobal(bool pausado)
+    {
+        if (partida) partida.EstablecerPausa(pausado);
+        if (tenis) tenis.EstablecerPausa(pausado);
     }
 
     void AsegurarEventSystem()
@@ -308,17 +324,20 @@ public class MenuJuegoUI : MonoBehaviour
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
 
-        CrearTexto(fondo, "Titulo", "GOLF MR · META QUEST 3", 32, FontStyles.Bold, Color.white, 42f, TextAlignmentOptions.Center);
+        CrearTexto(fondo, "Titulo", "GOLF & TENIS MR · QUEST 3", 30, FontStyles.Bold, Color.white, 42f, TextAlignmentOptions.Center);
         _txtMenuSubtitulo = CrearTexto(fondo, "Subtitulo", "Menú Inicial", 20, FontStyles.Normal, ColorSeccion, 28f, TextAlignmentOptions.Center);
-        _txtMenuInfo = CrearTexto(fondo, "Info", "", 19, FontStyles.Normal, new Color(0.88f, 0.92f, 0.97f, 1f), 48f, TextAlignmentOptions.Center);
+        _txtMenuInfo = CrearTexto(fondo, "Info", "", 18, FontStyles.Normal, new Color(0.88f, 0.92f, 0.97f, 1f), 50f, TextAlignmentOptions.Center);
 
         CrearTexto(fondo, "LblModo", "MODO DE JUEGO", 18, FontStyles.Bold, ColorSeccion, 24f);
-        var filaModos = CrearFilaHorizontal(fondo, "FilaModos", 66f, 12f);
-        _btnInfinito = CrearBoton(filaModos, "BtnInfinito", "Modo Infinito\n(Sin fin)", 20, () => SeleccionarModo(ModoJuego.Infinito));
-        _btnDesafio = CrearBoton(filaModos, "BtnDesafio", "Modo Desafío\n(Máx. 3 golpes)", 20, () => SeleccionarModo(ModoJuego.Desafio));
+        var filaModos = CrearFilaHorizontal(fondo, "FilaModos", 66f, 10f);
+        _btnInfinito = CrearBoton(filaModos, "BtnInfinito", "Golf Infinito\n(Sin fin)", 18, () => SeleccionarModo(ModoJuego.Infinito));
+        _btnDesafio = CrearBoton(filaModos, "BtnDesafio", "Golf Desafío\n(Máx. 3 golpes)", 18, () => SeleccionarModo(ModoJuego.Desafio));
+        _btnTenis = CrearBoton(filaModos, "BtnTenis", "Tenis\n(Lanzapelotas)", 18, () => SeleccionarModo(ModoJuego.Tenis));
 
-        CrearTexto(fondo, "LblPalo", "SELECCIONAR PALO", 18, FontStyles.Bold, ColorSeccion, 24f);
+        var txtLblPalo = CrearTexto(fondo, "LblPalo", "SELECCIONAR PALO", 18, FontStyles.Bold, ColorSeccion, 24f);
+        _lblPalo = txtLblPalo.gameObject;
         var filaPalos = CrearFilaHorizontal(fondo, "FilaPalos", 78f, 10f);
+        _filaPalos = filaPalos.gameObject;
         int numPalos = selectorPalo && selectorPalo.CantidadPalos > 0 ? selectorPalo.CantidadPalos : 3;
         _btnsPalos = new Button[numPalos];
         _txtsPalos = new TextMeshProUGUI[numPalos];
@@ -329,14 +348,15 @@ public class MenuJuegoUI : MonoBehaviour
         }
 
         CrearTexto(fondo, "LblAcciones", "ACCIONES", 18, FontStyles.Bold, ColorSeccion, 24f);
-        _btnPrincipal = CrearBoton(fondo, "BtnPrincipal", "EMPEZAR PARTIDA", 24, AlPulsarPrincipal, out _txtPrincipal, 66f, ColorBotonPrimario);
-        _btnRecuperar = CrearBoton(fondo, "BtnRecuperar", "RECUPERAR BOLA (+2 golpes)", 20, AlPulsarRecuperar, out _, 58f, ColorBotonAviso);
+        _btnPrincipal = CrearBoton(fondo, "BtnPrincipal", "EMPEZAR PARTIDA", 24, AlPulsarPrincipal, out _txtPrincipal, 64f, ColorBotonPrimario);
+        _btnRecuperar = CrearBoton(fondo, "BtnRecuperar", "RECUPERAR BOLA (+2 golpes)", 20, AlPulsarRecuperar, out _, 56f, ColorBotonAviso);
+        _btnCadenciaTenis = CrearBoton(fondo, "BtnCadenciaTenis", "Cadencia lanzador: Normal", 20, AlPulsarCadenciaTenis, out _txtCadenciaTenis, 56f, ColorBotonNormal);
 
-        var filaUtil = CrearFilaHorizontal(fondo, "FilaUtilidades", 58f, 12f);
-        _btnRecolocar = CrearBoton(filaUtil, "BtnRecolocar", "Recolocar hoyo aquí", 18, AlPulsarRecolocar);
+        var filaUtil = CrearFilaHorizontal(fondo, "FilaUtilidades", 56f, 12f);
+        _btnRecolocar = CrearBoton(filaUtil, "BtnRecolocar", "Recolocar hoyo aquí", 18, AlPulsarRecolocar, out _txtRecolocar);
         _btnGuia = CrearBoton(filaUtil, "BtnGuia", "Guía visual: ON", 18, AlPulsarGuia, out _txtGuia);
 
-        _btnReiniciar = CrearBoton(fondo, "BtnReiniciar", "REINICIAR PARTIDA", 20, AlPulsarReiniciar, out _, 56f, ColorBotonNormal);
+        _btnReiniciar = CrearBoton(fondo, "BtnReiniciar", "REINICIAR PARTIDA", 20, AlPulsarReiniciar, out _txtReiniciar, 54f, ColorBotonNormal);
     }
 
     void ConfigurarInteraccionXR(GameObject canvasGo, Canvas canvas, float ancho, float alto)
@@ -419,12 +439,19 @@ public class MenuJuegoUI : MonoBehaviour
         RefrescarTodo();
     }
 
+    void AlPulsarCadenciaTenis()
+    {
+        if (!tenis) return;
+        tenis.SiguienteCadencia();
+        RefrescarTodo();
+    }
+
     void AlPulsarReiniciar()
     {
         _enMenuInicial = false;
         _menuAbierto = false;
         _menuCanvas.gameObject.SetActive(false);
-        if (partida) partida.EstablecerPausa(false);
+        EstablecerPausaGlobal(false);
         if (cargador) cargador.CambiarModo(_modoSeleccionado);
         RefrescarTodo();
     }
@@ -433,7 +460,96 @@ public class MenuJuegoUI : MonoBehaviour
     {
         if (!_hudCanvas || !_menuCanvas) return;
 
-        bool esDesafio = (_enMenuInicial ? _modoSeleccionado : (partida ? partida.ModoActual : _modoSeleccionado)) == ModoJuego.Desafio;
+        ModoJuego modo = _enMenuInicial ? _modoSeleccionado : (partida ? partida.ModoActual : _modoSeleccionado);
+        bool esTenis = modo == ModoJuego.Tenis;
+        bool esDesafio = modo == ModoJuego.Desafio;
+
+        if (esTenis)
+            RefrescarHudTenis();
+        else
+            RefrescarHudGolf(esDesafio);
+
+        _txtMenuSubtitulo.text = !string.IsNullOrEmpty(_progresoGesto)
+            ? _progresoGesto
+            : (_enMenuInicial ? "Menú Inicial · Elige modo de juego" : (esTenis ? "Menú de Tenis" : "Menú de Golf"));
+
+        if (_enMenuInicial)
+        {
+            _txtMenuInfo.text = "Palma abierta hacia tu cara: abrir/cerrar menú.\nToca los botones con el dedo o usa el rayo + pellizco.";
+        }
+        else if (esTenis)
+        {
+            int g = tenis ? tenis.Golpeadas : 0;
+            int l = tenis ? tenis.Lanzadas : 0;
+            int r = tenis ? tenis.RachaActual : 0;
+            _txtMenuInfo.text = $"Tenis · Golpeadas: {g}/{l} · Racha: {r}";
+        }
+        else
+        {
+            int golpes = partida ? partida.Golpes : 0;
+            int maxDesafio = partida ? partida.maxGolpesDesafio : 3;
+            int total = partida ? partida.GolpesTotales : 0;
+            int hoyoNum = partida ? partida.NivelActual : 1;
+            float dist = partida ? partida.DistanciaBolaHoyo : 0f;
+            _txtMenuInfo.text = esDesafio
+                ? $"Golf Desafío · Golpes: {golpes}/{maxDesafio} · Dist: {dist:0.0} m"
+                : $"Golf Infinito · Hoyo {hoyoNum} · Golpes: {golpes} (Total: {total}) · Dist: {dist:0.0} m";
+        }
+
+        ActualizarColorBoton(_btnInfinito, modo == ModoJuego.Infinito ? ColorBotonActivo : ColorBotonNormal);
+        ActualizarColorBoton(_btnDesafio, modo == ModoJuego.Desafio ? ColorBotonActivo : ColorBotonNormal);
+        ActualizarColorBoton(_btnTenis, modo == ModoJuego.Tenis ? ColorBotonActivo : ColorBotonNormal);
+
+        if (_lblPalo) _lblPalo.SetActive(!esTenis);
+        if (_filaPalos) _filaPalos.SetActive(!esTenis);
+        _btnRecuperar.gameObject.SetActive(!esTenis);
+        _btnGuia.gameObject.SetActive(!esTenis);
+        _btnCadenciaTenis.gameObject.SetActive(esTenis && !_enMenuInicial);
+
+        if (!esTenis && _btnsPalos != null && selectorPalo && selectorPalo.palos != null)
+        {
+            float dist = partida ? partida.DistanciaBolaHoyo : 0f;
+            int idxRec = selectorPalo.ObtenerIndiceRecomendado(dist);
+            for (int i = 0; i < _btnsPalos.Length && i < selectorPalo.palos.Length; i++)
+            {
+                var cfg = selectorPalo.palos[i];
+                if (cfg == null) continue;
+                bool activo = i == selectorPalo.IndiceActual;
+                bool rec = i == idxRec;
+                string etiquetaRec = rec ? "\n[RECOMENDADO]" : "";
+                _txtsPalos[i].text = $"{cfg.nombre}\n{cfg.multiplicadorFuerza:0.0#}x{etiquetaRec}";
+                ActualizarColorBoton(_btnsPalos[i], activo ? ColorBotonActivo : ColorBotonNormal);
+            }
+        }
+
+        _txtPrincipal.text = _enMenuInicial ? "EMPEZAR PARTIDA" : "REANUDAR";
+
+        if (!esTenis)
+        {
+            int golpes = partida ? partida.Golpes : 0;
+            int maxDesafio = partida ? partida.maxGolpesDesafio : 3;
+            bool puedeRecuperar = !_enMenuInicial && partida && !partida.EnTransicion &&
+                                  (!esDesafio || golpes < maxDesafio);
+            _btnRecuperar.interactable = puedeRecuperar;
+            ActualizarColorBoton(_btnRecuperar, puedeRecuperar ? ColorBotonAviso : ColorBotonDeshabilitado);
+
+            bool guiaOn = guiaVisual && guiaVisual.enabled;
+            _txtGuia.text = guiaOn ? "Guía visual: ON" : "Guía visual: OFF";
+            ActualizarColorBoton(_btnGuia, guiaOn ? ColorBotonActivo : ColorBotonNormal);
+        }
+        else if (tenis)
+        {
+            _txtCadenciaTenis.text = $"Cadencia lanzador: {tenis.Cadencia}";
+        }
+
+        _txtRecolocar.text = esTenis ? "Recolocar lanzapelotas" : "Recolocar hoyo aquí";
+        _btnRecolocar.interactable = cargador != null;
+        _txtReiniciar.text = esTenis ? "REINICIAR TENIS" : "REINICIAR PARTIDA";
+        _btnReiniciar.gameObject.SetActive(!_enMenuInicial);
+    }
+
+    void RefrescarHudGolf(bool esDesafio)
+    {
         int golpes = partida ? partida.Golpes : 0;
         int maxDesafio = partida ? partida.maxGolpesDesafio : 3;
         int total = partida ? partida.GolpesTotales : 0;
@@ -442,7 +558,6 @@ public class MenuJuegoUI : MonoBehaviour
         float dist = partida ? partida.DistanciaBolaHoyo : 0f;
 
         ConfiguracionPalo paloActual = selectorPalo ? selectorPalo.PaloActual : null;
-        int idxRec = selectorPalo ? selectorPalo.ObtenerIndiceRecomendado(dist) : -1;
         ConfiguracionPalo paloRec = selectorPalo ? selectorPalo.ObtenerPaloRecomendado(dist) : null;
 
         _txtHudTitulo.text = esDesafio
@@ -466,48 +581,31 @@ public class MenuJuegoUI : MonoBehaviour
             aviso = partida.MensajeEstado;
         else if (espacio && espacio.JugadorSeHaMovido)
             aviso = "Te has desplazado · Abre el menú para recolocar el hoyo";
+
         _txtHudAviso.text = aviso;
         _txtHudAviso.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
+    }
 
-        _txtMenuSubtitulo.text = !string.IsNullOrEmpty(_progresoGesto)
+    void RefrescarHudTenis()
+    {
+        int golpeadas = tenis ? tenis.Golpeadas : 0;
+        int lanzadas = tenis ? tenis.Lanzadas : 0;
+        int racha = tenis ? tenis.RachaActual : 0;
+        int mejor = tenis ? tenis.MejorRacha : 0;
+        string cadencia = tenis ? tenis.Cadencia.ToString() : "Normal";
+        float vel = tenis ? tenis.UltimaVelocidadGolpe : 0f;
+
+        _txtHudTitulo.text = $"MODO TENIS · Cadencia: {cadencia}";
+        _txtHudDatos.text = $"Golpeadas: {golpeadas} / {lanzadas}   ·   Racha: {racha} (Mejor: {mejor})";
+        _txtHudPalo.text = vel > 0.1f
+            ? $"Último golpe: {vel:0.0} m/s · Agarra la raqueta y devuelve las bolas"
+            : "Agarra la raqueta frente a ti y golpea las pelotas";
+
+        string aviso = !string.IsNullOrEmpty(_progresoGesto)
             ? _progresoGesto
-            : (_enMenuInicial ? "Menú Inicial · Elige modo y palo" : "Menú de Partida");
-        _txtMenuInfo.text = _enMenuInicial
-            ? "Colócate en un espacio libre de la habitación.\nPulsa Tab (Editor) o botón Menú/B para abrir este menú."
-            : (esDesafio
-                ? $"Modo Desafío · Golpes: {golpes}/{maxDesafio} · Distancia: {dist:0.0} m"
-                : $"Modo Infinito · Hoyo {hoyoNum} · Golpes: {golpes} (Total: {total}) · Dist: {dist:0.0} m");
-
-        ActualizarColorBoton(_btnInfinito, !esDesafio ? ColorBotonActivo : ColorBotonNormal);
-        ActualizarColorBoton(_btnDesafio, esDesafio ? ColorBotonActivo : ColorBotonNormal);
-
-        if (_btnsPalos != null && selectorPalo && selectorPalo.palos != null)
-        {
-            for (int i = 0; i < _btnsPalos.Length && i < selectorPalo.palos.Length; i++)
-            {
-                var cfg = selectorPalo.palos[i];
-                if (cfg == null) continue;
-                bool activo = i == selectorPalo.IndiceActual;
-                bool rec = i == idxRec;
-                string etiquetaRec = rec ? "\n[RECOMENDADO]" : "";
-                _txtsPalos[i].text = $"{cfg.nombre}\n{cfg.multiplicadorFuerza:0.0#}x{etiquetaRec}";
-                ActualizarColorBoton(_btnsPalos[i], activo ? ColorBotonActivo : ColorBotonNormal);
-            }
-        }
-
-        _txtPrincipal.text = _enMenuInicial ? "EMPEZAR PARTIDA" : "REANUDAR";
-
-        bool puedeRecuperar = !_enMenuInicial && partida && !partida.EnTransicion &&
-                              (!esDesafio || golpes < maxDesafio);
-        _btnRecuperar.interactable = puedeRecuperar;
-        ActualizarColorBoton(_btnRecuperar, puedeRecuperar ? ColorBotonAviso : ColorBotonDeshabilitado);
-
-        _btnRecolocar.interactable = cargador != null;
-        _btnReiniciar.gameObject.SetActive(!_enMenuInicial);
-
-        bool guiaOn = guiaVisual && guiaVisual.enabled;
-        _txtGuia.text = guiaOn ? "Guía visual: ON" : "Guía visual: OFF";
-        ActualizarColorBoton(_btnGuia, guiaOn ? ColorBotonActivo : ColorBotonNormal);
+            : (!string.IsNullOrEmpty(_avisoGesto) ? _avisoGesto : "");
+        _txtHudAviso.text = aviso;
+        _txtHudAviso.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
     }
 
     void PosicionarMenuFrenteAJugador()
