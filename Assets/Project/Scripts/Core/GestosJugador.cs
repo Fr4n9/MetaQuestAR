@@ -33,10 +33,16 @@ public class GestosJugador : MonoBehaviour
     [Header("Filtros")]
     public float radioAgarreMano = 0.28f;
     public float minDotPalmaACara = 0.55f;
+    public float maxVelocidadMenu = 0.45f;
 
     IHand _manoIzquierda;
     IHand _manoDerecha;
     float _siguienteBusquedaManos;
+
+    Vector3 _prevMunecaIzq;
+    Vector3 _prevMunecaDer;
+    bool _tienePrevIzq;
+    bool _tienePrevDer;
 
     TipoGesto _gestoActual;
     float _tiempoMantenido;
@@ -112,9 +118,9 @@ public class GestosJugador : MonoBehaviour
             return;
         }
 
-        TipoGesto detectado = EvaluarMano(_manoIzquierda);
+        TipoGesto detectado = EvaluarMano(_manoIzquierda, ref _prevMunecaIzq, ref _tienePrevIzq);
         if (detectado == TipoGesto.Ninguno)
-            detectado = EvaluarMano(_manoDerecha);
+            detectado = EvaluarMano(_manoDerecha, ref _prevMunecaDer, ref _tienePrevDer);
 
         if (detectado == TipoGesto.Ninguno)
         {
@@ -157,13 +163,13 @@ public class GestosJugador : MonoBehaviour
         return gesto == TipoGesto.RecuperarBola ? duracionRecuperarBola : duracionGesto;
     }
 
-    TipoGesto EvaluarMano(IHand mano)
+    TipoGesto EvaluarMano(IHand mano, ref Vector3 prevMuneca, ref bool tienePrev)
     {
         if (mano == null || !mano.IsConnected || !mano.IsTrackedDataValid)
+        {
+            tienePrev = false;
             return TipoGesto.Ninguno;
-
-        if (EstaSujetandoPalo(mano))
-            return TipoGesto.Ninguno;
+        }
 
         if (!mano.GetJointPose(HandJointId.HandWristRoot, out Pose wrist) ||
             !mano.GetJointPose(HandJointId.HandIndex1, out Pose index1) ||
@@ -175,8 +181,17 @@ public class GestosJugador : MonoBehaviour
             !mano.GetJointPose(HandJointId.HandRingTip, out Pose ringTip) ||
             !mano.GetJointPose(HandJointId.HandPinkyTip, out Pose pinkyTip))
         {
+            tienePrev = false;
             return TipoGesto.Ninguno;
         }
+
+        float dt = Mathf.Max(0.0001f, Time.deltaTime);
+        float velocidadMuneca = tienePrev ? Vector3.Distance(wrist.position, prevMuneca) / dt : 0f;
+        prevMuneca = wrist.position;
+        tienePrev = true;
+
+        if (EstaSujetandoObjeto(mano, wrist.position))
+            return TipoGesto.Ninguno;
 
         float tamanoPalma = Vector3.Distance(wrist.position, middle1.position);
         if (tamanoPalma < 0.03f) return TipoGesto.Ninguno;
@@ -192,9 +207,14 @@ public class GestosJugador : MonoBehaviour
         bool meniqueDob = DedoDoblado(wrist.position, pinky1.position, pinkyTip.position, tamanoPalma);
 
         bool pinza = mano.GetFingerIsPinching(HandFinger.Index);
+        bool menuAbierto = menuUI && menuUI.MenuAbierto;
 
-        // 1. Menú: mano abierta (4 dedos extendidos) con la palma mirando hacia la cabeza
-        if (!pinza && indiceExt && medioExt && anularExt && meniqueExt && espacio && espacio.cabeza)
+        // En Tenis con menú cerrado, reservar la mano de la raqueta para jugar y usar la mano libre para abrir el menú
+        bool bloqueadaPorRaqueta = tenis && tenis.Activo && !menuAbierto && mano.Handedness == tenis.ManoRaqueta;
+
+        // 1. Menú: mano abierta estable (4 dedos extendidos) con la palma mirando hacia la cabeza
+        if (!bloqueadaPorRaqueta && velocidadMuneca <= maxVelocidadMenu &&
+            !pinza && indiceExt && medioExt && anularExt && meniqueExt && espacio && espacio.cabeza)
         {
             Vector3 palmaArriba = (middle1.position - wrist.position).normalized;
             Vector3 palmaLateral = (index1.position - pinky1.position).normalized;
@@ -210,12 +230,8 @@ public class GestosJugador : MonoBehaviour
             }
         }
 
-        bool menuAbierto = menuUI && menuUI.MenuAbierto;
-        bool esOtroModo = partida && (partida.ModoActual == ModoJuego.Tenis ||
-                                      partida.ModoActual == ModoJuego.Bolera ||
-                                      partida.ModoActual == ModoJuego.Boxeo ||
-                                      partida.ModoActual == ModoJuego.PVP);
-        if (esOtroModo) return TipoGesto.Ninguno;
+        bool enGolf = partida && partida.ModoActual == ModoJuego.Infinito;
+        if (!enGolf) return TipoGesto.Ninguno;
 
         // 2. Cambiar palo/skin: señal de 2 dedos (índice + medio extendidos, anular + meñique doblados)
         if (indiceExt && medioExt && anularDob && meniqueDob)
@@ -235,18 +251,15 @@ public class GestosJugador : MonoBehaviour
         return TipoGesto.Ninguno;
     }
 
-    bool EstaSujetandoPalo(IHand mano)
+    bool EstaSujetandoObjeto(IHand mano, Vector3 munecaPos)
     {
         if (!agarrePalo && selectorPalo)
             agarrePalo = selectorPalo.GetComponent<Grabbable>();
 
-        if (!mano.GetJointPose(HandJointId.HandWristRoot, out Pose wrist))
-            return false;
-
         float radio2 = radioAgarreMano * radioAgarreMano;
-        if (EstaAgarrandoObjeto(agarrePalo, wrist.position, radio2))
+        if (EstaAgarrandoObjeto(agarrePalo, munecaPos, radio2))
             return true;
-        if (bolera && EstaAgarrandoObjeto(bolera.AgarreBola, wrist.position, radio2))
+        if (bolera && EstaAgarrandoObjeto(bolera.AgarreBola, munecaPos, radio2))
             return true;
 
         return false;
