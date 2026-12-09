@@ -797,11 +797,32 @@ public static class GeneradorPrefabsProyecto
             modificada = true;
         }
 
+        var playSpace = Object.FindFirstObjectByType<PlaySpace>();
+        ControladorGuantesCombate guantesCombate = null;
+        if (playSpace)
+        {
+            guantesCombate = playSpace.GetComponent<ControladorGuantesCombate>();
+            if (!guantesCombate) guantesCombate = playSpace.gameObject.AddComponent<ControladorGuantesCombate>();
+            guantesCombate.guantePrefab = guantePrefab;
+            EditorUtility.SetDirty(guantesCombate);
+
+            var gm = playSpace.GetComponent<GameManager>();
+            if (!gm) gm = playSpace.gameObject.AddComponent<GameManager>();
+            gm.ResolverReferencias();
+            EditorUtility.SetDirty(gm);
+
+            var historia = playSpace.GetComponent<ModoHistoriaManager>();
+            if (!historia) historia = playSpace.gameObject.AddComponent<ModoHistoriaManager>();
+            EditorUtility.SetDirty(historia);
+            modificada = true;
+        }
+
         var boxeo = Object.FindFirstObjectByType<BoxeoManager>();
         if (boxeo)
         {
             boxeo.sacoPrefab = sacoPrefab;
             boxeo.guantePrefab = guantePrefab;
+            if (guantesCombate) boxeo.guantesCombate = guantesCombate;
             EditorUtility.SetDirty(boxeo);
             modificada = true;
         }
@@ -811,6 +832,7 @@ public static class GeneradorPrefabsProyecto
         {
             pvp.dummyPrefab = dummyPrefab;
             pvp.guantePrefab = guantePrefab;
+            if (guantesCombate) pvp.guantesCombate = guantesCombate;
             EditorUtility.SetDirty(pvp);
             modificada = true;
         }

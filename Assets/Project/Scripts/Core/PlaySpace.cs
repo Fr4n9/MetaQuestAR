@@ -31,11 +31,13 @@ public class PlaySpace : MonoBehaviour
 
     public bool TieneHoyo => _hayHoyo;
     public Pose PoseHoyo => new Pose(_hoyo, _rotacionHoyo);
+    public string ErrorSala { get; private set; }
     public bool JugadorSeHaMovido => _jugadorSeHaMovido;
     public float DistanciaMovimientoJugador =>
         _tieneReferenciaJugador && cabeza ? DistanciaHorizontal(_referenciaJugador, cabeza.position) : 0f;
 
     public event Action<Vector3> OnJugadorMovido;
+    public event Action<string> OnErrorSala;
 
     static readonly MRUKAnchor.SceneLabels Muebles =
         MRUKAnchor.SceneLabels.TABLE | MRUKAnchor.SceneLabels.COUCH |
@@ -66,8 +68,10 @@ public class PlaySpace : MonoBehaviour
         if (_sala == null)
         {
             Debug.LogWarning("[PlaySpace] MRUK no cargó ninguna sala (Rooms=0). Revisa Space Setup y permisos en Quest 3.");
+            ErrorSala = "Sin sala MRUK\nHaz Space Setup";
             if (partida && partida.cartel)
-                partida.cartel.text = "Sin sala MRUK\nHaz Space Setup";
+                partida.cartel.text = ErrorSala;
+            OnErrorSala?.Invoke(ErrorSala);
             return;
         }
 
@@ -84,8 +88,17 @@ public class PlaySpace : MonoBehaviour
 
         Debug.Log($"[PlaySpace] Sala '{_sala.name}' ({_sala.Anchors.Count} anclas): {_libres.Count} libres, {_ocupados.Count} ocupados.");
 
-        if (_libres.Count == 0 && partida && partida.cartel)
-            partida.cartel.text = $"Sin espacio libre\n(0 / {_ocupados.Count})";
+        if (_libres.Count == 0)
+        {
+            ErrorSala = $"Sin espacio libre\n(0 / {_ocupados.Count})";
+            if (partida && partida.cartel)
+                partida.cartel.text = ErrorSala;
+            OnErrorSala?.Invoke(ErrorSala);
+        }
+        else
+        {
+            ErrorSala = null;
+        }
     }
 
     void Update()

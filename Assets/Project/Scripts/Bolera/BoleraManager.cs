@@ -67,6 +67,7 @@ public class BoleraManager : MonoBehaviour
     string _mensajeEstado = "";
 
     public bool Activo => _activo;
+    public bool ModoHistoriaActivo { get; set; }
     public int Ronda => _ronda;
     public int Tiro => _tiro;
     public int BolosDerribadosRonda => _bolosDerribadosRonda;
@@ -78,6 +79,7 @@ public class BoleraManager : MonoBehaviour
     public Grabbable AgarreBola => _agarreBola;
 
     public event Action OnEstadoBoleraCambiado;
+    public event Action<bool, int, bool> OnRondaCompletada;
 
     void Awake()
     {
@@ -507,6 +509,13 @@ public class BoleraManager : MonoBehaviour
             _mensajeEstado = esStrike ? "¡STRIKE! 10/10 bolos" : "¡SPARE! 10/10 bolos";
             if (AudioJuego.Instancia) AudioJuego.Instancia.ReproducirVictoria();
             OnEstadoBoleraCambiado?.Invoke();
+            OnRondaCompletada?.Invoke(true, _bolosDerribadosRonda, esStrike);
+
+            if (ModoHistoriaActivo)
+            {
+                _evaluandoTiro = false;
+                yield break;
+            }
 
             yield return EsperarSinPausa(1.8f);
             IniciarNuevaRonda();
@@ -528,6 +537,7 @@ public class BoleraManager : MonoBehaviour
         {
             _mensajeEstado = $"Ronda {_ronda} completada: {_bolosDerribadosRonda}/10 bolos";
             OnEstadoBoleraCambiado?.Invoke();
+            OnRondaCompletada?.Invoke(false, _bolosDerribadosRonda, false);
 
             yield return EsperarSinPausa(1.8f);
             IniciarNuevaRonda();

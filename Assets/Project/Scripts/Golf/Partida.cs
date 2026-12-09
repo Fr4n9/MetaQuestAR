@@ -6,7 +6,6 @@ using UnityEngine;
 public enum ModoJuego
 {
     Infinito,
-    Desafio,
     Tenis,
     Bolera,
     Boxeo,
@@ -31,6 +30,7 @@ public class Partida : MonoBehaviour
     bool _reset;
     bool _enTransicion;
     bool _enPausa;
+    bool _modoDesafioHistoria;
     float _tiempoLenta;
     float _tiempoDesdeUltimoGolpe;
     string _mensajeEstado;
@@ -38,11 +38,13 @@ public class Partida : MonoBehaviour
     public PlaySpace espacio;
     public CargadorNiveles cargador;
     public SelectorPalo selectorPalo;
+
     public bool EnTransicion => _enTransicion;
     public bool EnPausa => _enPausa;
+    public bool ModoDesafioHistoria => _modoDesafioHistoria;
     public bool PuedeGolpear => !_enTransicion && !_reset && !_enPausa &&
-                                (modoActual == ModoJuego.Infinito || modoActual == ModoJuego.Desafio) &&
-                                (modoActual != ModoJuego.Desafio || _golpes < maxGolpesDesafio);
+                                modoActual == ModoJuego.Infinito &&
+                                (!_modoDesafioHistoria || _golpes < maxGolpesDesafio);
     public ModoJuego ModoActual => modoActual;
     public int Golpes => _golpes;
     public int GolpesTotales => _golpesTotales;
@@ -63,12 +65,21 @@ public class Partida : MonoBehaviour
     }
 
     public event Action OnEstadoCambiado;
+    public event Action<int> OnHoyoCompletado;
+    public event Action OnHoyoFallado;
 
     void Awake()
     {
         if (bola) bola.isKinematic = true;
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!selectorPalo) selectorPalo = FindFirstObjectByType<SelectorPalo>();
+    }
+
+    public void ConfigurarDesafioHistoria(bool activo, int maxGolpes = 3)
+    {
+        _modoDesafioHistoria = activo;
+        maxGolpesDesafio = Mathf.Max(1, maxGolpes);
+        OnEstadoCambiado?.Invoke();
     }
 
     public void EstablecerPausa(bool pausada)
@@ -107,7 +118,7 @@ public class Partida : MonoBehaviour
     public bool RecuperarPosicionInicial()
     {
         if (_enTransicion || _reset || !bola) return false;
-        if (modoActual == ModoJuego.Desafio && _golpes >= maxGolpesDesafio) return false;
+        if (_modoDesafioHistoria && _golpes >= maxGolpesDesafio) return false;
 
         GarantizarSalidaValida();
 
@@ -210,9 +221,15 @@ public class Partida : MonoBehaviour
         if (_enTransicion || _reset) return;
         if (!otro.CompareTag("Ball")) return;
 
-        if (modoActual == ModoJuego.Desafio)
+        if (_modoDesafioHistoria)
         {
-            FinalizarDesafio(victoria: true);
+            _enTransicion = true;
+            _hoyosCompletados++;
+            CongelarBola();
+            if (AudioJuego.Instancia) AudioJuego.Instancia.ReproducirVictoria();
+            _mensajeEstado = $"¡Hoyo completado en {_golpes}/{maxGolpesDesafio} golpes!";
+            OnEstadoCambiado?.Invoke();
+            OnHoyoCompletado?.Invoke(_golpes);
             return;
         }
 
@@ -226,32 +243,18 @@ public class Partida : MonoBehaviour
             cartel.text = $"¡Hoyo {_nivel}!\nGolpes: {_golpes}\nSiguiente hoyo...";
 
         OnEstadoCambiado?.Invoke();
-        StartCoroutine(PasarAlSiguienteHoyo(reiniciarModo: false));
+        OnHoyoCompletado?.Invoke(_golpes);
+        StartCoroutine(PasarAlSiguienteHoyo());
     }
 
-    void FinalizarDesafio(bool victoria)
+    void FinalizarDesafioHistoriaFallido()
     {
         _enTransicion = true;
         CongelarBola();
-
-        if (victoria)
-        {
-            _hoyosCompletados++;
-            if (AudioJuego.Instancia) AudioJuego.Instancia.ReproducirVictoria();
-            _mensajeEstado = $"¡Victoria! Hoyo en {_golpes} / {maxGolpesDesafio} golpes";
-            if (cartel)
-                cartel.text = $"¡Victoria!\nHoyo en {_golpes} / {maxGolpesDesafio} golpes\nNueva partida...";
-        }
-        else
-        {
-            if (AudioJuego.Instancia) AudioJuego.Instancia.ReproducirDerrota();
-            _mensajeEstado = $"¡Derrota! Sin golpes ({_golpes} / {maxGolpesDesafio})";
-            if (cartel)
-                cartel.text = $"¡Derrota!\nSin golpes ({_golpes} / {maxGolpesDesafio})\nReiniciando...";
-        }
-
+        if (AudioJuego.Instancia) AudioJuego.Instancia.ReproducirDerrota();
+        _mensajeEstado = $"Sin golpes ({_golpes}/{maxGolpesDesafio}) · Reintentando hoyo...";
         OnEstadoCambiado?.Invoke();
-        StartCoroutine(PasarAlSiguienteHoyo(reiniciarModo: true));
+        OnHoyoFallado?.Invoke();
     }
 
     void CongelarBola()
@@ -262,18 +265,13 @@ public class Partida : MonoBehaviour
         bola.isKinematic = true;
     }
 
-    IEnumerator PasarAlSiguienteHoyo(bool reiniciarModo)
+    IEnumerator PasarAlSiguienteHoyo()
     {
         yield return new WaitForSeconds(pausaEntreNiveles);
         if (cargador)
-        {
-            if (reiniciarModo) cargador.Empezar();
-            else cargador.Siguiente();
-        }
+            cargador.Siguiente();
         else
-        {
             _enTransicion = false;
-        }
     }
 
     void FixedUpdate()
@@ -329,10 +327,10 @@ public class Partida : MonoBehaviour
             }
         }
 
-        if (modoActual == ModoJuego.Desafio && !_enTransicion && _golpes >= maxGolpesDesafio &&
+        if (_modoDesafioHistoria && !_enTransicion && _golpes >= maxGolpesDesafio &&
             bola.IsSleeping() && _tiempoDesdeUltimoGolpe >= 0.3f)
         {
-            FinalizarDesafio(victoria: false);
+            FinalizarDesafioHistoriaFallido();
         }
     }
 
@@ -340,9 +338,9 @@ public class Partida : MonoBehaviour
     {
         if (cartel)
         {
-            string texto = modoActual == ModoJuego.Desafio
-                ? $"Modo Desafío\nGolpes: {_golpes} / {maxGolpesDesafio}"
-                : $"Modo Infinito\nHoyo: {_nivel}\nGolpes: {_golpes} (Total: {_golpesTotales})";
+            string texto = _modoDesafioHistoria
+                ? $"Reto Golf\nGolpes: {_golpes} / {maxGolpesDesafio}"
+                : $"Golf Infinito\nHoyo: {_nivel}\nGolpes: {_golpes} (Total: {_golpesTotales})";
 
             if (selectorPalo && selectorPalo.PaloActual != null)
             {

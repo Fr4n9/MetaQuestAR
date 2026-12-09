@@ -10,6 +10,7 @@ public class BoxeoManager : MonoBehaviour
     public Partida partida;
     public GameObject sacoPrefab;
     public GameObject guantePrefab;
+    public ControladorGuantesCombate guantesCombate;
 
     [Header("Colocación MR")]
     public float distanciaIdealSaco = 0.92f;
@@ -18,13 +19,6 @@ public class BoxeoManager : MonoBehaviour
     public float ventanaCombo = 2.2f;
 
     SacoBoxeo _saco;
-    GuanteBoxeo _guanteIzq;
-    GuanteBoxeo _guanteDer;
-
-    IHand _manoIzq;
-    IHand _manoDer;
-    Transform _anchorIzq;
-    Transform _anchorDer;
 
     bool _activo;
     bool _enPausa;
@@ -34,7 +28,6 @@ public class BoxeoManager : MonoBehaviour
     float _fuerzaUltima;
     float _fuerzaMaxima;
     float _expiraCombo;
-    float _proximaBusquedaManos;
     string _ultimoTipoGolpe = "";
 #if UNITY_EDITOR
     bool _alternarManoEditor;
@@ -56,6 +49,9 @@ public class BoxeoManager : MonoBehaviour
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
+        if (!guantesCombate) guantesCombate = GetComponent<ControladorGuantesCombate>();
+        if (!guantesCombate) guantesCombate = FindFirstObjectByType<ControladorGuantesCombate>();
+        if (!guantesCombate) guantesCombate = gameObject.AddComponent<ControladorGuantesCombate>();
     }
 
     void OnDestroy()
@@ -65,15 +61,12 @@ public class BoxeoManager : MonoBehaviour
             _saco.OnSacoGolpeado -= AlGolpearSaco;
             Destroy(_saco.gameObject);
         }
-        if (_guanteIzq) Destroy(_guanteIzq.gameObject);
-        if (_guanteDer) Destroy(_guanteDer.gameObject);
     }
 
     public void Activar()
     {
         _activo = true;
-        BuscarManosYAnchors();
-        AsegurarObjetos();
+        AsegurarSaco();
         ReiniciarEstadisticas();
 
         if (_saco)
@@ -83,7 +76,9 @@ public class BoxeoManager : MonoBehaviour
             _saco.EstablecerPausa(_enPausa);
         }
 
-        ActualizarVisibilidadGuantes();
+        if (guantesCombate)
+            guantesCombate.ActivarPara(this._saco, guantePrefab, !_enPausa);
+
         OnEstadoBoxeoCambiado?.Invoke();
     }
 
@@ -91,8 +86,7 @@ public class BoxeoManager : MonoBehaviour
     {
         _activo = false;
         if (_saco) _saco.gameObject.SetActive(false);
-        if (_guanteIzq) _guanteIzq.gameObject.SetActive(false);
-        if (_guanteDer) _guanteDer.gameObject.SetActive(false);
+        if (guantesCombate) guantesCombate.Desactivar();
         OnEstadoBoxeoCambiado?.Invoke();
     }
 
@@ -101,7 +95,8 @@ public class BoxeoManager : MonoBehaviour
         _enPausa = pausado;
         if (_saco && _activo)
             _saco.EstablecerPausa(pausado);
-        ActualizarVisibilidadGuantes();
+        if (_activo && guantesCombate)
+            guantesCombate.EstablecerVisible(true, !_enPausa);
         OnEstadoBoxeoCambiado?.Invoke();
     }
 
@@ -130,7 +125,7 @@ public class BoxeoManager : MonoBehaviour
         _ultimoTipoGolpe = "";
     }
 
-    void AsegurarObjetos()
+    void AsegurarSaco()
     {
         if (!_saco)
         {
@@ -148,81 +143,6 @@ public class BoxeoManager : MonoBehaviour
             }
             _saco.OnSacoGolpeado += AlGolpearSaco;
         }
-
-        if (!_guanteIzq)
-        {
-            if (guantePrefab)
-            {
-                var goIzq = Instantiate(guantePrefab);
-                goIzq.name = "GuanteBoxeoIzquierdo";
-                _guanteIzq = goIzq.GetComponent<GuanteBoxeo>();
-                if (!_guanteIzq) _guanteIzq = goIzq.AddComponent<GuanteBoxeo>();
-            }
-            else
-            {
-                var goIzq = new GameObject("GuanteBoxeoIzquierdo");
-                _guanteIzq = goIzq.AddComponent<GuanteBoxeo>();
-            }
-            _guanteIzq.Configurar(Handedness.Left, _manoIzq, _anchorIzq, _saco);
-        }
-
-        if (!_guanteDer)
-        {
-            if (guantePrefab)
-            {
-                var goDer = Instantiate(guantePrefab);
-                goDer.name = "GuanteBoxeoDerecho";
-                _guanteDer = goDer.GetComponent<GuanteBoxeo>();
-                if (!_guanteDer) _guanteDer = goDer.AddComponent<GuanteBoxeo>();
-            }
-            else
-            {
-                var goDer = new GameObject("GuanteBoxeoDerecho");
-                _guanteDer = goDer.AddComponent<GuanteBoxeo>();
-            }
-            _guanteDer.Configurar(Handedness.Right, _manoDer, _anchorDer, _saco);
-        }
-    }
-
-    void ActualizarVisibilidadGuantes()
-    {
-        bool activoVisible = _activo && !_enPausa;
-        if (_guanteIzq)
-        {
-            _guanteIzq.gameObject.SetActive(_activo);
-            _guanteIzq.EstablecerVisible(activoVisible);
-        }
-        if (_guanteDer)
-        {
-            _guanteDer.gameObject.SetActive(_activo);
-            _guanteDer.EstablecerVisible(activoVisible);
-        }
-    }
-
-    void BuscarManosYAnchors()
-    {
-        var manos = FindObjectsByType<Oculus.Interaction.Input.Hand>(FindObjectsSortMode.None);
-        for (int i = 0; i < manos.Length; i++)
-        {
-            var m = manos[i];
-            if (!m || !m.gameObject.activeInHierarchy || m is SyntheticHand) continue;
-            if (m.Handedness == Handedness.Left) _manoIzq = m;
-            else if (m.Handedness == Handedness.Right) _manoDer = m;
-        }
-
-        if (!_anchorIzq)
-        {
-            var izq = GameObject.Find("LeftHandAnchor");
-            if (izq) _anchorIzq = izq.transform;
-        }
-        if (!_anchorDer)
-        {
-            var der = GameObject.Find("RightHandAnchor");
-            if (der) _anchorDer = der.transform;
-        }
-
-        if (_guanteIzq) _guanteIzq.ActualizarReferencias(_manoIzq, _anchorIzq, _saco);
-        if (_guanteDer) _guanteDer.ActualizarReferencias(_manoDer, _anchorDer, _saco);
     }
 
     void ColocarSacoDelanteJugador()
@@ -276,11 +196,8 @@ public class BoxeoManager : MonoBehaviour
     {
         if (!_activo) return;
 
-        if ((_manoIzq == null || _manoDer == null) && Time.time >= _proximaBusquedaManos)
-        {
-            _proximaBusquedaManos = Time.time + 0.5f;
-            BuscarManosYAnchors();
-        }
+        if (guantesCombate)
+            guantesCombate.ActualizarManosSiFaltan(_saco);
 
         if (_comboActual > 0 && Time.time > _expiraCombo)
         {
@@ -311,7 +228,6 @@ public class BoxeoManager : MonoBehaviour
         Vector3 lateral = Vector3.Cross(Vector3.up, dirBase).normalized;
         float signo = mano == Handedness.Right ? 1f : -1f;
 
-        // Alternar entre directo y gancho para comprobar el movimiento en todas direcciones
         Vector3 dirGolpe = _alternarManoEditor
             ? (dirBase * 4.6f + lateral * (signo * 1.4f))
             : (dirBase * 3.8f + lateral * (signo * 2.5f) + Vector3.up * 0.6f);

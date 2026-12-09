@@ -11,26 +11,19 @@ public class PvpManager : MonoBehaviour
     public Partida partida;
     public GameObject dummyPrefab;
     public GameObject guantePrefab;
+    public ControladorGuantesCombate guantesCombate;
 
     [Header("Aparición en sala")]
     public float distanciaMinimaSpawn = 1.6f;
     public float retardoSiguienteEnemigo = 0.45f;
 
     DummyPvp _dummy;
-    GuanteBoxeo _guanteIzq;
-    GuanteBoxeo _guanteDer;
-
-    IHand _manoIzq;
-    IHand _manoDer;
-    Transform _anchorIzq;
-    Transform _anchorDer;
 
     bool _activo;
     bool _enPausa;
     bool _esperandoSpawn;
     int _eliminados;
     float _fuerzaMaxima;
-    float _proximaBusquedaManos;
     float _proximoRefrescoHud;
     Vector3 _ultimaPosDummy;
     bool _tieneUltimaPos;
@@ -65,6 +58,9 @@ public class PvpManager : MonoBehaviour
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
+        if (!guantesCombate) guantesCombate = GetComponent<ControladorGuantesCombate>();
+        if (!guantesCombate) guantesCombate = FindFirstObjectByType<ControladorGuantesCombate>();
+        if (!guantesCombate) guantesCombate = gameObject.AddComponent<ControladorGuantesCombate>();
     }
 
     void OnDestroy()
@@ -74,8 +70,6 @@ public class PvpManager : MonoBehaviour
             _dummy.OnEliminado -= AlEliminarDummy;
             Destroy(_dummy.gameObject);
         }
-        if (_guanteIzq) Destroy(_guanteIzq.gameObject);
-        if (_guanteDer) Destroy(_guanteDer.gameObject);
     }
 
     public void Activar()
@@ -84,12 +78,13 @@ public class PvpManager : MonoBehaviour
         _activo = true;
         _esperandoSpawn = false;
         _tieneUltimaPos = false;
-        BuscarManosYAnchors();
-        AsegurarObjetos();
+        AsegurarDummy();
         ReiniciarEstadisticas();
 
         SpawnearEnemigo(priorizarFrente: true);
-        ActualizarVisibilidadGuantes();
+        if (guantesCombate)
+            guantesCombate.ActivarPara(_dummy, guantePrefab, !_enPausa);
+
         _ultimoMensaje = "Acércate al enemigo y elimínalo de un puñetazo";
         OnEstadoPvpCambiado?.Invoke();
     }
@@ -101,8 +96,7 @@ public class PvpManager : MonoBehaviour
         _esperandoSpawn = false;
 
         if (_dummy) _dummy.gameObject.SetActive(false);
-        if (_guanteIzq) _guanteIzq.gameObject.SetActive(false);
-        if (_guanteDer) _guanteDer.gameObject.SetActive(false);
+        if (guantesCombate) guantesCombate.Desactivar();
         OnEstadoPvpCambiado?.Invoke();
     }
 
@@ -110,7 +104,8 @@ public class PvpManager : MonoBehaviour
     {
         _enPausa = pausado;
         if (_dummy) _dummy.EstablecerPausa(pausado);
-        ActualizarVisibilidadGuantes();
+        if (_activo && guantesCombate)
+            guantesCombate.EstablecerVisible(true, !_enPausa);
         OnEstadoPvpCambiado?.Invoke();
     }
 
@@ -142,7 +137,7 @@ public class PvpManager : MonoBehaviour
         _fuerzaMaxima = 0f;
     }
 
-    void AsegurarObjetos()
+    void AsegurarDummy()
     {
         if (!_dummy)
         {
@@ -160,88 +155,12 @@ public class PvpManager : MonoBehaviour
             }
             _dummy.OnEliminado += AlEliminarDummy;
         }
-
-        if (!_guanteIzq)
-        {
-            if (guantePrefab)
-            {
-                var goIzq = Instantiate(guantePrefab);
-                goIzq.name = "GuantePvpIzquierdo";
-                _guanteIzq = goIzq.GetComponent<GuanteBoxeo>();
-                if (!_guanteIzq) _guanteIzq = goIzq.AddComponent<GuanteBoxeo>();
-            }
-            else
-            {
-                var goIzq = new GameObject("GuantePvpIzquierdo");
-                _guanteIzq = goIzq.AddComponent<GuanteBoxeo>();
-            }
-            _guanteIzq.Configurar(Handedness.Left, _manoIzq, _anchorIzq, _dummy);
-        }
-
-        if (!_guanteDer)
-        {
-            if (guantePrefab)
-            {
-                var goDer = Instantiate(guantePrefab);
-                goDer.name = "GuantePvpDerecho";
-                _guanteDer = goDer.GetComponent<GuanteBoxeo>();
-                if (!_guanteDer) _guanteDer = goDer.AddComponent<GuanteBoxeo>();
-            }
-            else
-            {
-                var goDer = new GameObject("GuantePvpDerecho");
-                _guanteDer = goDer.AddComponent<GuanteBoxeo>();
-            }
-            _guanteDer.Configurar(Handedness.Right, _manoDer, _anchorDer, _dummy);
-        }
-    }
-
-    void ActualizarVisibilidadGuantes()
-    {
-        bool activoVisible = _activo && !_enPausa;
-        if (_guanteIzq)
-        {
-            _guanteIzq.gameObject.SetActive(_activo);
-            _guanteIzq.EstablecerVisible(activoVisible);
-        }
-        if (_guanteDer)
-        {
-            _guanteDer.gameObject.SetActive(_activo);
-            _guanteDer.EstablecerVisible(activoVisible);
-        }
-    }
-
-    void BuscarManosYAnchors()
-    {
-        var manos = FindObjectsByType<Oculus.Interaction.Input.Hand>(FindObjectsSortMode.None);
-        for (int i = 0; i < manos.Length; i++)
-        {
-            var m = manos[i];
-            if (!m || !m.gameObject.activeInHierarchy || m is SyntheticHand) continue;
-            if (m.Handedness == Handedness.Left) _manoIzq = m;
-            else if (m.Handedness == Handedness.Right) _manoDer = m;
-        }
-
-        if (!_anchorIzq)
-        {
-            var izq = GameObject.Find("LeftHandAnchor");
-            if (izq) _anchorIzq = izq.transform;
-        }
-        if (!_anchorDer)
-        {
-            var der = GameObject.Find("RightHandAnchor");
-            if (der) _anchorDer = der.transform;
-        }
-
-        if (_guanteIzq) _guanteIzq.ActualizarReferencias(_manoIzq, _anchorIzq, _dummy);
-        if (_guanteDer) _guanteDer.ActualizarReferencias(_manoDer, _anchorDer, _dummy);
     }
 
     void SpawnearEnemigo(bool priorizarFrente)
     {
         if (!_dummy || !espacio || !espacio.cabeza) return;
 
-        // Reutiliza la lógica del hoyo del golf: lejos del último punto y en zona libre de la sala
         Vector3 referencia = _tieneUltimaPos ? _ultimaPosDummy : espacio.cabeza.position;
         Pose poseSpawn;
 
@@ -306,11 +225,8 @@ public class PvpManager : MonoBehaviour
     {
         if (!_activo) return;
 
-        if ((_manoIzq == null || _manoDer == null) && Time.time >= _proximaBusquedaManos)
-        {
-            _proximaBusquedaManos = Time.time + 0.5f;
-            BuscarManosYAnchors();
-        }
+        if (guantesCombate)
+            guantesCombate.ActualizarManosSiFaltan(_dummy);
 
         if (!_enPausa && Time.time >= _proximoRefrescoHud)
         {
