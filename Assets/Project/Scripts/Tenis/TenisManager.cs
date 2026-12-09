@@ -183,8 +183,23 @@ public class TenisManager : MonoBehaviour
     public void EstablecerManoRaqueta(Handedness nuevaMano)
     {
         manoRaqueta = nuevaMano;
+        _manoIzq = null;
+        _manoDer = null;
         BuscarManosYAnchors();
         AplicarConfiguracionRaqueta();
+        OnEstadoTenisCambiado?.Invoke();
+    }
+
+    public void RecalibrarMano()
+    {
+        _manoIzq = null;
+        _manoDer = null;
+        _anchorIzq = null;
+        _anchorDer = null;
+        BuscarManosYAnchors();
+        AplicarConfiguracionRaqueta();
+        if (_raquetaMano) _raquetaMano.Recalibrar();
+        ActualizarVisibilidadRaqueta();
         OnEstadoTenisCambiado?.Invoke();
     }
 
@@ -419,7 +434,8 @@ public class TenisManager : MonoBehaviour
         if (!_activo) return;
 
         IHand manoActiva = manoRaqueta == Handedness.Left ? _manoIzq : _manoDer;
-        if (!ManoUsable(manoActiva) && Time.time >= _proximaBusquedaManos)
+        bool sinPoseRaqueta = !_raquetaMano || !_raquetaMano.TienePose;
+        if ((!ManoUsable(manoActiva) || sinPoseRaqueta) && Time.time >= _proximaBusquedaManos)
         {
             _proximaBusquedaManos = Time.time + 0.4f;
             BuscarManosYAnchors();

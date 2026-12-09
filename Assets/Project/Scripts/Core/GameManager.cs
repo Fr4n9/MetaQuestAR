@@ -159,6 +159,12 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    public void RecalibrarManosActual()
+    {
+        if (tenis && tenis.Activo) tenis.RecalibrarMano();
+        if (guantesCombate) guantesCombate.Recalibrar();
+    }
+
     public void ReiniciarActividadActual()
     {
         if (ExperienciaActual == TipoExperiencia.ModoHistoria && historia)

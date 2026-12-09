@@ -74,12 +74,32 @@ public class ControladorGuantesCombate : MonoBehaviour
 
     public void ActualizarManosSiFaltan(MonoBehaviour objetivo)
     {
-        if ((_manoIzq == null || _manoDer == null) && Time.time >= _proximaBusquedaManos)
+        bool faltaPose = (_guanteIzq && !_guanteIzq.TienePose) || (_guanteDer && !_guanteDer.TienePose);
+        if ((_manoIzq == null || _manoDer == null || faltaPose) && Time.time >= _proximaBusquedaManos)
         {
-            _proximaBusquedaManos = Time.time + 0.5f;
-            BuscarManosYAnchors(force: false);
+            _proximaBusquedaManos = Time.time + 0.4f;
+            BuscarManosYAnchors(force: faltaPose);
             if (_guanteIzq) _guanteIzq.ActualizarReferencias(_manoIzq, _anchorIzq, objetivo);
             if (_guanteDer) _guanteDer.ActualizarReferencias(_manoDer, _anchorDer, objetivo);
+        }
+    }
+
+    public void Recalibrar()
+    {
+        _manoIzq = null;
+        _manoDer = null;
+        _anchorIzq = null;
+        _anchorDer = null;
+        BuscarManosYAnchors(force: true);
+        if (_guanteIzq)
+        {
+            _guanteIzq.Configurar(Handedness.Left, _manoIzq, _anchorIzq);
+            _guanteIzq.Recalibrar();
+        }
+        if (_guanteDer)
+        {
+            _guanteDer.Configurar(Handedness.Right, _manoDer, _anchorDer);
+            _guanteDer.Recalibrar();
         }
     }
 
@@ -114,21 +134,34 @@ public class ControladorGuantesCombate : MonoBehaviour
         if (force || _manoIzq == null || _manoDer == null)
         {
             var manos = FindObjectsByType<Oculus.Interaction.Input.Hand>(FindObjectsSortMode.None);
+            IHand mejorIzq = null;
+            IHand mejorDer = null;
             for (int i = 0; i < manos.Length; i++)
             {
                 var m = manos[i];
                 if (!m || !m.gameObject.activeInHierarchy || m is SyntheticHand) continue;
-                if (m.Handedness == Handedness.Left) _manoIzq = m;
-                else if (m.Handedness == Handedness.Right) _manoDer = m;
+                bool usable = m.IsConnected && (m.IsTrackedDataValid || m.GetJointPose(HandJointId.HandWristRoot, out _));
+                if (m.Handedness == Handedness.Left)
+                {
+                    if (mejorIzq == null || (!(mejorIzq.IsConnected && mejorIzq.IsTrackedDataValid) && usable))
+                        mejorIzq = m;
+                }
+                else if (m.Handedness == Handedness.Right)
+                {
+                    if (mejorDer == null || (!(mejorDer.IsConnected && mejorDer.IsTrackedDataValid) && usable))
+                        mejorDer = m;
+                }
             }
+            if (mejorIzq != null) _manoIzq = mejorIzq;
+            if (mejorDer != null) _manoDer = mejorDer;
         }
 
-        if (!_anchorIzq)
+        if (!_anchorIzq || force)
         {
             var izq = GameObject.Find("LeftHandAnchor");
             if (izq) _anchorIzq = izq.transform;
         }
-        if (!_anchorDer)
+        if (!_anchorDer || force)
         {
             var der = GameObject.Find("RightHandAnchor");
             if (der) _anchorDer = der.transform;

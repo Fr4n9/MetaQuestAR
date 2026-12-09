@@ -84,7 +84,7 @@ Assets/Project/
 └── Scripts/
     ├── Audio/             # AudioJuego.cs, SonidoReboteBola.cs
     ├── Combate/           # ControladorGuantesCombate.cs, GuanteBoxeo.cs, BoxeoManager.cs, SacoBoxeo.cs, PvpManager.cs, DummyPvp.cs
-    ├── Core/              # GameManager.cs, ModoHistoriaManager.cs, MenuJuegoUI.cs, GestosJugador.cs, PlaySpace.cs, RoomColliders.cs
+    ├── Core/              # GameManager.cs, ModoHistoriaManager.cs, MenuJuegoUI.cs, GestosJugador.cs, RastreadorManoXR.cs, PlaySpace.cs, RoomColliders.cs
     ├── Editor/            # GeneradorPrefabsProyecto.cs (menú Proyecto MR)
     ├── Golf/              # Partida.cs, CargadorNiveles.cs, SelectorPalo.cs, GolpePalo.cs, GuiaVisual.cs, GolpeTeclado.cs
     └── Tenis/             # TenisManager.cs, RaquetaMano.cs, GolpeRaqueta.cs, LanzapelotasTenis.cs, PelotaTenis.cs, DianaTenis.cs

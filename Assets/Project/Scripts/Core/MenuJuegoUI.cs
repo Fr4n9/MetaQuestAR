@@ -80,6 +80,7 @@ public class MenuJuegoUI : MonoBehaviour
     TextMeshProUGUI _txtRecolocar;
     Button _btnGuia;
     TextMeshProUGUI _txtGuia;
+    Button _btnRecalibrarManos;
     GameObject _filaReiniciar;
     Button _btnReiniciar;
     TextMeshProUGUI _txtReiniciar;
@@ -480,6 +481,7 @@ public class MenuJuegoUI : MonoBehaviour
         _filaUtil = filaUtilRt.gameObject;
         _btnRecolocar = CrearBoton(filaUtilRt, "BtnRecolocar", "Recolocar zona", 18, AlPulsarRecolocar, out _txtRecolocar);
         _btnGuia = CrearBoton(filaUtilRt, "BtnGuia", "Guía visual: ON", 18, AlPulsarGuia, out _txtGuia);
+        _btnRecalibrarManos = CrearBoton(filaUtilRt, "BtnRecalibrarManos", "Recalibrar manos", 18, AlPulsarRecalibrarManos, out _, 0f, ColorBotonNormal);
 
         var filaReiniciarRt = CrearFilaHorizontal(fondo, "FilaReiniciarSaltar", 52f, 12f);
         _filaReiniciar = filaReiniciarRt.gameObject;
@@ -596,6 +598,15 @@ public class MenuJuegoUI : MonoBehaviour
         if (!guiaVisual) return;
         guiaVisual.Alternar();
         RefrescarTodo();
+    }
+
+    void AlPulsarRecalibrarManos()
+    {
+        if (gameManager) gameManager.RecalibrarManosActual();
+        else if (tenis && tenis.Activo) tenis.RecalibrarMano();
+
+        CerrarMenu();
+        MostrarAvisoGesto("Manos recalibradas", 1.8f);
     }
 
     void AlPulsarCadenciaTenis()
@@ -735,11 +746,14 @@ public class MenuJuegoUI : MonoBehaviour
 
         bool mostrarControlesGolf = !historiaVictoria && deporteActual == ModoJuego.Infinito && !(_enMenuInicial && mostrarOpcionesHistoria);
         bool mostrarControlesTenis = !historiaVictoria && deporteActual == ModoJuego.Tenis;
+        bool mostrarRecalibrarManos = !_enMenuInicial && !historiaVictoria &&
+            (deporteActual == ModoJuego.Tenis || deporteActual == ModoJuego.Boxeo || deporteActual == ModoJuego.PVP);
 
         if (_lblPalo) _lblPalo.SetActive(mostrarControlesGolf);
         if (_filaPalos) _filaPalos.SetActive(mostrarControlesGolf);
         _btnRecuperar.gameObject.SetActive(mostrarControlesGolf && !_enMenuInicial);
         _btnGuia.gameObject.SetActive(mostrarControlesGolf);
+        if (_btnRecalibrarManos) _btnRecalibrarManos.gameObject.SetActive(mostrarRecalibrarManos);
 
         _filaTenis.SetActive(mostrarControlesTenis);
         _btnCadenciaTenis.gameObject.SetActive(mostrarControlesTenis && !_enMenuInicial);

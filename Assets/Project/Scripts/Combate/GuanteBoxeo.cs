@@ -17,8 +17,7 @@ public class GuanteBoxeo : MonoBehaviour
     public SphereCollider triggerCol;
     public Rigidbody cuerpo;
 
-    IHand _mano;
-    Transform _anchorMando;
+    RastreadorManoXR _rastreador;
     MonoBehaviour _objetivoFallback;
 
     GameObject _visualRaiz;
@@ -32,6 +31,7 @@ public class GuanteBoxeo : MonoBehaviour
     float _proximoGolpe;
 
     public Vector3 Velocidad => _velocidad;
+    public bool TienePose => _tienePose;
 
     void Awake()
     {
@@ -44,24 +44,37 @@ public class GuanteBoxeo : MonoBehaviour
             Debug.LogWarning("[GuanteBoxeo] Faltan referencias del prefab GuanteBoxeo. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
         }
 
+        AsegurarRastreador();
         AjustarLadoPulgar();
         AplicarVisibilidad(false);
+    }
+
+    void AsegurarRastreador()
+    {
+        if (_rastreador == null)
+            _rastreador = new RastreadorManoXR(lado, modoRaqueta: false);
     }
 
     public void Configurar(Handedness handedness, IHand mano, Transform anchorMando, MonoBehaviour objetivo = null)
     {
         lado = handedness;
-        _mano = mano;
-        _anchorMando = anchorMando;
+        _rastreador = new RastreadorManoXR(lado, modoRaqueta: false);
+        _rastreador.ActualizarReferencias(mano, anchorMando);
         _objetivoFallback = objetivo;
         AjustarLadoPulgar();
     }
 
     public void ActualizarReferencias(IHand mano, Transform anchorMando, MonoBehaviour objetivo = null)
     {
-        if (mano != null) _mano = mano;
-        if (anchorMando) _anchorMando = anchorMando;
+        AsegurarRastreador();
+        _rastreador.ActualizarReferencias(mano, anchorMando);
         if (objetivo) _objetivoFallback = objetivo;
+    }
+
+    public void Recalibrar()
+    {
+        _rastreador = new RastreadorManoXR(lado, modoRaqueta: false);
+        _rastreador.Recalibrar();
     }
 
     public void EstablecerVisible(bool visible)
@@ -83,7 +96,8 @@ public class GuanteBoxeo : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!IntentarObtenerPoseMano(out Vector3 pos, out Quaternion rot))
+        AsegurarRastreador();
+        if (!_rastreador.IntentarObtenerPose(out Vector3 pos, out Quaternion rot))
         {
             _tienePose = false;
             _velocidad = Vector3.zero;
@@ -113,48 +127,6 @@ public class GuanteBoxeo : MonoBehaviour
 
         transform.SetPositionAndRotation(pos, rot);
         AplicarVisibilidad(_visible);
-    }
-
-    bool IntentarObtenerPoseMano(out Vector3 pos, out Quaternion rot)
-    {
-        if (_mano != null && _mano.IsConnected && _mano.IsTrackedDataValid &&
-            _mano.GetJointPose(HandJointId.HandWristRoot, out Pose wrist) &&
-            _mano.GetJointPose(HandJointId.HandMiddle1, out Pose middle1))
-        {
-            Vector3 dir = middle1.position - wrist.position;
-            if (dir.sqrMagnitude > 0.0004f)
-            {
-                dir.Normalize();
-                Vector3 centro = Vector3.Lerp(wrist.position, middle1.position, 0.78f);
-
-                Vector3 up = wrist.rotation * Vector3.up;
-                if (_mano.GetJointPose(HandJointId.HandIndex1, out Pose index1) &&
-                    _mano.GetJointPose(HandJointId.HandPinky1, out Pose pinky1))
-                {
-                    Vector3 lat = index1.position - pinky1.position;
-                    Vector3 normal = Vector3.Cross(dir, lat);
-                    if (lado == Handedness.Left) normal = -normal;
-                    if (normal.sqrMagnitude > 0.0001f) up = normal.normalized;
-                }
-
-                pos = centro + dir * 0.015f;
-                rot = Quaternion.LookRotation(dir, up);
-                return true;
-            }
-        }
-
-        // Respaldo con mando Touch cuando no hay Hand Tracking activo
-        OVRInput.Controller ctrl = lado == Handedness.Left ? OVRInput.Controller.LTouch : OVRInput.Controller.RTouch;
-        if (_anchorMando && OVRInput.IsControllerConnected(ctrl))
-        {
-            pos = _anchorMando.position + _anchorMando.forward * 0.03f;
-            rot = _anchorMando.rotation;
-            return true;
-        }
-
-        pos = Vector3.zero;
-        rot = Quaternion.identity;
-        return false;
     }
 
     void OnTriggerEnter(Collider otro)
