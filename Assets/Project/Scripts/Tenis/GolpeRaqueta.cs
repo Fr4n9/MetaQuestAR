@@ -1,4 +1,5 @@
 using System;
+using Oculus.Interaction.Input;
 using UnityEngine;
 
 public class GolpeRaqueta : MonoBehaviour
@@ -9,10 +10,16 @@ public class GolpeRaqueta : MonoBehaviour
     public float elevacionMinima = 1.35f;
     public float reboteBloqueo = 0.65f;
 
+    Handedness _ladoActivo = Handedness.Right;
     Vector3 _anterior;
     Vector3 _velocidad;
 
     public event Action<float> OnPelotaGolpeada;
+
+    public void EstablecerLado(Handedness lado)
+    {
+        _ladoActivo = lado;
+    }
 
     void OnEnable()
     {
@@ -69,8 +76,8 @@ public class GolpeRaqueta : MonoBehaviour
         rb.angularVelocity = Vector3.Cross(transform.up, velSalida) * 0.4f;
         pelota.MarcarGolpeada();
 
-        OVRInput.SetControllerVibration(0.25f, 0.45f, OVRInput.Controller.RTouch);
-        OVRInput.SetControllerVibration(0.25f, 0.45f, OVRInput.Controller.LTouch);
+        OVRInput.Controller ctrl = _ladoActivo == Handedness.Left ? OVRInput.Controller.LTouch : OVRInput.Controller.RTouch;
+        OVRInput.SetControllerVibration(0.25f, 0.45f, ctrl);
 
         if (AudioJuego.Instancia)
             AudioJuego.Instancia.ReproducirGolpeRaqueta(transform.position, velSalida.magnitude / Mathf.Max(0.1f, velocidadMaximaSalida));

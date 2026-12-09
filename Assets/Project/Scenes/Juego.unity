@@ -1948,7 +1948,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TenisManager
   espacio: {fileID: 2053998784}
   partida: {fileID: 1721968564}
-  raquetaPrefab: {fileID: 1000001, guid: f581c26437eb4d05ce6f9102b3c45678, type: 3}
+  raquetaPrefab: {fileID: 0}
   distanciaIdealLanzador: 2.5
   distanciaMinLanzador: 1.4
   distanciaMaxLanzador: 3.6

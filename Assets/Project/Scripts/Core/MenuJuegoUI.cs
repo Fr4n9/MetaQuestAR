@@ -61,6 +61,8 @@ public class MenuJuegoUI : MonoBehaviour
     Button _btnRecuperar;
     Button _btnCadenciaTenis;
     TextMeshProUGUI _txtCadenciaTenis;
+    Button _btnManoTenis;
+    TextMeshProUGUI _txtManoTenis;
     Button _btnRecolocar;
     TextMeshProUGUI _txtRecolocar;
     Button _btnGuia;
@@ -376,7 +378,9 @@ public class MenuJuegoUI : MonoBehaviour
         CrearTexto(fondo, "LblAcciones", "ACCIONES", 18, FontStyles.Bold, ColorSeccion, 24f);
         _btnPrincipal = CrearBoton(fondo, "BtnPrincipal", "EMPEZAR PARTIDA", 24, AlPulsarPrincipal, out _txtPrincipal, 64f, ColorBotonPrimario);
         _btnRecuperar = CrearBoton(fondo, "BtnRecuperar", "RECUPERAR BOLA (+2 golpes)", 20, AlPulsarRecuperar, out _, 56f, ColorBotonAviso);
-        _btnCadenciaTenis = CrearBoton(fondo, "BtnCadenciaTenis", "Cadencia lanzador: Normal", 20, AlPulsarCadenciaTenis, out _txtCadenciaTenis, 56f, ColorBotonNormal);
+        var filaTenis = CrearFilaHorizontal(fondo, "FilaTenis", 56f, 12f);
+        _btnCadenciaTenis = CrearBoton(filaTenis, "BtnCadenciaTenis", "Cadencia: Normal", 18, AlPulsarCadenciaTenis, out _txtCadenciaTenis, 0f, ColorBotonNormal);
+        _btnManoTenis = CrearBoton(filaTenis, "BtnManoTenis", "Mano raqueta: Derecha", 18, AlPulsarManoTenis, out _txtManoTenis, 0f, ColorBotonNormal);
 
         var filaUtil = CrearFilaHorizontal(fondo, "FilaUtilidades", 56f, 12f);
         _btnRecolocar = CrearBoton(filaUtil, "BtnRecolocar", "Recolocar hoyo aquí", 18, AlPulsarRecolocar, out _txtRecolocar);
@@ -469,6 +473,13 @@ public class MenuJuegoUI : MonoBehaviour
     {
         if (!tenis) return;
         tenis.SiguienteCadencia();
+        RefrescarTodo();
+    }
+
+    void AlPulsarManoTenis()
+    {
+        if (!tenis) return;
+        tenis.CambiarManoRaqueta();
         RefrescarTodo();
     }
 
@@ -568,6 +579,9 @@ public class MenuJuegoUI : MonoBehaviour
         _btnRecuperar.gameObject.SetActive(esGolf);
         _btnGuia.gameObject.SetActive(esGolf);
         _btnCadenciaTenis.gameObject.SetActive(esTenis && !_enMenuInicial);
+        _btnManoTenis.gameObject.SetActive(esTenis);
+        if (_btnCadenciaTenis.transform.parent)
+            _btnCadenciaTenis.transform.parent.gameObject.SetActive(esTenis);
 
         if (esGolf && _btnsPalos != null && selectorPalo && selectorPalo.palos != null)
         {
@@ -602,7 +616,9 @@ public class MenuJuegoUI : MonoBehaviour
         }
         else if (esTenis && tenis)
         {
-            _txtCadenciaTenis.text = $"Cadencia lanzador: {tenis.Cadencia}";
+            _txtCadenciaTenis.text = $"Cadencia: {tenis.Cadencia}";
+            string manoTxt = tenis.ManoRaqueta == Oculus.Interaction.Input.Handedness.Left ? "Izquierda" : "Derecha";
+            _txtManoTenis.text = $"Mano raqueta: {manoTxt}";
         }
 
         _txtRecolocar.text = esTenis ? "Recolocar lanzapelotas" : (esBolera ? "Recolocar bolera" : (esBoxeo ? "Recolocar saco" : (esPvp ? "Recolocar enemigo" : "Recolocar hoyo aquí")));
@@ -658,11 +674,12 @@ public class MenuJuegoUI : MonoBehaviour
         string cadencia = tenis ? tenis.Cadencia.ToString() : "Normal";
         float vel = tenis ? tenis.UltimaVelocidadGolpe : 0f;
 
-        _txtHudTitulo.text = $"MODO TENIS · Cadencia: {cadencia}";
+        string manoTxt = tenis && tenis.ManoRaqueta == Oculus.Interaction.Input.Handedness.Left ? "Izquierda" : "Derecha";
+        _txtHudTitulo.text = $"MODO TENIS · Cadencia: {cadencia} · Mano: {manoTxt}";
         _txtHudDatos.text = $"Golpeadas: {golpeadas} / {lanzadas}   ·   Racha: {racha} (Mejor: {mejor})";
         _txtHudPalo.text = vel > 0.1f
-            ? $"Último golpe: {vel:0.0} m/s · Agarra la raqueta y devuelve las bolas"
-            : "Agarra la raqueta frente a ti y golpea las pelotas";
+            ? $"Último golpe: {vel:0.0} m/s · Raqueta en mano {manoTxt.ToLower()}"
+            : $"Usa tu mano {manoTxt.ToLower()} abierta como raqueta y golpea las pelotas";
 
         string aviso = !string.IsNullOrEmpty(_progresoGesto)
             ? _progresoGesto

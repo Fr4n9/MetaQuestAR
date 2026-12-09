@@ -246,8 +246,6 @@ public class GestosJugador : MonoBehaviour
         float radio2 = radioAgarreMano * radioAgarreMano;
         if (EstaAgarrandoObjeto(agarrePalo, wrist.position, radio2))
             return true;
-        if (tenis && EstaAgarrandoObjeto(tenis.AgarreRaqueta, wrist.position, radio2))
-            return true;
         if (bolera && EstaAgarrandoObjeto(bolera.AgarreBola, wrist.position, radio2))
             return true;
 

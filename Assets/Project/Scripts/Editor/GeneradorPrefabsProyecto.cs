@@ -43,6 +43,7 @@ public static class GeneradorPrefabsProyecto
             bool faltanPrefabs =
                 !File.Exists(Path.Combine(DirPrefabsTenis, "PelotaTenis.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsTenis, "LanzapelotasTenis.prefab")) ||
+                !File.Exists(Path.Combine(DirPrefabsTenis, "RaquetaMano.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsBolera, "BoloBolera.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsBolera, "SoporteBolaBolera.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "GuanteBoxeo.prefab")) ||
@@ -394,7 +395,12 @@ public static class GeneradorPrefabsProyecto
             var box = areaGolpe.AddComponent<BoxCollider>();
             box.isTrigger = true;
             box.size = new Vector3(0.28f, 0.34f, 0.09f);
-            areaGolpe.AddComponent<GolpeRaqueta>();
+            var golpe = areaGolpe.AddComponent<GolpeRaqueta>();
+
+            var raquetaMano = root.AddComponent<RaquetaMano>();
+            raquetaMano.visualRaiz = visual;
+            raquetaMano.triggerCol = box;
+            raquetaMano.golpeRaqueta = golpe;
 
             return PrefabUtility.SaveAsPrefabAsset(root, ruta);
         }
