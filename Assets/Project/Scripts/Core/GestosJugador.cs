@@ -208,11 +208,9 @@ public class GestosJugador : MonoBehaviour
 
         // En Tenis con menú cerrado, reservar la mano de la raqueta para jugar y usar la mano libre para abrir el menú
         bool bloqueadaPorRaqueta = tenis && tenis.Activo && !menuAbierto && mano.Handedness == tenis.ManoRaqueta;
-        var paloMano = selectorPalo ? selectorPalo.GetComponent<PaloMano>() : null;
-        bool bloqueadaPorPalo = paloMano && paloMano.Activo && !menuAbierto && mano.Handedness == paloMano.Lado;
 
         // 1. Menú: mano abierta estable (4 dedos extendidos) con la palma mirando hacia la cabeza
-        if (!bloqueadaPorRaqueta && !bloqueadaPorPalo && velocidadMuneca <= maxVelocidadMenu &&
+        if (!bloqueadaPorRaqueta && velocidadMuneca <= maxVelocidadMenu &&
             !pinza && indiceExt && medioExt && anularExt && meniqueExt && espacio && espacio.cabeza)
         {
             Vector3 palmaArriba = (middle1.position - wrist.position).normalized;

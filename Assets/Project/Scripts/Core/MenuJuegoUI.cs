@@ -80,8 +80,6 @@ public class MenuJuegoUI : MonoBehaviour
     TextMeshProUGUI _txtRecolocar;
     Button _btnGuia;
     TextMeshProUGUI _txtGuia;
-    Button _btnManoPalo;
-    TextMeshProUGUI _txtManoPalo;
     GameObject _filaReiniciar;
     Button _btnReiniciar;
     TextMeshProUGUI _txtReiniciar;
@@ -482,7 +480,6 @@ public class MenuJuegoUI : MonoBehaviour
         _filaUtil = filaUtilRt.gameObject;
         _btnRecolocar = CrearBoton(filaUtilRt, "BtnRecolocar", "Recolocar zona", 18, AlPulsarRecolocar, out _txtRecolocar);
         _btnGuia = CrearBoton(filaUtilRt, "BtnGuia", "Guía visual: ON", 18, AlPulsarGuia, out _txtGuia);
-        _btnManoPalo = CrearBoton(fondo, "BtnManoPalo", "Mano palo: Derecha", 18, AlPulsarManoPalo, out _txtManoPalo, 48f, ColorBotonNormal);
 
         var filaReiniciarRt = CrearFilaHorizontal(fondo, "FilaReiniciarSaltar", 52f, 12f);
         _filaReiniciar = filaReiniciarRt.gameObject;
@@ -598,12 +595,6 @@ public class MenuJuegoUI : MonoBehaviour
     {
         if (!guiaVisual) return;
         guiaVisual.Alternar();
-        RefrescarTodo();
-    }
-
-    void AlPulsarManoPalo()
-    {
-        if (partida) partida.CambiarManoPalo();
         RefrescarTodo();
     }
 
@@ -749,7 +740,6 @@ public class MenuJuegoUI : MonoBehaviour
         if (_filaPalos) _filaPalos.SetActive(mostrarControlesGolf);
         _btnRecuperar.gameObject.SetActive(mostrarControlesGolf && !_enMenuInicial);
         _btnGuia.gameObject.SetActive(mostrarControlesGolf);
-        if (_btnManoPalo) _btnManoPalo.gameObject.SetActive(mostrarControlesGolf);
 
         _filaTenis.SetActive(mostrarControlesTenis);
         _btnCadenciaTenis.gameObject.SetActive(mostrarControlesTenis && !_enMenuInicial);
@@ -799,12 +789,6 @@ public class MenuJuegoUI : MonoBehaviour
             bool guiaOn = guiaVisual && guiaVisual.enabled;
             _txtGuia.text = guiaOn ? "Guía visual: ON" : "Guía visual: OFF";
             ActualizarColorBoton(_btnGuia, guiaOn ? ColorBotonActivo : ColorBotonNormal);
-
-            if (_txtManoPalo && partida && partida.paloMano)
-            {
-                string manoPalo = partida.paloMano.Lado == Handedness.Left ? "Izquierda" : "Derecha";
-                _txtManoPalo.text = $"Mano palo: {manoPalo}";
-            }
         }
 
         if (mostrarControlesTenis && tenis)

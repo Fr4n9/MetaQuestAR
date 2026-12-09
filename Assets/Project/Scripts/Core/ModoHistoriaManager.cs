@@ -95,7 +95,7 @@ public class ModoHistoriaManager : MonoBehaviour
 
     public string PistaReto => _indiceReto switch
     {
-        1 => "Apunta con tu mano abierta (palo) y golpea hacia el hoyo",
+        1 => "Agarra el palo a tu lado y golpea con suavidad hacia el hoyo",
         2 => "Golpea pelotas con la mano-raqueta hacia las dianas repartidas por la sala",
         3 => "Golpea el saco con jabs, directos o ganchos",
         4 => "Acércate a cada dummy y elimínalo de un puñetazo",

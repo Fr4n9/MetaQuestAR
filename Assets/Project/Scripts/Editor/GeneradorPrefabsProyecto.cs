@@ -40,15 +40,14 @@ public static class GeneradorPrefabsProyecto
     const string DirMeshes = "Assets/Project/Art/Meshes";
     const string DirPhysics = "Assets/Project/Art/Physics";
 
-    const string DirPrefabsGolf = "Assets/Project/Prefabs/Golf";
     const string DirPrefabsTenis = "Assets/Project/Prefabs/Tenis";
     const string DirPrefabsCombate = "Assets/Project/Prefabs/Combate";
 
     const string FbxPelotaTenis = "Assets/Project/Externo/Tennis/fbx/GreenTennisBall.fbx";
 
-    const int VersionPrefabsActual = 3;
+    const int VersionPrefabsActual = 5;
     const string PrefVersionKey = "MetaQuestAR_PrefabsVersion";
-    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v3";
+    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v5";
 
     static GeneradorPrefabsProyecto()
     {
@@ -128,14 +127,11 @@ public static class GeneradorPrefabsProyecto
         var prefabSaco = CrearPrefabSacoBoxeo(matSacoCuero, matGuanteNegro, matSacoMetal);
         var prefabDummy = CrearPrefabDummyPvp(matDummyBase, matDummyCuerpo, matDummyCabeza, matDummyDetalle);
 
-        // 6. Reconstruir pivote de Palo.prefab en mano (+Y desde la empuñadura)
-        ActualizarPrefabPaloGolf();
-
         EditorPrefs.SetInt(PrefVersionKey, VersionPrefabsActual);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        // 7. Cablear escena activa si es Juego.unity
+        // 6. Cablear escena activa si es Juego.unity
         CablearEscenaSiAbierta(
             prefabLanzapelotas,
             prefabRaquetaMano,
@@ -718,7 +714,6 @@ public static class GeneradorPrefabsProyecto
         if (partida && palo)
         {
             partida.selectorPalo = palo;
-            partida.paloMano = palo.GetComponent<PaloMano>();
             EditorUtility.SetDirty(partida);
             modificada = true;
         }
@@ -769,84 +764,6 @@ public static class GeneradorPrefabsProyecto
         {
             EditorSceneManager.MarkSceneDirty(escena);
             EditorSceneManager.SaveScene(escena);
-        }
-    }
-
-    static void ActualizarPrefabPaloGolf()
-    {
-        string ruta = $"{DirPrefabsGolf}/Palo.prefab";
-        var root = PrefabUtility.LoadPrefabContents(ruta);
-        if (!root) return;
-
-        try
-        {
-            // Quitar componentes heredados de agarre manual para que funcione como PaloMano
-            foreach (var grab in root.GetComponents<Oculus.Interaction.HandGrab.HandGrabInteractable>())
-                Object.DestroyImmediate(grab);
-            foreach (var grab in root.GetComponents<Oculus.Interaction.GrabInteractable>())
-                Object.DestroyImmediate(grab);
-            foreach (var grabbable in root.GetComponents<Oculus.Interaction.Grabbable>())
-                Object.DestroyImmediate(grabbable);
-
-            var colRaiz = root.GetComponent<BoxCollider>();
-            if (colRaiz) Object.DestroyImmediate(colRaiz);
-
-            var rb = root.GetComponent<Rigidbody>();
-            if (!rb) rb = root.AddComponent<Rigidbody>();
-            rb.isKinematic = true;
-            rb.useGravity = false;
-            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-
-            if (!root.GetComponent<PaloMano>())
-                root.AddComponent<PaloMano>();
-
-            // Contenedor VisualPalo rotado 180° en Z para que la empuñadura esté en (0,0,0) y el palo salga hacia +Y (como la raqueta)
-            var visualPalo = root.transform.Find("VisualPalo");
-            if (!visualPalo)
-            {
-                var go = new GameObject("VisualPalo");
-                visualPalo = go.transform;
-                visualPalo.SetParent(root.transform, false);
-            }
-            visualPalo.localPosition = Vector3.zero;
-            visualPalo.localRotation = Quaternion.Euler(0f, 0f, 180f);
-            visualPalo.localScale = Vector3.one;
-
-            Transform clubAzul = visualPalo.Find("club-blue") ?? root.transform.Find("club-blue");
-            var cabeza = root.transform.Find("Cabeza");
-
-            if (clubAzul)
-            {
-                clubAzul.SetParent(visualPalo, false);
-                clubAzul.localRotation = Quaternion.identity;
-                clubAzul.localPosition = Vector3.zero;
-
-                // Medir dónde queda el punto más alto (empuñadura) y más bajo (cabeza) del modelo FBX
-                if (CalcularBounds(clubAzul, out Bounds b))
-                {
-                    Vector3 maxLocal = visualPalo.InverseTransformPoint(b.max);
-                    // Subir/ajustar para que la parte superior del grip quede en (0, 0, 0) de Palo
-                    clubAzul.localPosition -= new Vector3(0f, maxLocal.y - 0.04f, 0f);
-                }
-
-                if (cabeza && CalcularBounds(clubAzul, out Bounds bFinal))
-                {
-                    Vector3 puntoCabezaMundo = new Vector3(bFinal.center.x, bFinal.min.y + 0.04f, bFinal.center.z);
-                    cabeza.localPosition = root.transform.InverseTransformPoint(puntoCabezaMundo);
-                    cabeza.localRotation = Quaternion.Euler(-19.59f, 0f, 0f);
-                }
-            }
-
-            var selector = root.GetComponent<SelectorPalo>();
-            var golpe = cabeza ? cabeza.GetComponent<GolpePalo>() : root.GetComponentInChildren<GolpePalo>(true);
-            if (selector && golpe)
-                selector.golpePalo = golpe;
-
-            PrefabUtility.SaveAsPrefabAsset(root, ruta);
-        }
-        finally
-        {
-            PrefabUtility.UnloadPrefabContents(root);
         }
     }
 

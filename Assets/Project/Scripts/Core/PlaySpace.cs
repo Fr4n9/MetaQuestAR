@@ -153,7 +153,6 @@ public class PlaySpace : MonoBehaviour
                 palo = golpe.transform.parent;
         }
         if (!palo || !cabeza || _sala == null) return;
-        if (palo.GetComponent<PaloMano>()) return;
         if (soloSiLejos && DistanciaHorizontal(palo.position, cabeza.position) <= distanciaMaximaPalo) return;
 
         Vector3 frente = FrenteHorizontal();

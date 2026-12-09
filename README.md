@@ -34,14 +34,14 @@ Los gestos se detectan en `GestosJugador.cs` con filtros anti-falsos positivos (
 
 | Gesto | Cómo hacerlo | Dónde funciona | Acción |
 | :--- | :--- | :--- | :--- |
-| **Palma a la cara** | Mano abierta (4 dedos extendidos, sin pinza) con la palma mirando a tu cara, manteniendo ~0.55 s y la mano estable | Todos los modos *(en Golf/Tenis activos usar la mano libre para evitar falsos positivos)* | Abre o cierra el **Menú** |
+| **Palma a la cara** | Mano abierta (4 dedos extendidos, sin pinza) con la palma mirando a tu cara, manteniendo ~0.55 s y la mano estable | Todos los modos *(en Tenis activo usar la mano libre para evitar falsos positivos)* | Abre o cierra el **Menú** |
 | **2 dedos (Victoria)** | Índice y medio extendidos, anular y meñique doblados (~0.55 s) | Golf | Cambia de palo (`Azul` / `Verde` / `Rojo`) |
 | **1 dedo (Índice)** | Solo dedo índice extendido con menú cerrado (~0.55 s) | Golf | Activa o desactiva la **Guía visual** al hoyo |
 | **Puño cerrado** | Puño mantenido (~1.1 s) con menú cerrado tras al menos 1 golpe | Golf | Recupera la bola al punto de salida (**+2 golpes**) |
 
 ### Interacción con Objetos y Menú
 - **Menú UI (`MenuJuegoUI.cs`)**: Toca los botones directamente con el dedo (`PokeInteractable`) o apunta con el rayo de mano/mando + pellizco (`RayInteractable`).
-- **Golf**: El palo va acoplado a tu mano abierta (**Derecha** por defecto; botón **Mano palo: Derecha/Izquierda** en el menú), saliendo recto desde la palma igual que la raqueta. El gesto de 2 dedos cambia de palo.
+- **Golf**: Agarra el palo a tu lado (`Grabbable`) y golpea la bola (`GolpePalo.cs`). El gesto de 2 dedos cambia el tipo de palo.
 - **Tenis**: Extiende tu mano activa (**Derecha** por defecto; modificable a **Izquierda** en el menú de Tenis) para usar `RaquetaMano.cs`. Al pausar o abrir el menú la raqueta se oculta y desactiva el golpe.
 - **Boxeo y PVP**: Cierra o mueve tus manos libremente; los guantes (`GuanteBoxeo.cs`) siguen tus muñecas/nudillos en ambas manos (con respaldo de mandos Touch si no hay Hand Tracking).
 
@@ -86,7 +86,7 @@ Assets/Project/
     ├── Combate/           # ControladorGuantesCombate.cs, GuanteBoxeo.cs, BoxeoManager.cs, SacoBoxeo.cs, PvpManager.cs, DummyPvp.cs
     ├── Core/              # GameManager.cs, ModoHistoriaManager.cs, MenuJuegoUI.cs, GestosJugador.cs, PlaySpace.cs, RoomColliders.cs
     ├── Editor/            # GeneradorPrefabsProyecto.cs (menú Proyecto MR)
-    ├── Golf/              # Partida.cs, CargadorNiveles.cs, SelectorPalo.cs, PaloMano.cs, GolpePalo.cs, GuiaVisual.cs, GolpeTeclado.cs
+    ├── Golf/              # Partida.cs, CargadorNiveles.cs, SelectorPalo.cs, GolpePalo.cs, GuiaVisual.cs, GolpeTeclado.cs
     └── Tenis/             # TenisManager.cs, RaquetaMano.cs, GolpeRaqueta.cs, LanzapelotasTenis.cs, PelotaTenis.cs, DianaTenis.cs
 ```
 

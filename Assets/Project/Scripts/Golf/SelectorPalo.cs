@@ -81,7 +81,6 @@ public class SelectorPalo : MonoBehaviour
         if (palos == null || palos.Length == 0) return;
 
         Transform referencia = BuscarVisualBase();
-        Transform contenedor = referencia && referencia.parent ? referencia.parent : transform;
         Vector3 posLocal = referencia ? referencia.localPosition : Vector3.zero;
         Quaternion rotLocal = referencia ? referencia.localRotation : Quaternion.identity;
         Vector3 escalaLocal = referencia ? referencia.localScale : Vector3.one;
@@ -96,7 +95,7 @@ public class SelectorPalo : MonoBehaviour
             GameObject encontrado = null;
             if (cfg.prefabVisual)
             {
-                var hijo = contenedor.Find(cfg.prefabVisual.name);
+                var hijo = transform.Find(cfg.prefabVisual.name);
                 if (hijo) encontrado = hijo.gameObject;
             }
             else if (i == 0 && referencia)
@@ -106,7 +105,7 @@ public class SelectorPalo : MonoBehaviour
 
             if (!encontrado && cfg.prefabVisual)
             {
-                encontrado = Instantiate(cfg.prefabVisual, contenedor);
+                encontrado = Instantiate(cfg.prefabVisual, transform);
                 encontrado.name = cfg.prefabVisual.name;
                 encontrado.transform.localPosition = posLocal;
                 encontrado.transform.localRotation = rotLocal;
@@ -123,15 +122,14 @@ public class SelectorPalo : MonoBehaviour
 
     Transform BuscarVisualBase()
     {
-        var clubVisual = transform.Find("VisualPalo/club-blue") ?? transform.Find("club-blue");
-        if (clubVisual) return clubVisual;
+        var clubAzul = transform.Find("club-blue");
+        if (clubAzul) return clubAzul;
 
         var renderer = GetComponentInChildren<MeshRenderer>(true);
         if (renderer && renderer.transform != transform)
         {
             Transform t = renderer.transform;
-            Transform contenedor = transform.Find("VisualPalo") ?? transform;
-            while (t.parent && t.parent != contenedor && t.parent != transform)
+            while (t.parent && t.parent != transform)
                 t = t.parent;
             return t;
         }
@@ -152,9 +150,6 @@ public class SelectorPalo : MonoBehaviour
                     _instanciasVisuales[i].SetActive(i == _indiceActual);
             }
         }
-
-        var paloMano = GetComponent<PaloMano>();
-        if (paloMano) paloMano.RefrescarVisibilidad();
 
         var actual = PaloActual;
         if (golpePalo && actual != null)
