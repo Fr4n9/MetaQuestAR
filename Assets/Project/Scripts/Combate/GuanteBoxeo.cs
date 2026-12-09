@@ -13,6 +13,11 @@ public class GuanteBoxeo : MonoBehaviour
     public float enfriamientoGolpe = 0.16f;
     public float tamanoVisual = 1.0f;
 
+    [Header("Referencias Prefab")]
+    public GameObject visualRaiz;
+    public SphereCollider triggerCol;
+    public Rigidbody cuerpo;
+
     IHand _mano;
     Transform _anchorMando;
     MonoBehaviour _objetivoFallback;
@@ -35,6 +40,16 @@ public class GuanteBoxeo : MonoBehaviour
 
     void Awake()
     {
+        if (visualRaiz || transform.Find("VisualGuante"))
+        {
+            _visualRaiz = visualRaiz ? visualRaiz : transform.Find("VisualGuante").gameObject;
+            _col = triggerCol ? triggerCol : GetComponent<SphereCollider>();
+            _rb = cuerpo ? cuerpo : GetComponent<Rigidbody>();
+            AjustarLadoPulgar();
+            AplicarVisibilidad(false);
+            return;
+        }
+
         Construir();
     }
 

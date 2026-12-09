@@ -40,6 +40,11 @@ public class PelotaTenis : MonoBehaviour
 
 public class LanzapelotasTenis : MonoBehaviour
 {
+    [Header("Prefab y referencias visuales")]
+    public GameObject pelotaPrefab;
+    public Transform boquilla;
+    public Renderer ledRenderer;
+
     [Header("Configuración de disparo")]
     public float intervaloDisparo = 2.4f;
     public float tiempoAviso = 0.55f;
@@ -69,7 +74,20 @@ public class LanzapelotasTenis : MonoBehaviour
 
     void Awake()
     {
-        ConstruirVisual();
+        if (boquilla)
+        {
+            _boquilla = boquilla;
+            _ledRenderer = ledRenderer;
+            if (_ledRenderer && _ledRenderer.sharedMaterial)
+            {
+                _matLed = new Material(_ledRenderer.sharedMaterial);
+                _ledRenderer.sharedMaterial = _matLed;
+            }
+        }
+        else
+        {
+            ConstruirVisual();
+        }
     }
 
     void OnDestroy()
@@ -141,31 +159,46 @@ public class LanzapelotasTenis : MonoBehaviour
 
         Vector3 velocidad = CalcularVelocidadBalistica(origen, destino, tiempoVuelo);
 
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        go.name = "PelotaTenis";
-        go.transform.position = origen;
-        go.transform.localScale = Vector3.one * (radioPelota * 2f);
+        GameObject go;
+        Rigidbody rb;
+        if (pelotaPrefab)
+        {
+            go = Instantiate(pelotaPrefab, origen, Quaternion.identity);
+            go.name = "PelotaTenis";
+            rb = go.GetComponent<Rigidbody>();
+            if (!rb) rb = go.AddComponent<Rigidbody>();
+        }
+        else
+        {
+            go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "PelotaTenis";
+            go.transform.position = origen;
+            go.transform.localScale = Vector3.one * (radioPelota * 2f);
 
-        var mr = go.GetComponent<MeshRenderer>();
-        if (mr) mr.sharedMaterial = _matPelota;
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr) mr.sharedMaterial = _matPelota;
 
-        var col = go.GetComponent<SphereCollider>();
-        if (col) col.material = _matFisicoPelota;
+            var col = go.GetComponent<SphereCollider>();
+            if (col) col.material = _matFisicoPelota;
 
-        var rb = go.AddComponent<Rigidbody>();
-        rb.mass = 0.058f;
-        rb.linearDamping = 0.06f;
-        rb.angularDamping = 0.1f;
-        rb.interpolation = RigidbodyInterpolation.Interpolate;
-        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb = go.AddComponent<Rigidbody>();
+            rb.mass = 0.058f;
+            rb.linearDamping = 0.06f;
+            rb.angularDamping = 0.1f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        }
+
         rb.linearVelocity = velocidad;
 
-        var pelota = go.AddComponent<PelotaTenis>();
+        var pelota = go.GetComponent<PelotaTenis>();
+        if (!pelota) pelota = go.AddComponent<PelotaTenis>();
         pelota.Inicializar(rb, vidaPelota);
         pelota.OnExpirada += RetirarPelota;
         _pelotas.Add(pelota);
 
-        var rebote = go.AddComponent<SonidoReboteBola>();
+        var rebote = go.GetComponent<SonidoReboteBola>();
+        if (!rebote) rebote = go.AddComponent<SonidoReboteBola>();
         rebote.esTenis = true;
         rebote.SilenciarBrevemente(0.15f);
 

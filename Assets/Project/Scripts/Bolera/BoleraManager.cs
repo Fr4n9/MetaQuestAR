@@ -15,6 +15,18 @@ public class BoleraManager : MonoBehaviour
     public PlaySpace espacio;
     public Partida partida;
     public GameObject bolaBoleraPrefab;
+    public GameObject boloPrefab;
+    public GameObject soporteBolaPrefab;
+
+    [Header("Materiales de pista")]
+    public Material matMaderaBase;
+    public Material matMaderaClara;
+    public Material matMaderaOscura;
+    public Material matLineaFalta;
+    public Material matFlecha;
+    public Material matTope;
+    public Material matSoporte;
+    public PhysicsMaterial matFisicoPasillo;
 
     [Header("Dimensiones MR")]
     public float distanciaInicioJugador = 0.68f;
@@ -36,6 +48,7 @@ public class BoleraManager : MonoBehaviour
     Material _matTope;
     Material _matSoporte;
     PhysicsMaterial _matFisicoPasillo;
+    readonly System.Collections.Generic.List<UnityEngine.Object> _recursosPropios = new();
 
     bool _activo;
     bool _enPausa;
@@ -89,14 +102,11 @@ public class BoleraManager : MonoBehaviour
         if (_soporteBola) Destroy(_soporteBola);
         if (_pasilloRaiz) Destroy(_pasilloRaiz);
 
-        if (_matMaderaBase) Destroy(_matMaderaBase);
-        if (_matMaderaClara) Destroy(_matMaderaClara);
-        if (_matMaderaOscura) Destroy(_matMaderaOscura);
-        if (_matLineaFalta) Destroy(_matLineaFalta);
-        if (_matFlecha) Destroy(_matFlecha);
-        if (_matTope) Destroy(_matTope);
-        if (_matSoporte) Destroy(_matSoporte);
-        if (_matFisicoPasillo) Destroy(_matFisicoPasillo);
+        for (int i = 0; i < _recursosPropios.Count; i++)
+        {
+            if (_recursosPropios[i]) Destroy(_recursosPropios[i]);
+        }
+        _recursosPropios.Clear();
     }
 
     public void Activar()
@@ -180,7 +190,17 @@ public class BoleraManager : MonoBehaviour
         AsegurarMateriales();
 
         if (!_soporteBola)
-            CrearSoporteBola();
+        {
+            if (soporteBolaPrefab)
+            {
+                _soporteBola = Instantiate(soporteBolaPrefab);
+                _soporteBola.name = "SoporteBolaBolera";
+            }
+            else
+            {
+                CrearSoporteBola();
+            }
+        }
 
         if (!_bola && bolaBoleraPrefab)
         {
@@ -195,8 +215,19 @@ public class BoleraManager : MonoBehaviour
         {
             if (!_bolos[i])
             {
-                var go = new GameObject($"Bolo_{i + 1}");
-                var bolo = go.AddComponent<BoloBolera>();
+                BoloBolera bolo;
+                if (boloPrefab)
+                {
+                    var go = Instantiate(boloPrefab);
+                    go.name = $"Bolo_{i + 1}";
+                    bolo = go.GetComponent<BoloBolera>();
+                    if (!bolo) bolo = go.AddComponent<BoloBolera>();
+                }
+                else
+                {
+                    var go = new GameObject($"Bolo_{i + 1}");
+                    bolo = go.AddComponent<BoloBolera>();
+                }
                 bolo.OnDerribado += AlDerribarBolo;
                 _bolos[i] = bolo;
             }
@@ -205,25 +236,38 @@ public class BoleraManager : MonoBehaviour
 
     void AsegurarMateriales()
     {
-        if (!_matMaderaBase) _matMaderaBase = CrearMaterial(new Color(0.56f, 0.33f, 0.14f, 1f), 0.58f);
-        if (!_matMaderaClara) _matMaderaClara = CrearMaterial(new Color(0.65f, 0.42f, 0.20f, 1f), 0.62f);
-        if (!_matMaderaOscura) _matMaderaOscura = CrearMaterial(new Color(0.35f, 0.19f, 0.08f, 1f), 0.42f);
-        if (!_matLineaFalta) _matLineaFalta = CrearMaterial(new Color(0.88f, 0.20f, 0.16f, 1f), 0.3f);
-        if (!_matFlecha) _matFlecha = CrearMaterial(new Color(0.92f, 0.80f, 0.55f, 1f), 0.35f);
-        if (!_matTope) _matTope = CrearMaterial(new Color(0.14f, 0.16f, 0.20f, 1f), 0.25f);
-        if (!_matSoporte) _matSoporte = CrearMaterial(new Color(0.22f, 0.25f, 0.30f, 1f), 0.45f);
+        if (!_matMaderaBase) _matMaderaBase = matMaderaBase ? matMaderaBase : RegistrarPropio(CrearMaterial(new Color(0.56f, 0.33f, 0.14f, 1f), 0.58f));
+        if (!_matMaderaClara) _matMaderaClara = matMaderaClara ? matMaderaClara : RegistrarPropio(CrearMaterial(new Color(0.65f, 0.42f, 0.20f, 1f), 0.62f));
+        if (!_matMaderaOscura) _matMaderaOscura = matMaderaOscura ? matMaderaOscura : RegistrarPropio(CrearMaterial(new Color(0.35f, 0.19f, 0.08f, 1f), 0.42f));
+        if (!_matLineaFalta) _matLineaFalta = matLineaFalta ? matLineaFalta : RegistrarPropio(CrearMaterial(new Color(0.88f, 0.20f, 0.16f, 1f), 0.3f));
+        if (!_matFlecha) _matFlecha = matFlecha ? matFlecha : RegistrarPropio(CrearMaterial(new Color(0.92f, 0.80f, 0.55f, 1f), 0.35f));
+        if (!_matTope) _matTope = matTope ? matTope : RegistrarPropio(CrearMaterial(new Color(0.14f, 0.16f, 0.20f, 1f), 0.25f));
+        if (!_matSoporte) _matSoporte = matSoporte ? matSoporte : RegistrarPropio(CrearMaterial(new Color(0.22f, 0.25f, 0.30f, 1f), 0.45f));
 
         if (!_matFisicoPasillo)
         {
-            _matFisicoPasillo = new PhysicsMaterial("FisicaPasilloMadera")
+            if (matFisicoPasillo)
             {
-                bounciness = 0.10f,
-                dynamicFriction = 0.025f,
-                staticFriction = 0.025f,
-                frictionCombine = PhysicsMaterialCombine.Minimum,
-                bounceCombine = PhysicsMaterialCombine.Minimum
-            };
+                _matFisicoPasillo = matFisicoPasillo;
+            }
+            else
+            {
+                _matFisicoPasillo = RegistrarPropio(new PhysicsMaterial("FisicaPasilloMadera")
+                {
+                    bounciness = 0.10f,
+                    dynamicFriction = 0.025f,
+                    staticFriction = 0.025f,
+                    frictionCombine = PhysicsMaterialCombine.Minimum,
+                    bounceCombine = PhysicsMaterialCombine.Minimum
+                });
+            }
         }
+    }
+
+    T RegistrarPropio<T>(T recurso) where T : UnityEngine.Object
+    {
+        if (recurso) _recursosPropios.Add(recurso);
+        return recurso;
     }
 
     void ColocarPistaYBolos()

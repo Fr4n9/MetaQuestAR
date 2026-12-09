@@ -48,6 +48,9 @@ public class BolaBolera : MonoBehaviour
     {
         _rb = GetComponent<Rigidbody>();
         _agarre = GetComponent<Grabbable>();
+        if (transform.Find("Modelo") != null)
+            return;
+
         ConstruirVisualYMaterial();
     }
 

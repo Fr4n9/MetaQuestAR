@@ -8,6 +8,11 @@ public class DummyPvp : MonoBehaviour, IGolpeableBoxeo
     public float duracionCaida = 0.38f;
     public float alturaBase = 1.48f;
 
+    [Header("Referencias Prefab")]
+    public Transform pivoteCuerpo;
+    public CapsuleCollider colisionador;
+    public Renderer[] renderersCuerpo;
+
     Transform _pivoteCuerpo;
     Transform _jugadorCabeza;
     CapsuleCollider _col;
@@ -27,6 +32,21 @@ public class DummyPvp : MonoBehaviour, IGolpeableBoxeo
 
     void Awake()
     {
+        if (pivoteCuerpo)
+        {
+            _pivoteCuerpo = pivoteCuerpo;
+            _col = colisionador ? colisionador : GetComponent<CapsuleCollider>();
+            if (renderersCuerpo != null && renderersCuerpo.Length > 0 && renderersCuerpo[0] && renderersCuerpo[0].sharedMaterial)
+            {
+                _matCuerpo = new Material(renderersCuerpo[0].sharedMaterial);
+                for (int i = 0; i < renderersCuerpo.Length; i++)
+                {
+                    if (renderersCuerpo[i]) renderersCuerpo[i].sharedMaterial = _matCuerpo;
+                }
+            }
+            return;
+        }
+
         ConstruirVisual();
     }
 

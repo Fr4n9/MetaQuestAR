@@ -9,6 +9,8 @@ public class PvpManager : MonoBehaviour
     [Header("Referencias")]
     public PlaySpace espacio;
     public Partida partida;
+    public GameObject dummyPrefab;
+    public GameObject guantePrefab;
 
     [Header("Aparición en sala")]
     public float distanciaMinimaSpawn = 1.6f;
@@ -144,22 +146,52 @@ public class PvpManager : MonoBehaviour
     {
         if (!_dummy)
         {
-            var go = new GameObject("DummyPvp");
-            _dummy = go.AddComponent<DummyPvp>();
+            if (dummyPrefab)
+            {
+                var go = Instantiate(dummyPrefab);
+                go.name = "DummyPvp";
+                _dummy = go.GetComponent<DummyPvp>();
+                if (!_dummy) _dummy = go.AddComponent<DummyPvp>();
+            }
+            else
+            {
+                var go = new GameObject("DummyPvp");
+                _dummy = go.AddComponent<DummyPvp>();
+            }
             _dummy.OnEliminado += AlEliminarDummy;
         }
 
         if (!_guanteIzq)
         {
-            var goIzq = new GameObject("GuantePvpIzquierdo");
-            _guanteIzq = goIzq.AddComponent<GuanteBoxeo>();
+            if (guantePrefab)
+            {
+                var goIzq = Instantiate(guantePrefab);
+                goIzq.name = "GuantePvpIzquierdo";
+                _guanteIzq = goIzq.GetComponent<GuanteBoxeo>();
+                if (!_guanteIzq) _guanteIzq = goIzq.AddComponent<GuanteBoxeo>();
+            }
+            else
+            {
+                var goIzq = new GameObject("GuantePvpIzquierdo");
+                _guanteIzq = goIzq.AddComponent<GuanteBoxeo>();
+            }
             _guanteIzq.Configurar(Handedness.Left, _manoIzq, _anchorIzq, _dummy);
         }
 
         if (!_guanteDer)
         {
-            var goDer = new GameObject("GuantePvpDerecho");
-            _guanteDer = goDer.AddComponent<GuanteBoxeo>();
+            if (guantePrefab)
+            {
+                var goDer = Instantiate(guantePrefab);
+                goDer.name = "GuantePvpDerecho";
+                _guanteDer = goDer.GetComponent<GuanteBoxeo>();
+                if (!_guanteDer) _guanteDer = goDer.AddComponent<GuanteBoxeo>();
+            }
+            else
+            {
+                var goDer = new GameObject("GuantePvpDerecho");
+                _guanteDer = goDer.AddComponent<GuanteBoxeo>();
+            }
             _guanteDer.Configurar(Handedness.Right, _manoDer, _anchorDer, _dummy);
         }
     }

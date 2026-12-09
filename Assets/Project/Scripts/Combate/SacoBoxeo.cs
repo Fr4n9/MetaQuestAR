@@ -15,6 +15,14 @@ public class SacoBoxeo : MonoBehaviour, IGolpeableBoxeo
     public float rigidezRestauracion = 16f;
     public float amortiguacion = 2.6f;
 
+    [Header("Referencias Prefab")]
+    public Transform soporteRaiz;
+    public Transform pivoteCadena;
+    public Transform cuerpoSaco;
+    public Transform posteVertical;
+    public Transform brazoSuperior;
+    public Transform cadenaVisual;
+
     Transform _soporteRaiz;
     Transform _pivoteCadena;
     Transform _cuerpoSaco;
@@ -22,6 +30,7 @@ public class SacoBoxeo : MonoBehaviour, IGolpeableBoxeo
     Material _matCuero;
     Material _matNegro;
     Material _matMetal;
+    bool _usaPrefab;
 
     Vector2 _angulo;      // x = pitch (alrededor de X), y = roll (alrededor de Z) en radianes
     Vector2 _velAngular;
@@ -39,6 +48,16 @@ public class SacoBoxeo : MonoBehaviour, IGolpeableBoxeo
 
     void Awake()
     {
+        if (soporteRaiz && pivoteCadena && cuerpoSaco)
+        {
+            _usaPrefab = true;
+            _soporteRaiz = soporteRaiz;
+            _pivoteCadena = pivoteCadena;
+            _cuerpoSaco = cuerpoSaco;
+            ReiniciarMovimiento();
+            return;
+        }
+
         ConstruirRecursos();
         ConstruirEstructura();
     }
@@ -59,6 +78,36 @@ public class SacoBoxeo : MonoBehaviour, IGolpeableBoxeo
     {
         _alturaCentroObjetivo = Mathf.Clamp(alturaCentroSuelo, 0.90f, 1.48f);
         _alturaTechoMax = Mathf.Clamp(alturaTechoSobreSuelo, 1.65f, 2.5f);
+
+        if (_usaPrefab)
+        {
+            float altoPivoteDeseado = _alturaCentroObjetivo + alturaSaco * 0.5f + largoCadena;
+            float altoEstructura = Mathf.Min(_alturaTechoMax - 0.05f, Mathf.Max(1.65f, altoPivoteDeseado));
+            float cadenaReal = Mathf.Clamp(altoEstructura - (_alturaCentroObjetivo + alturaSaco * 0.5f), 0.16f, 0.48f);
+
+            if (posteVertical)
+            {
+                posteVertical.localPosition = new Vector3(0f, altoEstructura * 0.5f, -0.56f);
+                Vector3 s = posteVertical.localScale;
+                posteVertical.localScale = new Vector3(s.x, altoEstructura * 0.5f, s.z);
+            }
+            if (brazoSuperior)
+                brazoSuperior.localPosition = new Vector3(0f, altoEstructura, -0.28f);
+            if (_pivoteCadena)
+                _pivoteCadena.localPosition = new Vector3(0f, altoEstructura - 0.03f, 0f);
+            if (cadenaVisual)
+            {
+                cadenaVisual.localPosition = new Vector3(0f, -cadenaReal * 0.5f, 0f);
+                Vector3 s = cadenaVisual.localScale;
+                cadenaVisual.localScale = new Vector3(s.x, cadenaReal * 0.5f, s.z);
+            }
+            if (_cuerpoSaco)
+                _cuerpoSaco.localPosition = new Vector3(0f, -(cadenaReal + alturaSaco * 0.5f), 0f);
+
+            ReiniciarMovimiento();
+            return;
+        }
+
         ReconstruirEstructura();
     }
 

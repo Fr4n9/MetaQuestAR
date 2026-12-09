@@ -8,6 +8,8 @@ public class BoxeoManager : MonoBehaviour
     [Header("Referencias")]
     public PlaySpace espacio;
     public Partida partida;
+    public GameObject sacoPrefab;
+    public GameObject guantePrefab;
 
     [Header("Colocación MR")]
     public float distanciaIdealSaco = 0.92f;
@@ -132,22 +134,52 @@ public class BoxeoManager : MonoBehaviour
     {
         if (!_saco)
         {
-            var go = new GameObject("SacoBoxeo");
-            _saco = go.AddComponent<SacoBoxeo>();
+            if (sacoPrefab)
+            {
+                var go = Instantiate(sacoPrefab);
+                go.name = "SacoBoxeo";
+                _saco = go.GetComponent<SacoBoxeo>();
+                if (!_saco) _saco = go.AddComponent<SacoBoxeo>();
+            }
+            else
+            {
+                var go = new GameObject("SacoBoxeo");
+                _saco = go.AddComponent<SacoBoxeo>();
+            }
             _saco.OnSacoGolpeado += AlGolpearSaco;
         }
 
         if (!_guanteIzq)
         {
-            var goIzq = new GameObject("GuanteBoxeoIzquierdo");
-            _guanteIzq = goIzq.AddComponent<GuanteBoxeo>();
+            if (guantePrefab)
+            {
+                var goIzq = Instantiate(guantePrefab);
+                goIzq.name = "GuanteBoxeoIzquierdo";
+                _guanteIzq = goIzq.GetComponent<GuanteBoxeo>();
+                if (!_guanteIzq) _guanteIzq = goIzq.AddComponent<GuanteBoxeo>();
+            }
+            else
+            {
+                var goIzq = new GameObject("GuanteBoxeoIzquierdo");
+                _guanteIzq = goIzq.AddComponent<GuanteBoxeo>();
+            }
             _guanteIzq.Configurar(Handedness.Left, _manoIzq, _anchorIzq, _saco);
         }
 
         if (!_guanteDer)
         {
-            var goDer = new GameObject("GuanteBoxeoDerecho");
-            _guanteDer = goDer.AddComponent<GuanteBoxeo>();
+            if (guantePrefab)
+            {
+                var goDer = Instantiate(guantePrefab);
+                goDer.name = "GuanteBoxeoDerecho";
+                _guanteDer = goDer.GetComponent<GuanteBoxeo>();
+                if (!_guanteDer) _guanteDer = goDer.AddComponent<GuanteBoxeo>();
+            }
+            else
+            {
+                var goDer = new GameObject("GuanteBoxeoDerecho");
+                _guanteDer = goDer.AddComponent<GuanteBoxeo>();
+            }
             _guanteDer.Configurar(Handedness.Right, _manoDer, _anchorDer, _saco);
         }
     }

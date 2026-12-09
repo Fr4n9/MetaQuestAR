@@ -16,6 +16,7 @@ public class TenisManager : MonoBehaviour
     public PlaySpace espacio;
     public Partida partida;
     public GameObject raquetaPrefab;
+    public GameObject lanzapelotasPrefab;
 
     [Header("Colocación MR")]
     public float distanciaIdealLanzador = 2.5f;
@@ -167,8 +168,18 @@ public class TenisManager : MonoBehaviour
 
         if (!_lanzador)
         {
-            var go = new GameObject("LanzapelotasTenis");
-            _lanzador = go.AddComponent<LanzapelotasTenis>();
+            if (lanzapelotasPrefab)
+            {
+                var go = Instantiate(lanzapelotasPrefab);
+                go.name = "LanzapelotasTenis";
+                _lanzador = go.GetComponent<LanzapelotasTenis>();
+                if (!_lanzador) _lanzador = go.AddComponent<LanzapelotasTenis>();
+            }
+            else
+            {
+                var go = new GameObject("LanzapelotasTenis");
+                _lanzador = go.AddComponent<LanzapelotasTenis>();
+            }
             _lanzador.OnPelotaLanzada += AlLanzarPelota;
             _lanzador.OnPelotaPerdida += AlPerderPelota;
         }

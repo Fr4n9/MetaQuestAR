@@ -30,6 +30,10 @@ public class BoloBolera : MonoBehaviour
 
     void Awake()
     {
+        _rb = GetComponent<Rigidbody>();
+        if (GetComponentInChildren<MeshRenderer>(true) != null && _rb != null)
+            return;
+
         AsegurarRecursos();
         Construir();
     }
