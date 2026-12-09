@@ -8,7 +8,6 @@ public class PaloMano : MonoBehaviour
 
     IHand _mano;
     Transform _anchorMando;
-    Grabbable _agarre;
 
     bool _activo = true;
     bool _visible = true;
@@ -21,8 +20,8 @@ public class PaloMano : MonoBehaviour
 
     void Awake()
     {
-        _agarre = GetComponent<Grabbable>();
-        if (_agarre) _agarre.enabled = false;
+        var agarre = GetComponent<Grabbable>();
+        if (agarre) agarre.enabled = false;
 
         var colRaiz = GetComponent<BoxCollider>();
         if (colRaiz) colRaiz.enabled = false;
@@ -32,15 +31,26 @@ public class PaloMano : MonoBehaviour
         {
             rb.isKinematic = true;
             rb.useGravity = false;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         }
 
+        BuscarManos(force: true);
         AplicarVisibilidad(false);
+    }
+
+    void OnEnable()
+    {
+        BuscarManos(force: true);
     }
 
     public void EstablecerActivo(bool activo)
     {
         _activo = activo;
-        if (!activo)
+        if (activo)
+        {
+            BuscarManos(force: true);
+        }
+        else
         {
             _tienePose = false;
             AplicarVisibilidad(false);
@@ -50,6 +60,11 @@ public class PaloMano : MonoBehaviour
     public void EstablecerVisible(bool visible)
     {
         _visible = visible;
+        AplicarVisibilidad(_visible && _activo && _tienePose);
+    }
+
+    public void RefrescarVisibilidad()
+    {
         AplicarVisibilidad(_visible && _activo && _tienePose);
     }
 
@@ -71,7 +86,7 @@ public class PaloMano : MonoBehaviour
     {
         if (!_activo || (ManoUsable(_mano) && _mano.Handedness == lado)) return;
         if (Time.time < _proximaBusqueda) return;
-        _proximaBusqueda = Time.time + 0.4f;
+        _proximaBusqueda = Time.time + 0.35f;
         BuscarManos(force: false);
     }
 
@@ -140,8 +155,9 @@ public class PaloMano : MonoBehaviour
                     if (normal.sqrMagnitude > 0.0001f) normalPalma = normal.normalized;
                 }
 
+                // Igual que RaquetaMano: el palo sale recto como prolongación de los dedos (+Y)
                 pos = Vector3.Lerp(wrist.position, middle1.position, 0.65f);
-                rot = Quaternion.LookRotation(normalPalma, dirDedos) * Quaternion.Euler(0f, 90f, 0f);
+                rot = Quaternion.LookRotation(normalPalma, dirDedos);
                 return true;
             }
         }
@@ -150,18 +166,21 @@ public class PaloMano : MonoBehaviour
         if (_anchorMando && OVRInput.IsControllerConnected(ctrl))
         {
             pos = _anchorMando.position + _anchorMando.forward * 0.03f;
-            rot = _anchorMando.rotation * Quaternion.Euler(45f, 0f, 0f) * Quaternion.Euler(0f, 90f, 0f);
+            rot = _anchorMando.rotation * Quaternion.Euler(45f, 0f, 0f);
             return true;
         }
 
 #if UNITY_EDITOR
-        var cam = Camera.main;
-        if (cam)
+        if (!UnityEngine.XR.XRSettings.isDeviceActive)
         {
-            float signo = lado == Handedness.Left ? -1f : 1f;
-            pos = cam.transform.position + cam.transform.forward * 0.55f + cam.transform.right * (0.18f * signo);
-            rot = Quaternion.LookRotation(cam.transform.forward, Vector3.up) * Quaternion.Euler(0f, 90f, 0f);
-            return true;
+            var cam = Camera.main;
+            if (cam)
+            {
+                float signo = lado == Handedness.Left ? -1f : 1f;
+                pos = cam.transform.position + cam.transform.forward * 0.45f + cam.transform.right * (0.22f * signo);
+                rot = Quaternion.LookRotation(cam.transform.forward, Vector3.up) * Quaternion.Euler(115f, 0f, 0f);
+                return true;
+            }
         }
 #endif
 

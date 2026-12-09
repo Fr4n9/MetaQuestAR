@@ -385,81 +385,6 @@ public class PlaySpace : MonoBehaviour
         return true;
     }
 
-    public bool GetPosePasilloDelanteJugador(
-        float inicioDesdeCabeza,
-        float largoIdeal,
-        float largoMin,
-        float anchoPasillo,
-        out Pose inicioPose,
-        out float largoElegido)
-    {
-        inicioPose = default;
-        largoElegido = largoIdeal;
-
-        if (MRUK.Instance)
-        {
-            var salaActual = MRUK.Instance.GetCurrentRoom();
-            if (salaActual != null) _sala = salaActual;
-        }
-        if (_sala == null || !cabeza) return false;
-
-        Vector3 frente = FrenteHorizontal();
-        float[] largos = { largoIdeal, (largoIdeal + largoMin) * 0.5f, largoMin };
-        float[] angulos = { 0f, 15f, -15f, 30f, -30f, 45f, -45f, 70f, -70f, 95f, -95f, 135f, -135f, 180f };
-
-        foreach (float largo in largos)
-        {
-            foreach (float angulo in angulos)
-            {
-                Vector3 dir = (Quaternion.Euler(0f, angulo, 0f) * frente).normalized;
-                Vector3 inicio = ProyectarAlSuelo(cabeza.position + dir * inicioDesdeCabeza);
-                if (PasilloLibre(inicio, dir, largo + 0.35f, anchoPasillo))
-                {
-                    inicioPose = new Pose(inicio, Quaternion.LookRotation(dir, Vector3.up));
-                    largoElegido = largo;
-                    return true;
-                }
-            }
-        }
-
-        // Si el pasillo completo no cabe libre, al menos intentar colocar los bolos en zona libre delante
-        Vector3 tamanoBolos = new Vector3(anchoPasillo, 0.35f, 0.55f);
-        if (GetPoseDelanteJugador(inicioDesdeCabeza + largoMin, 1.3f, inicioDesdeCabeza + largoIdeal, tamanoBolos, out Pose poseBolos))
-        {
-            Vector3 haciaBolos = Vector3.ProjectOnPlane(poseBolos.position - cabeza.position, Vector3.up);
-            float dist = haciaBolos.magnitude;
-            if (dist > 0.3f)
-            {
-                Vector3 dir = haciaBolos / dist;
-                Vector3 inicio = ProyectarAlSuelo(cabeza.position + dir * Mathf.Min(inicioDesdeCabeza, Mathf.Max(0.45f, dist - largoMin)));
-                float largo = Mathf.Clamp(DistanciaHorizontal(inicio, poseBolos.position), 1.1f, largoIdeal);
-                inicioPose = new Pose(inicio, Quaternion.LookRotation(dir, Vector3.up));
-                largoElegido = largo;
-                return true;
-            }
-        }
-
-        Vector3 fallbackInicio = ProyectarAlSuelo(cabeza.position + frente * inicioDesdeCabeza);
-        inicioPose = new Pose(fallbackInicio, Quaternion.LookRotation(frente, Vector3.up));
-        largoElegido = largoMin;
-        return true;
-    }
-
-    bool PasilloLibre(Vector3 inicioSuelo, Vector3 dirHorizontal, float largoTotal, float ancho)
-    {
-        int muestras = Mathf.Max(3, Mathf.CeilToInt(largoTotal / 0.45f));
-        Vector3 tamanoBloque = new Vector3(ancho, 0.35f, 0.42f);
-
-        for (int i = 0; i <= muestras; i++)
-        {
-            float dist = (i / (float)muestras) * largoTotal;
-            Vector3 punto = ProyectarAlSuelo(inicioSuelo + dirHorizontal * dist);
-            if (!IsFree(new Bounds(punto + Vector3.up * 0.18f, tamanoBloque)))
-                return false;
-        }
-        return true;
-    }
-
     public Vector3 ProyectarAlSueloPublico(Vector3 mundo) => _sala != null ? ProyectarAlSuelo(mundo) : mundo;
 
     public float AlturaSueloEn(Vector3 mundo)
@@ -806,6 +731,226 @@ public class PlaySpace : MonoBehaviour
     }
 
     public float AlturaTechoPublica() => AlturaTecho();
+
+    public void ObtenerPosesDianasSala(int cantidadDeseada, float separacionMinima, List<Pose> resultado)
+    {
+        resultado.Clear();
+        if (cantidadDeseada <= 0) return;
+
+        if (MRUK.Instance)
+        {
+            var salaActual = MRUK.Instance.GetCurrentRoom();
+            if (salaActual != null) _sala = salaActual;
+        }
+
+        var paredes = new List<Pose>();
+        var techos = new List<Pose>();
+        var muebles = new List<Pose>();
+
+        if (_sala != null)
+        {
+            Vector3 refCentro = cabeza ? cabeza.position : Vector3.zero;
+            float sueloY = AlturaSuelo(refCentro.y - 1.4f);
+
+            foreach (var ancla in _sala.Anchors)
+            {
+                if (!ancla) continue;
+
+                if (ancla.HasAnyLabel(MRUKAnchor.SceneLabels.WALL_FACE | MRUKAnchor.SceneLabels.INNER_WALL_FACE) &&
+                    ancla.PlaneRect.HasValue)
+                {
+                    MuestrearDianaEnPared(ancla, sueloY, refCentro, paredes);
+                }
+                else if (ancla.HasAnyLabel(MRUKAnchor.SceneLabels.CEILING) && ancla.PlaneRect.HasValue)
+                {
+                    MuestrearDianaEnTecho(ancla, techos);
+                }
+                else if (ancla.HasAnyLabel(Muebles) && ancla.VolumeBounds.HasValue)
+                {
+                    MuestrearDianaEnMueble(ancla, refCentro, muebles);
+                }
+            }
+        }
+
+        BarajarPoses(paredes);
+        BarajarPoses(techos);
+        BarajarPoses(muebles);
+
+        float sep2 = separacionMinima * separacionMinima;
+
+        // Reparto equilibrado entre paredes, muebles y techo para aprovechar toda la sala MRUK
+        int idxP = 0, idxM = 0, idxT = 0;
+        while (resultado.Count < cantidadDeseada &&
+               (idxP < paredes.Count || idxM < muebles.Count || idxT < techos.Count))
+        {
+            IntentarAgregarDiana(paredes, ref idxP, sep2, resultado);
+            if (resultado.Count >= cantidadDeseada) break;
+            IntentarAgregarDiana(muebles, ref idxM, sep2, resultado);
+            if (resultado.Count >= cantidadDeseada) break;
+            IntentarAgregarDiana(paredes, ref idxP, sep2, resultado);
+            if (resultado.Count >= cantidadDeseada) break;
+            IntentarAgregarDiana(techos, ref idxT, sep2, resultado);
+        }
+
+        // Respaldo alrededor del jugador si la sala tiene pocas anclas registradas
+        if (resultado.Count < cantidadDeseada && cabeza)
+        {
+            int intentos = 0;
+            while (resultado.Count < cantidadDeseada && intentos < cantidadDeseada * 3)
+            {
+                float ang = (intentos / (float)Mathf.Max(1, cantidadDeseada)) * 360f;
+                Vector3 dir = Quaternion.Euler(0f, ang, 0f) * FrenteHorizontal();
+                float radio = 2.0f + (intentos % 3) * 0.45f;
+                float altura = cabeza.position.y - 0.1f + ((intentos % 3) - 1) * 0.35f;
+                Vector3 pos = cabeza.position + dir * radio;
+                pos.y = altura;
+                Vector3 mirar = cabeza.position - pos;
+                Pose fallback = new Pose(pos, Quaternion.LookRotation(mirar.normalized, Vector3.up));
+                if (CumpleSeparacion(pos, sep2, resultado))
+                    resultado.Add(fallback);
+                intentos++;
+            }
+        }
+    }
+
+    void MuestrearDianaEnPared(MRUKAnchor ancla, float sueloY, Vector3 refCentro, List<Pose> salida)
+    {
+        var rect = ancla.PlaneRect.Value;
+        float margenBorde = 0.28f;
+        if (rect.width < margenBorde * 2f || rect.height < 0.6f) return;
+
+        Vector3 normalMundo = ancla.transform.forward;
+        Vector3 haciaSala = refCentro - ancla.transform.position;
+        if (Vector3.Dot(normalMundo, haciaSala) < 0f)
+            normalMundo = -normalMundo;
+        normalMundo.y = 0f;
+        if (normalMundo.sqrMagnitude < 0.001f) return;
+        normalMundo.Normalize();
+
+        int cols = Mathf.Clamp(Mathf.FloorToInt(rect.width / 0.85f), 1, 5);
+        int filas = Mathf.Clamp(Mathf.FloorToInt(rect.height / 0.85f), 1, 3);
+
+        for (int ix = 0; ix < cols; ix++)
+        {
+            float ux = cols == 1 ? 0.5f : (ix + 0.5f) / cols;
+            float lx = Mathf.Lerp(rect.xMin + margenBorde, rect.xMax - margenBorde, ux);
+            for (int iy = 0; iy < filas; iy++)
+            {
+                float uy = filas == 1 ? 0.55f : (iy + 0.5f) / filas;
+                float ly = Mathf.Lerp(rect.yMin + margenBorde, rect.yMax - margenBorde, uy);
+                Vector3 punto = ancla.transform.TransformPoint(new Vector3(lx, ly, 0f));
+
+                if (punto.y < sueloY + 0.85f || punto.y > sueloY + 2.35f) continue;
+                if (EnAberturaPared(punto)) continue;
+
+                // Despegada ligeramente de la pared para evitar oclusión con OclusionMRUK.mat
+                Vector3 pos = punto + normalMundo * 0.05f;
+                salida.Add(new Pose(pos, Quaternion.LookRotation(normalMundo, Vector3.up)));
+            }
+        }
+    }
+
+    bool EnAberturaPared(Vector3 puntoMundo)
+    {
+        if (_sala == null) return false;
+        const MRUKAnchor.SceneLabels aberturas = MRUKAnchor.SceneLabels.DOOR_FRAME | MRUKAnchor.SceneLabels.WINDOW_FRAME;
+        foreach (var ancla in _sala.Anchors)
+        {
+            if (!ancla || !ancla.HasAnyLabel(aberturas) || ancla.PlaneBoundary2D.Count == 0) continue;
+            Vector3 local = ancla.transform.InverseTransformPoint(puntoMundo);
+            if (Mathf.Abs(local.z) <= 0.25f && ancla.IsPositionInBoundary(new Vector2(local.x, local.y)))
+                return true;
+        }
+        return false;
+    }
+
+    void MuestrearDianaEnTecho(MRUKAnchor ancla, List<Pose> salida)
+    {
+        var rect = ancla.PlaneRect.Value;
+        float margenBorde = 0.45f;
+        if (rect.width < margenBorde * 2f || rect.height < margenBorde * 2f) return;
+
+        int cols = Mathf.Clamp(Mathf.FloorToInt(rect.width / 1.25f), 1, 3);
+        int filas = Mathf.Clamp(Mathf.FloorToInt(rect.height / 1.25f), 1, 3);
+
+        Vector3 arriba = cabeza ? Vector3.ProjectOnPlane(cabeza.forward, Vector3.up).normalized : Vector3.forward;
+        if (arriba.sqrMagnitude < 0.001f) arriba = Vector3.forward;
+
+        for (int ix = 0; ix < cols; ix++)
+        {
+            float ux = cols == 1 ? 0.5f : (ix + 0.5f) / cols;
+            float lx = Mathf.Lerp(rect.xMin + margenBorde, rect.xMax - margenBorde, ux);
+            for (int iy = 0; iy < filas; iy++)
+            {
+                float uy = filas == 1 ? 0.5f : (iy + 0.5f) / filas;
+                float ly = Mathf.Lerp(rect.yMin + margenBorde, rect.yMax - margenBorde, uy);
+                Vector3 punto = ancla.transform.TransformPoint(new Vector3(lx, ly, 0f));
+
+                // 6 cm bajo el techo mirando hacia abajo
+                Vector3 pos = punto + Vector3.down * 0.06f;
+                salida.Add(new Pose(pos, Quaternion.LookRotation(Vector3.down, arriba)));
+            }
+        }
+    }
+
+    void MuestrearDianaEnMueble(MRUKAnchor ancla, Vector3 refCentro, List<Pose> salida)
+    {
+        Bounds vol = ancla.VolumeBounds.Value;
+        Vector3 centroMundo = ancla.transform.TransformPoint(vol.center);
+        Vector3 arribaMundo = ancla.transform.TransformPoint(vol.center + Vector3.up * (vol.extents.y + 0.24f));
+        Vector3 haciaJugador = Vector3.ProjectOnPlane(refCentro - centroMundo, Vector3.up);
+        if (haciaJugador.sqrMagnitude < 0.001f) haciaJugador = Vector3.forward;
+        haciaJugador.Normalize();
+
+        // Sobre la superficie superior del mueble mirando al jugador
+        salida.Add(new Pose(arribaMundo, Quaternion.LookRotation(haciaJugador, Vector3.up)));
+
+        // Y en la cara lateral del mueble orientada al jugador si tiene altura suficiente
+        if (vol.size.y >= 0.65f)
+        {
+            Vector3 dirLocal = ancla.transform.InverseTransformDirection(haciaJugador);
+            Vector3 caraLocal = vol.center;
+            if (Mathf.Abs(dirLocal.x) > Mathf.Abs(dirLocal.z))
+                caraLocal.x += Mathf.Sign(dirLocal.x) * (vol.extents.x + 0.06f);
+            else
+                caraLocal.z += Mathf.Sign(dirLocal.z) * (vol.extents.z + 0.06f);
+
+            Vector3 puntoCara = ancla.transform.TransformPoint(caraLocal);
+            salida.Add(new Pose(puntoCara, Quaternion.LookRotation(haciaJugador, Vector3.up)));
+        }
+    }
+
+    static void BarajarPoses(List<Pose> lista)
+    {
+        for (int i = lista.Count - 1; i > 0; i--)
+        {
+            int j = UnityEngine.Random.Range(0, i + 1);
+            (lista[i], lista[j]) = (lista[j], lista[i]);
+        }
+    }
+
+    static void IntentarAgregarDiana(List<Pose> origen, ref int idx, float sep2, List<Pose> destino)
+    {
+        while (idx < origen.Count)
+        {
+            Pose candidata = origen[idx++];
+            if (CumpleSeparacion(candidata.position, sep2, destino))
+            {
+                destino.Add(candidata);
+                return;
+            }
+        }
+    }
+
+    static bool CumpleSeparacion(Vector3 pos, float sep2, List<Pose> existentes)
+    {
+        for (int i = 0; i < existentes.Count; i++)
+        {
+            if ((existentes[i].position - pos).sqrMagnitude < sep2)
+                return false;
+        }
+        return true;
+    }
 
     bool EnAlgunSuelo(Vector3 mundo)
     {

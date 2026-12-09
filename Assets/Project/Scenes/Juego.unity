@@ -1890,7 +1890,6 @@ GameObject:
   - component: {fileID: 2053998788}
   - component: {fileID: 2053998789}
   - component: {fileID: 2053998790}
-  - component: {fileID: 2053998791}
   - component: {fileID: 2053998792}
   - component: {fileID: 2053998793}
   - component: {fileID: 2053998796}
@@ -1954,7 +1953,7 @@ MonoBehaviour:
   distanciaMaximaPalo: 1.6
   partida: {fileID: 1721968564}
   cargador: {fileID: 1721968569}
-  palo: {fileID: 0}
+  palo: {fileID: 9189133873675864737}
 --- !u!114 &2053998785
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2017,7 +2016,6 @@ MonoBehaviour:
   selectorPalo: {fileID: 0}
   guiaVisual: {fileID: 2053998786}
   tenis: {fileID: 2053998789}
-  bolera: {fileID: 2053998791}
   boxeo: {fileID: 2053998792}
   pvp: {fileID: 2053998793}
   mostrarMenuInicial: 1
@@ -2043,7 +2041,6 @@ MonoBehaviour:
   guiaVisual: {fileID: 2053998786}
   menuUI: {fileID: 2053998787}
   tenis: {fileID: 2053998789}
-  bolera: {fileID: 2053998791}
   boxeo: {fileID: 2053998792}
   pvp: {fileID: 2053998793}
   agarrePalo: {fileID: 0}
@@ -2069,7 +2066,11 @@ MonoBehaviour:
   partida: {fileID: 1721968564}
   raquetaPrefab: {fileID: 7008822152853116483, guid: 85180ffe58a190345b9b5150dbd0fc63, type: 3}
   lanzapelotasPrefab: {fileID: 127219786406774038, guid: a4b33f95df55e734890246d18eb50b4e, type: 3}
+  dianaPrefab: {fileID: 5590994972521571210, guid: 02d983e1899ccb2438680caf9d07c789, type: 3}
   manoRaqueta: 1
+  cantidadDianasSala: 20
+  objetivoDianasHistoria: 3
+  separacionMinimaDianas: 0.65
   distanciaIdealLanzador: 2.5
   distanciaMinLanzador: 1.4
   distanciaMaxLanzador: 3.6
@@ -2098,39 +2099,9 @@ MonoBehaviour:
   clipReboteTenis: {fileID: 0}
   clipGolpeRaqueta: {fileID: 0}
   clipDisparoTenis: {fileID: 0}
-  clipImpactoBolos: {fileID: 0}
-  clipLanzamientoBola: {fileID: 0}
+  clipAciertoDiana: {fileID: 0}
   clipGolpeSaco: {fileID: 0}
   clipKnockoutPvp: {fileID: 0}
---- !u!114 &2053998791
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2053998781}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4d5e6a7b8c94012d3e4f56789012345, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoleraManager
-  espacio: {fileID: 2053998784}
-  partida: {fileID: 1721968564}
-  bolaBoleraPrefab: {fileID: 3000001, guid: e3c4d5f6a7b84901c2d3e4f567890123, type: 3}
-  boloPrefab: {fileID: 2860700508810264954, guid: 1ffa5e988f8241c4dae6adf8e3f166df, type: 3}
-  soporteBolaPrefab: {fileID: 2927148112103263710, guid: f9efd840b7ff2a848932f889ae4f9011, type: 3}
-  matMaderaBase: {fileID: 2100000, guid: c45f9cf6df53f064f9c9e07d4646c632, type: 2}
-  matMaderaClara: {fileID: 2100000, guid: f2a21b82fb622324282ffe37fdcba9d7, type: 2}
-  matMaderaOscura: {fileID: 2100000, guid: 4d6d42feafee40a4394b3b1afb720735, type: 2}
-  matLineaFalta: {fileID: 2100000, guid: 8cf2bcc2f8f08ca4d81c80a454a5ff6c, type: 2}
-  matFlecha: {fileID: 2100000, guid: 1ce5d600e513069459832767fc8c905a, type: 2}
-  matTope: {fileID: 2100000, guid: bf12a793515504a4598dbc7d4f295918, type: 2}
-  matSoporte: {fileID: 2100000, guid: af1aab64898a3c547a5964a6d2d59be4, type: 2}
-  matFisicoPasillo: {fileID: 13400000, guid: 6d040005f5d78f94fbb6f4f8e7c6985a, type: 2}
-  distanciaInicioJugador: 0.68
-  largoPasilloIdeal: 2.45
-  largoPasilloMin: 1.45
-  anchoPasillo: 0.58
 --- !u!114 &2053998792
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2184,7 +2155,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ModoHistoriaManager
   objetivoGolfMaxGolpes: 3
-  objetivoTenisGolpes: 10
+  objetivoTenisDianas: 3
   objetivoBoxeoGolpes: 10
   objetivoPvpEliminados: 3
   duracionCelebracion: 2
@@ -2192,7 +2163,6 @@ MonoBehaviour:
   gameManager: {fileID: 0}
   partida: {fileID: 0}
   tenis: {fileID: 0}
-  bolera: {fileID: 0}
   boxeo: {fileID: 0}
   pvp: {fileID: 0}
 --- !u!114 &2053998795
@@ -2211,7 +2181,6 @@ MonoBehaviour:
   partida: {fileID: 1721968564}
   cargador: {fileID: 1721968569}
   tenis: {fileID: 2053998789}
-  bolera: {fileID: 2053998791}
   boxeo: {fileID: 2053998792}
   pvp: {fileID: 2053998793}
   guantesCombate: {fileID: 2053998796}
@@ -2285,6 +2254,14 @@ PrefabInstance:
       propertyPath: cartel
       value: 
       objectReference: {fileID: 0}
+    - target: {fileID: 1841121937007371036, guid: ebfcbd1ddd1a25748b6a57cc29f12497, type: 3}
+      propertyPath: paloMano
+      value: 
+      objectReference: {fileID: 9189133873675864738}
+    - target: {fileID: 1841121937007371036, guid: ebfcbd1ddd1a25748b6a57cc29f12497, type: 3}
+      propertyPath: selectorPalo
+      value: 
+      objectReference: {fileID: 9189133873675864739}
     - target: {fileID: 5938345320833519911, guid: ebfcbd1ddd1a25748b6a57cc29f12497, type: 3}
       propertyPath: m_Name
       value: Hoyo
@@ -2431,6 +2408,28 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8895681982505347813, guid: 6e71335f78a8f6445b8bf41dccf01db4, type: 3}
   m_PrefabInstance: {fileID: 9189133873675864736}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &9189133873675864738 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3955343531008460005, guid: 6e71335f78a8f6445b8bf41dccf01db4, type: 3}
+  m_PrefabInstance: {fileID: 9189133873675864736}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 39d95a9ef713828409c3a0aa42ec2cd3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PaloMano
+--- !u!114 &9189133873675864739 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7744112233445566778, guid: 6e71335f78a8f6445b8bf41dccf01db4, type: 3}
+  m_PrefabInstance: {fileID: 9189133873675864736}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f8c2a19d7e34b609a1e5c82f3b4d701, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SelectorPalo
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

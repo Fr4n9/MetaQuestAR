@@ -7,7 +7,6 @@ public enum ModoJuego
 {
     Infinito,
     Tenis,
-    Bolera,
     Boxeo,
     PVP
 }

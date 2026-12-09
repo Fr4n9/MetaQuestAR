@@ -22,8 +22,7 @@ public class AudioJuego : MonoBehaviour
     public AudioClip clipReboteTenis;
     public AudioClip clipGolpeRaqueta;
     public AudioClip clipDisparoTenis;
-    public AudioClip clipImpactoBolos;
-    public AudioClip clipLanzamientoBola;
+    public AudioClip clipAciertoDiana;
     public AudioClip clipGolpeSaco;
     public AudioClip clipKnockoutPvp;
 
@@ -93,8 +92,7 @@ public class AudioJuego : MonoBehaviour
         if (!clipReboteTenis) clipReboteTenis = Registrar(CrearClipRebote("SfxReboteTenis", 0.08f, 165f, 0.26f, 0.12f));
         if (!clipGolpeRaqueta) clipGolpeRaqueta = Registrar(CrearClipRaqueta());
         if (!clipDisparoTenis) clipDisparoTenis = Registrar(CrearClipBarrido("SfxDisparoTenis", 0.13f, 210f, 85f, 0.30f));
-        if (!clipImpactoBolos) clipImpactoBolos = Registrar(CrearClipImpactoBolos());
-        if (!clipLanzamientoBola) clipLanzamientoBola = Registrar(CrearClipBarrido("SfxLanzamientoBola", 0.18f, 150f, 75f, 0.28f));
+        if (!clipAciertoDiana) clipAciertoDiana = Registrar(CrearClipMelodia("SfxAciertoDiana", new[] { 659.25f, 987.77f }, 0.06f, 0.24f));
         if (!clipGolpeSaco) clipGolpeSaco = Registrar(CrearClipGolpeSaco());
         if (!clipKnockoutPvp) clipKnockoutPvp = Registrar(CrearClipMelodia("SfxKnockoutPvp", new[] { 440f, 659.25f }, 0.06f, 0.24f));
     }
@@ -139,16 +137,9 @@ public class AudioJuego : MonoBehaviour
         Reproducir3D(clipDisparoTenis, posicion, 0.75f, UnityEngine.Random.Range(0.96f, 1.04f));
     }
 
-    public void ReproducirImpactoBolos(Vector3 posicion, float intensidadNormalizada)
+    public void ReproducirAciertoDiana(Vector3 posicion)
     {
-        float vol = Mathf.Lerp(0.32f, 0.92f, Mathf.Clamp01(intensidadNormalizada));
-        float pitch = UnityEngine.Random.Range(0.90f, 1.12f);
-        Reproducir3D(clipImpactoBolos, posicion, vol, pitch);
-    }
-
-    public void ReproducirLanzamientoBola(Vector3 posicion)
-    {
-        Reproducir3D(clipLanzamientoBola, posicion, 0.65f, UnityEngine.Random.Range(0.95f, 1.05f));
+        Reproducir3D(clipAciertoDiana, posicion, 0.90f, UnityEngine.Random.Range(0.97f, 1.05f));
     }
 
     public void ReproducirGolpeSaco(Vector3 posicion, float intensidadNormalizada)
@@ -306,26 +297,6 @@ public class AudioJuego : MonoBehaviour
             }
         }
         return ConstruirClip(nombre, datos);
-    }
-
-    static AudioClip CrearClipImpactoBolos()
-    {
-        int muestras = Mathf.RoundToInt(Frecuencia * 0.16f);
-        var datos = new float[muestras];
-        var rng = new System.Random(73);
-
-        for (int i = 0; i < muestras; i++)
-        {
-            float t = (float)i / Frecuencia;
-            float golpe = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 170f) * 0.35f;
-            float madera1 = Mathf.Sin(2f * Mathf.PI * 520f * t) * Mathf.Exp(-t * 42f) * 0.45f;
-            float madera2 = Mathf.Sin(2f * Mathf.PI * 860f * t) * Mathf.Exp(-t * 55f) * 0.35f;
-            float eco = t >= 0.045f
-                ? Mathf.Sin(2f * Mathf.PI * 690f * (t - 0.045f)) * Mathf.Exp(-(t - 0.045f) * 48f) * 0.25f
-                : 0f;
-            datos[i] = Mathf.Clamp(golpe + madera1 + madera2 + eco, -1f, 1f);
-        }
-        return ConstruirClip("SfxImpactoBolos", datos);
     }
 
     static AudioClip CrearClipGolpeSaco()

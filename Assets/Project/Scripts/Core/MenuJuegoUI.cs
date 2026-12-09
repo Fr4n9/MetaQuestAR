@@ -19,7 +19,6 @@ public class MenuJuegoUI : MonoBehaviour
     public SelectorPalo selectorPalo;
     public GuiaVisual guiaVisual;
     public TenisManager tenis;
-    public BoleraManager bolera;
     public BoxeoManager boxeo;
     public PvpManager pvp;
 
@@ -57,7 +56,6 @@ public class MenuJuegoUI : MonoBehaviour
     GameObject _grupoLibre;
     Button _btnInfinito;
     Button _btnTenis;
-    Button _btnBolera;
     Button _btnBoxeo;
     Button _btnPvp;
 
@@ -156,7 +154,6 @@ public class MenuJuegoUI : MonoBehaviour
             espacio.OnErrorSala -= AlErrorSala;
         }
         if (tenis) tenis.OnEstadoTenisCambiado -= RefrescarTodo;
-        if (bolera) bolera.OnEstadoBoleraCambiado -= RefrescarTodo;
         if (boxeo) boxeo.OnEstadoBoxeoCambiado -= RefrescarTodo;
         if (pvp) pvp.OnEstadoPvpCambiado -= RefrescarTodo;
         if (gameManager) gameManager.OnEstadoJuegoCambiado -= RefrescarTodo;
@@ -181,7 +178,6 @@ public class MenuJuegoUI : MonoBehaviour
         if (!guiaVisual) guiaVisual = GetComponent<GuiaVisual>();
         if (!guiaVisual) guiaVisual = FindFirstObjectByType<GuiaVisual>();
         if (!tenis) tenis = gameManager.tenis;
-        if (!bolera) bolera = gameManager.bolera;
         if (!boxeo) boxeo = gameManager.boxeo;
         if (!pvp) pvp = gameManager.pvp;
         if (!partida) partida = gameManager.partida;
@@ -201,7 +197,6 @@ public class MenuJuegoUI : MonoBehaviour
             espacio.OnErrorSala += AlErrorSala;
         }
         if (tenis) tenis.OnEstadoTenisCambiado += RefrescarTodo;
-        if (bolera) bolera.OnEstadoBoleraCambiado += RefrescarTodo;
         if (boxeo) boxeo.OnEstadoBoxeoCambiado += RefrescarTodo;
         if (pvp) pvp.OnEstadoPvpCambiado += RefrescarTodo;
         if (gameManager) gameManager.OnEstadoJuegoCambiado += RefrescarTodo;
@@ -332,7 +327,6 @@ public class MenuJuegoUI : MonoBehaviour
         }
         if (partida) partida.EstablecerPausa(pausado);
         if (tenis) tenis.EstablecerPausa(pausado);
-        if (bolera) bolera.EstablecerPausa(pausado);
         if (boxeo) boxeo.EstablecerPausa(pausado);
         if (pvp) pvp.EstablecerPausa(pausado);
         if (historia) historia.EstablecerPausa(pausado);
@@ -417,8 +411,8 @@ public class MenuJuegoUI : MonoBehaviour
 
         CrearTexto(fondo, "LblExperiencia", "TIPO DE PARTIDA", 17, FontStyles.Bold, ColorSeccion, 22f);
         var filaExp = CrearFilaHorizontal(fondo, "FilaExperiencia", 56f, 12f);
-        _btnExpHistoria = CrearBoton(filaExp, "BtnExpHistoria", "MODO HISTORIA\n(5 Retos encadenados)", 18, () => SeleccionarExperiencia(TipoExperiencia.ModoHistoria));
-        _btnExpLibre = CrearBoton(filaExp, "BtnExpLibre", "JUEGO LIBRE\n(5 Deportes infinitos)", 18, () => SeleccionarExperiencia(TipoExperiencia.JuegoLibre));
+        _btnExpHistoria = CrearBoton(filaExp, "BtnExpHistoria", "MODO HISTORIA\n(4 Retos encadenados)", 18, () => SeleccionarExperiencia(TipoExperiencia.ModoHistoria));
+        _btnExpLibre = CrearBoton(filaExp, "BtnExpLibre", "JUEGO LIBRE\n(4 Deportes infinitos)", 18, () => SeleccionarExperiencia(TipoExperiencia.JuegoLibre));
 
         // Grupo Modo Historia
         var historiaGo = new GameObject("GrupoHistoria");
@@ -436,10 +430,10 @@ public class MenuJuegoUI : MonoBehaviour
 
         CrearTexto(historiaRt, "LblHistoria", "RUTA DE RETOS", 17, FontStyles.Bold, ColorSeccion, 22f);
         _txtHistoriaRuta = CrearTexto(historiaRt, "RutaHistoria",
-            "1. Golf (≤ 3 golpes)   →   2. Tenis (10 golpes)   →   3. Bolera (Strike/Spare)\n4. Boxeo (10 golpes saco)   →   5. Combate PVP (3 enemigos KO)",
+            "1. Golf (≤ 3 golpes)   →   2. Tenis (3 dianas MR)\n3. Boxeo (10 golpes saco)   →   4. Combate PVP (3 enemigos KO)",
             17, FontStyles.Normal, new Color(0.95f, 0.93f, 0.82f, 1f), 84f, TextAlignmentOptions.Center);
 
-        // Grupo Juego Libre (5 deportes infinitos)
+        // Grupo Juego Libre (4 deportes infinitos)
         var libreGo = new GameObject("GrupoJuegoLibre");
         var libreRt = libreGo.AddComponent<RectTransform>();
         libreRt.SetParent(fondo, false);
@@ -457,7 +451,6 @@ public class MenuJuegoUI : MonoBehaviour
         var filaModos1 = CrearFilaHorizontal(libreRt, "FilaModos1", 56f, 10f);
         _btnInfinito = CrearBoton(filaModos1, "BtnGolfInf", "Golf\nInfinito", 17, () => SeleccionarModoLibre(ModoJuego.Infinito));
         _btnTenis = CrearBoton(filaModos1, "BtnTenisInf", "Tenis\nInfinito", 17, () => SeleccionarModoLibre(ModoJuego.Tenis));
-        _btnBolera = CrearBoton(filaModos1, "BtnBoleraInf", "Bolera\nInfinita", 17, () => SeleccionarModoLibre(ModoJuego.Bolera));
 
         var filaModos2 = CrearFilaHorizontal(libreRt, "FilaModos2", 56f, 10f);
         _btnBoxeo = CrearBoton(filaModos2, "BtnBoxeoInf", "Boxeo\nInfinito", 17, () => SeleccionarModoLibre(ModoJuego.Boxeo));
@@ -710,8 +703,8 @@ public class MenuJuegoUI : MonoBehaviour
         if (historiaVictoria)
         {
             _txtMenuSubtitulo.text = "¡MODO HISTORIA COMPLETADO!";
-            _txtMenuInfo.text = "¡Enhorabuena! Has superado los 5 retos MR: Golf, Tenis, Bolera, Boxeo y PVP.";
-            _txtHistoriaRuta.text = "✓ 1. Golf   ✓ 2. Tenis   ✓ 3. Bolera   ✓ 4. Boxeo   ✓ 5. PVP";
+            _txtMenuInfo.text = "¡Enhorabuena! Has superado los 4 retos MR: Golf, Tenis (Dianas), Boxeo y PVP.";
+            _txtHistoriaRuta.text = "✓ 1. Golf   ✓ 2. Tenis (Dianas)   ✓ 3. Boxeo   ✓ 4. PVP";
         }
         else if (!string.IsNullOrEmpty(_progresoGesto))
         {
@@ -721,10 +714,10 @@ public class MenuJuegoUI : MonoBehaviour
         else if (_enMenuInicial)
         {
             _txtMenuSubtitulo.text = mostrarOpcionesHistoria
-                ? "Menú Inicial · Modo Historia (5 Retos)"
+                ? "Menú Inicial · Modo Historia (4 Retos)"
                 : "Menú Inicial · Juego Libre (Infinito)";
             _txtMenuInfo.text = "Palma abierta hacia tu cara: abrir/cerrar menú.\nToca los botones con el dedo o usa rayo + pellizco.";
-            _txtHistoriaRuta.text = "1. Golf (≤ 3 golpes)   →   2. Tenis (10 golpes)   →   3. Bolera (Strike/Spare)\n4. Boxeo (10 golpes saco)   →   5. Combate PVP (3 enemigos KO)";
+            _txtHistoriaRuta.text = "1. Golf (≤ 3 golpes)   →   2. Tenis (3 dianas MR)\n3. Boxeo (10 golpes saco)   →   4. Combate PVP (3 enemigos KO)";
         }
         else if (historiaActiva)
         {
@@ -737,7 +730,6 @@ public class MenuJuegoUI : MonoBehaviour
             _txtMenuSubtitulo.text = deporteActual switch
             {
                 ModoJuego.Tenis => "Juego Libre · Tenis Infinito",
-                ModoJuego.Bolera => "Juego Libre · Bolera Infinita",
                 ModoJuego.Boxeo => "Juego Libre · Boxeo Infinito",
                 ModoJuego.PVP => "Juego Libre · Dummys PVP Infinito",
                 _ => "Juego Libre · Golf Infinito"
@@ -747,7 +739,6 @@ public class MenuJuegoUI : MonoBehaviour
 
         ActualizarColorBoton(_btnInfinito, deporteActual == ModoJuego.Infinito ? ColorBotonActivo : ColorBotonNormal);
         ActualizarColorBoton(_btnTenis, deporteActual == ModoJuego.Tenis ? ColorBotonActivo : ColorBotonNormal);
-        ActualizarColorBoton(_btnBolera, deporteActual == ModoJuego.Bolera ? ColorBotonActivo : ColorBotonNormal);
         ActualizarColorBoton(_btnBoxeo, deporteActual == ModoJuego.Boxeo ? ColorBotonActivo : ColorBotonNormal);
         ActualizarColorBoton(_btnPvp, deporteActual == ModoJuego.PVP ? ColorBotonActivo : ColorBotonNormal);
 
@@ -826,7 +817,6 @@ public class MenuJuegoUI : MonoBehaviour
         _txtRecolocar.text = deporteActual switch
         {
             ModoJuego.Tenis => "Recolocar lanzapelotas",
-            ModoJuego.Bolera => "Recolocar bolera",
             ModoJuego.Boxeo => "Recolocar saco",
             ModoJuego.PVP => "Recolocar enemigo",
             _ => "Recolocar hoyo aquí"
@@ -838,7 +828,6 @@ public class MenuJuegoUI : MonoBehaviour
             : (deporteActual switch
             {
                 ModoJuego.Tenis => "REINICIAR TENIS",
-                ModoJuego.Bolera => "REINICIAR BOLERA",
                 ModoJuego.Boxeo => "REINICIAR BOXEO",
                 ModoJuego.PVP => "REINICIAR PVP",
                 _ => "REINICIAR GOLF"
@@ -868,7 +857,6 @@ public class MenuJuegoUI : MonoBehaviour
         return deporte switch
         {
             ModoJuego.Tenis => $"Tenis · Golpeadas: {(tenis ? tenis.Golpeadas : 0)}/{(tenis ? tenis.Lanzadas : 0)} · Racha: {(tenis ? tenis.RachaActual : 0)}",
-            ModoJuego.Bolera => $"Bolera · Ronda {(bolera ? bolera.Ronda : 1)} (Tiro {(bolera ? bolera.Tiro : 1)}/2) · Puntos: {(bolera ? bolera.PuntosTotales : 0)}",
             ModoJuego.Boxeo => $"Boxeo · Golpes: {(boxeo ? boxeo.Golpes : 0)} · Fuerza máx: {(boxeo ? boxeo.FuerzaMaxima : 0f):0.0} m/s · Combo: {(boxeo ? boxeo.ComboActual : 0)}",
             ModoJuego.PVP => $"PVP · Eliminados: {(pvp ? pvp.Eliminados : 0)} · Dist: {(pvp ? pvp.DistanciaEnemigo : 0f):0.0} m · Fuerza máx: {(pvp ? pvp.FuerzaMaxima : 0f):0.0} m/s",
             _ => $"Golf Infinito · Hoyo {(partida ? partida.NivelActual : 1)} · Golpes: {(partida ? partida.Golpes : 0)} (Total: {(partida ? partida.GolpesTotales : 0)}) · Dist: {(partida ? partida.DistanciaBolaHoyo : 0f):0.0} m"
@@ -877,14 +865,14 @@ public class MenuJuegoUI : MonoBehaviour
 
     static string ConstruirRutaHistoriaTexto(int retoActual)
     {
-        string[] nombres = { "1. Golf", "2. Tenis", "3. Bolera", "4. Boxeo", "5. PVP" };
+        string[] nombres = { "1. Golf", "2. Tenis (Dianas)", "3. Boxeo", "4. PVP" };
         for (int i = 0; i < nombres.Length; i++)
         {
             int n = i + 1;
             if (n < retoActual) nombres[i] = $"✓ {nombres[i]}";
             else if (n == retoActual) nombres[i] = $"▶ [{nombres[i]}]";
         }
-        return $"{nombres[0]}   ·   {nombres[1]}   ·   {nombres[2]}\n{nombres[3]}   ·   {nombres[4]}";
+        return $"{nombres[0]}   ·   {nombres[1]}\n{nombres[2]}   ·   {nombres[3]}";
     }
 
     void RefrescarHud(bool historiaActiva, ModoJuego deporte)
@@ -934,9 +922,6 @@ public class MenuJuegoUI : MonoBehaviour
         {
             case ModoJuego.Tenis:
                 RefrescarHudTenis();
-                break;
-            case ModoJuego.Bolera:
-                RefrescarHudBolera();
                 break;
             case ModoJuego.Boxeo:
                 RefrescarHudBoxeo();
@@ -997,28 +982,6 @@ public class MenuJuegoUI : MonoBehaviour
         _txtHudPalo.text = vel > 0.1f
             ? $"Último golpe: {vel:0.0} m/s · Raqueta en mano {manoTxt.ToLower()}"
             : $"Usa tu mano {manoTxt.ToLower()} abierta como raqueta y golpea las pelotas";
-
-        string aviso = !string.IsNullOrEmpty(_progresoGesto)
-            ? _progresoGesto
-            : (!string.IsNullOrEmpty(_avisoGesto) ? _avisoGesto : "");
-        _txtHudAviso.text = aviso;
-        _txtHudAviso.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
-    }
-
-    void RefrescarHudBolera()
-    {
-        int ronda = bolera ? bolera.Ronda : 1;
-        int tiro = bolera ? bolera.Tiro : 1;
-        int derribados = bolera ? bolera.BolosDerribadosRonda : 0;
-        int puntos = bolera ? bolera.PuntosTotales : 0;
-        int strikes = bolera ? bolera.Strikes : 0;
-        int spares = bolera ? bolera.Spares : 0;
-
-        _txtHudTitulo.text = $"JUEGO LIBRE · BOLERA INFINITA · Ronda {ronda} · Tiro {tiro}/2";
-        _txtHudDatos.text = $"Bolos: {derribados}/{BoleraManager.TotalBolos}   ·   Puntos: {puntos}   ·   Strikes: {strikes} (Spares: {spares})";
-        _txtHudPalo.text = bolera && !string.IsNullOrEmpty(bolera.MensajeEstado)
-            ? bolera.MensajeEstado
-            : "Coge la bola del soporte y lánzala por el pasillo de madera";
 
         string aviso = !string.IsNullOrEmpty(_progresoGesto)
             ? _progresoGesto

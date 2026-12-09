@@ -110,13 +110,16 @@ public class RaquetaMano : MonoBehaviour
         }
 
 #if UNITY_EDITOR
-        var cam = Camera.main;
-        if (cam)
+        if (!UnityEngine.XR.XRSettings.isDeviceActive)
         {
-            float ladoSigno = lado == Handedness.Left ? -1f : 1f;
-            pos = cam.transform.position + cam.transform.forward * 0.45f + cam.transform.right * (0.22f * ladoSigno);
-            rot = Quaternion.LookRotation(cam.transform.forward, Vector3.up);
-            return true;
+            var cam = Camera.main;
+            if (cam)
+            {
+                float ladoSigno = lado == Handedness.Left ? -1f : 1f;
+                pos = cam.transform.position + cam.transform.forward * 0.45f + cam.transform.right * (0.22f * ladoSigno);
+                rot = Quaternion.LookRotation(cam.transform.forward, Vector3.up);
+                return true;
+            }
         }
 #endif
 

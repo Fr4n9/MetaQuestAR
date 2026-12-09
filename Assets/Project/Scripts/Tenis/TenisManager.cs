@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Oculus.Interaction.Input;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -17,9 +18,15 @@ public class TenisManager : MonoBehaviour
     public Partida partida;
     public GameObject raquetaPrefab;
     public GameObject lanzapelotasPrefab;
+    public GameObject dianaPrefab;
 
     [Header("Mano de la raqueta")]
     public Handedness manoRaqueta = Handedness.Right;
+
+    [Header("Dianas MR (solo Modo Historia)")]
+    public int cantidadDianasSala = 20;
+    public int objetivoDianasHistoria = 3;
+    public float separacionMinimaDianas = 0.65f;
 
     [Header("Colocación MR")]
     public float distanciaIdealLanzador = 2.5f;
@@ -30,6 +37,9 @@ public class TenisManager : MonoBehaviour
     GolpeRaqueta _golpeRaqueta;
     LanzapelotasTenis _lanzador;
 
+    readonly List<DianaTenis> _dianas = new();
+    readonly List<Pose> _posesDianasTemp = new();
+
     IHand _manoIzq;
     IHand _manoDer;
     Transform _anchorIzq;
@@ -37,21 +47,30 @@ public class TenisManager : MonoBehaviour
 
     bool _activo;
     bool _enPausa;
+    bool _modoDianasActivo;
     CadenciaTenis _cadencia = CadenciaTenis.Normal;
     int _lanzadas;
     int _golpeadas;
     int _rachaActual;
     int _mejorRacha;
+    int _dianasAcertadas;
     float _ultimaVelocidadGolpe;
     float _proximaBusquedaManos;
 
     public bool Activo => _activo;
+    public bool ModoDianasActivo
+    {
+        get => _modoDianasActivo;
+        set => _modoDianasActivo = value;
+    }
     public CadenciaTenis Cadencia => _cadencia;
     public Handedness ManoRaqueta => manoRaqueta;
     public int Lanzadas => _lanzadas;
     public int Golpeadas => _golpeadas;
     public int RachaActual => _rachaActual;
     public int MejorRacha => _mejorRacha;
+    public int DianasAcertadas => _dianasAcertadas;
+    public int DianasTotalesSpawn => _dianas.Count;
     public float UltimaVelocidadGolpe => _ultimaVelocidadGolpe;
 
     public event Action OnEstadoTenisCambiado;
@@ -74,6 +93,7 @@ public class TenisManager : MonoBehaviour
         }
         if (_raquetaMano) Destroy(_raquetaMano.gameObject);
         if (_lanzador) Destroy(_lanzador.gameObject);
+        LimpiarDianas();
     }
 
     public void Activar()
@@ -83,6 +103,11 @@ public class TenisManager : MonoBehaviour
         AsegurarObjetos();
         ReiniciarEstadisticas();
         ColocarLanzador();
+
+        if (_modoDianasActivo)
+            ColocarDianasEnSala();
+        else
+            OcultarDianas();
 
         ActualizarVisibilidadRaqueta();
         if (_lanzador)
@@ -104,6 +129,7 @@ public class TenisManager : MonoBehaviour
             _lanzador.LimpiarPelotas();
             _lanzador.gameObject.SetActive(false);
         }
+        OcultarDianas();
         ActualizarVisibilidadRaqueta();
 
         OnEstadoTenisCambiado?.Invoke();
@@ -124,6 +150,10 @@ public class TenisManager : MonoBehaviour
         if (_lanzador) _lanzador.LimpiarPelotas();
         ReiniciarEstadisticas();
         ColocarLanzador();
+        if (_modoDianasActivo)
+            ColocarDianasEnSala();
+        else
+            OcultarDianas();
         if (_lanzador) _lanzador.EstablecerActivo(!_enPausa);
         ActualizarVisibilidadRaqueta();
         OnEstadoTenisCambiado?.Invoke();
@@ -133,6 +163,8 @@ public class TenisManager : MonoBehaviour
     {
         if (!_activo) return;
         ColocarLanzador();
+        if (_modoDianasActivo)
+            ColocarDianasEnSala();
         OnEstadoTenisCambiado?.Invoke();
     }
 
@@ -172,6 +204,7 @@ public class TenisManager : MonoBehaviour
         _lanzadas = 0;
         _golpeadas = 0;
         _rachaActual = 0;
+        _dianasAcertadas = 0;
         _ultimaVelocidadGolpe = 0f;
     }
 
@@ -318,6 +351,69 @@ public class TenisManager : MonoBehaviour
         OnEstadoTenisCambiado?.Invoke();
     }
 
+    void ColocarDianasEnSala()
+    {
+        if (!dianaPrefab)
+        {
+            Debug.LogWarning("[TenisManager] Falta dianaPrefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
+            return;
+        }
+
+        if (!espacio) return;
+        espacio.ObtenerPosesDianasSala(cantidadDianasSala, separacionMinimaDianas, _posesDianasTemp);
+
+        while (_dianas.Count < _posesDianasTemp.Count)
+        {
+            var go = Instantiate(dianaPrefab);
+            go.name = $"DianaTenis_{_dianas.Count + 1}";
+            var diana = go.GetComponent<DianaTenis>();
+            if (!diana) diana = go.AddComponent<DianaTenis>();
+            diana.OnDianaAcertada += AlAcertarDiana;
+            _dianas.Add(diana);
+        }
+
+        for (int i = 0; i < _dianas.Count; i++)
+        {
+            if (i < _posesDianasTemp.Count)
+            {
+                _dianas[i].transform.SetPositionAndRotation(_posesDianasTemp[i].position, _posesDianasTemp[i].rotation);
+                _dianas[i].Reiniciar();
+            }
+            else if (_dianas[i])
+            {
+                _dianas[i].gameObject.SetActive(false);
+            }
+        }
+    }
+
+    void OcultarDianas()
+    {
+        for (int i = 0; i < _dianas.Count; i++)
+        {
+            if (_dianas[i]) _dianas[i].gameObject.SetActive(false);
+        }
+    }
+
+    void LimpiarDianas()
+    {
+        for (int i = 0; i < _dianas.Count; i++)
+        {
+            if (_dianas[i])
+            {
+                _dianas[i].OnDianaAcertada -= AlAcertarDiana;
+                Destroy(_dianas[i].gameObject);
+            }
+        }
+        _dianas.Clear();
+    }
+
+    void AlAcertarDiana(DianaTenis _)
+    {
+        if (!_activo || !_modoDianasActivo) return;
+        _dianasAcertadas++;
+        OnEstadoTenisCambiado?.Invoke();
+    }
+
     void Update()
     {
         if (!_activo) return;
@@ -363,11 +459,37 @@ public class TenisManager : MonoBehaviour
 
         if (!masCercana || !masCercana.Cuerpo) return;
 
-        Vector3 dir = (_lanzador.transform.position + Vector3.up * 0.7f - masCercana.transform.position).normalized;
-        Vector3 vel = dir * 6.5f + Vector3.up * 1.8f;
+        Vector3 objetivoPos = _lanzador.transform.position + Vector3.up * 0.7f;
+        if (_modoDianasActivo)
+        {
+            DianaTenis dianaObj = BuscarDianaActivaCercana(masCercana.transform.position);
+            if (dianaObj)
+                objetivoPos = dianaObj.transform.position;
+        }
+
+        Vector3 dir = (objetivoPos - masCercana.transform.position).normalized;
+        Vector3 vel = dir * 7.5f + Vector3.up * 1.4f;
         masCercana.Cuerpo.linearVelocity = vel;
         masCercana.MarcarGolpeada();
         AlGolpearPelota(vel.magnitude);
+    }
+
+    DianaTenis BuscarDianaActivaCercana(Vector3 desde)
+    {
+        DianaTenis mejor = null;
+        float mejorDist = float.MaxValue;
+        for (int i = 0; i < _dianas.Count; i++)
+        {
+            var d = _dianas[i];
+            if (!d || !d.gameObject.activeInHierarchy || d.Acertada) continue;
+            float dist = (d.transform.position - desde).sqrMagnitude;
+            if (dist < mejorDist)
+            {
+                mejorDist = dist;
+                mejor = d;
+            }
+        }
+        return mejor;
     }
 #endif
 }

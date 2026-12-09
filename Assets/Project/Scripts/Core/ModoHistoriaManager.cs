@@ -5,11 +5,11 @@ using UnityEngine.InputSystem;
 
 public class ModoHistoriaManager : MonoBehaviour
 {
-    public const int TotalRetos = 5;
+    public const int TotalRetos = 4;
 
-    [Header("Objetivos de los 5 retos")]
+    [Header("Objetivos de los 4 retos")]
     public int objetivoGolfMaxGolpes = 3;
-    public int objetivoTenisGolpes = 10;
+    public int objetivoTenisDianas = 3;
     public int objetivoBoxeoGolpes = 10;
     public int objetivoPvpEliminados = 3;
     public float duracionCelebracion = 2.0f;
@@ -21,7 +21,6 @@ public class ModoHistoriaManager : MonoBehaviour
     public GameManager gameManager;
     public Partida partida;
     public TenisManager tenis;
-    public BoleraManager bolera;
     public BoxeoManager boxeo;
     public PvpManager pvp;
 
@@ -29,7 +28,7 @@ public class ModoHistoriaManager : MonoBehaviour
     bool _enPausa;
     bool _enTransicion;
     bool _historiaCompletada;
-    int _indiceReto = 1; // 1..5
+    int _indiceReto = 1; // 1..4
     int _intentosReto = 1;
     string _mensajeTransicion;
 
@@ -44,9 +43,8 @@ public class ModoHistoriaManager : MonoBehaviour
     {
         1 => ModoJuego.Infinito,
         2 => ModoJuego.Tenis,
-        3 => ModoJuego.Bolera,
-        4 => ModoJuego.Boxeo,
-        5 => ModoJuego.PVP,
+        3 => ModoJuego.Boxeo,
+        4 => ModoJuego.PVP,
         _ => ModoJuego.Infinito
     };
 
@@ -56,20 +54,18 @@ public class ModoHistoriaManager : MonoBehaviour
     public static string ObtenerTituloReto(int indice) => indice switch
     {
         1 => "Golf",
-        2 => "Tenis",
-        3 => "Bolera",
-        4 => "Boxeo",
-        5 => "Combate PVP",
+        2 => "Tenis (Dianas)",
+        3 => "Boxeo",
+        4 => "Combate PVP",
         _ => "-"
     };
 
     public string ObjetivoReto => _indiceReto switch
     {
         1 => $"Mete la bola en ≤ {objetivoGolfMaxGolpes} golpes",
-        2 => $"Golpea {objetivoTenisGolpes} pelotas con la raqueta",
-        3 => "Consigue Strike o Spare (10 bolos en 1 frame)",
-        4 => $"Da {objetivoBoxeoGolpes} golpes al saco",
-        5 => $"Elimina {objetivoPvpEliminados} enemigos",
+        2 => $"Acierta {objetivoTenisDianas} dianas con la pelota",
+        3 => $"Da {objetivoBoxeoGolpes} golpes al saco",
+        4 => $"Elimina {objetivoPvpEliminados} enemigos",
         _ => ""
     };
 
@@ -83,16 +79,12 @@ public class ModoHistoriaManager : MonoBehaviour
                     int golpes = partida ? partida.Golpes : 0;
                     return $"Golpes: {golpes} / {objetivoGolfMaxGolpes} (Intento {_intentosReto})";
                 case 2:
-                    int gTenis = tenis ? tenis.Golpeadas : 0;
-                    return $"Golpeadas: {gTenis} / {objetivoTenisGolpes}";
+                    int dianas = tenis ? tenis.DianasAcertadas : 0;
+                    return $"Dianas: {dianas} / {objetivoTenisDianas}";
                 case 3:
-                    int caidos = bolera ? bolera.BolosDerribadosRonda : 0;
-                    int tiro = bolera ? bolera.Tiro : 1;
-                    return $"Bolos: {caidos}/10 · Tiro {tiro}/2";
-                case 4:
                     int gBox = boxeo ? boxeo.Golpes : 0;
                     return $"Golpes al saco: {gBox} / {objetivoBoxeoGolpes}";
-                case 5:
+                case 4:
                     int elim = pvp ? pvp.Eliminados : 0;
                     return $"Dummys KO: {elim} / {objetivoPvpEliminados}";
                 default:
@@ -103,11 +95,10 @@ public class ModoHistoriaManager : MonoBehaviour
 
     public string PistaReto => _indiceReto switch
     {
-        1 => "Golpea con suavidad hacia el hoyo · Pulsa Ayuda o 1 dedo para guía",
-        2 => "Usa tu mano abierta como raqueta (no hace falta racha seguida)",
-        3 => "Tienes 2 tiros por frame para tirar los 10 bolos",
-        4 => "Golpea el saco con jabs, directos o ganchos",
-        5 => "Acércate a cada dummy y elimínalo de un puñetazo",
+        1 => "Apunta con tu mano abierta (palo) y golpea hacia el hoyo",
+        2 => "Golpea pelotas con la mano-raqueta hacia las dianas repartidas por la sala",
+        3 => "Golpea el saco con jabs, directos o ganchos",
+        4 => "Acércate a cada dummy y elimínalo de un puñetazo",
         _ => ""
     };
 
@@ -135,7 +126,6 @@ public class ModoHistoriaManager : MonoBehaviour
         if (!gameManager) gameManager = FindFirstObjectByType<GameManager>();
         if (!partida) partida = gameManager && gameManager.partida ? gameManager.partida : FindFirstObjectByType<Partida>();
         if (!tenis) tenis = gameManager && gameManager.tenis ? gameManager.tenis : FindFirstObjectByType<TenisManager>();
-        if (!bolera) bolera = gameManager && gameManager.bolera ? gameManager.bolera : FindFirstObjectByType<BoleraManager>();
         if (!boxeo) boxeo = gameManager && gameManager.boxeo ? gameManager.boxeo : FindFirstObjectByType<BoxeoManager>();
         if (!pvp) pvp = gameManager && gameManager.pvp ? gameManager.pvp : FindFirstObjectByType<PvpManager>();
     }
@@ -150,11 +140,6 @@ public class ModoHistoriaManager : MonoBehaviour
             partida.OnEstadoCambiado += NotificarCambio;
         }
         if (tenis) tenis.OnEstadoTenisCambiado += AlCambiarTenis;
-        if (bolera)
-        {
-            bolera.OnRondaCompletada += AlCompletarRondaBolera;
-            bolera.OnEstadoBoleraCambiado += NotificarCambio;
-        }
         if (boxeo) boxeo.OnEstadoBoxeoCambiado += AlCambiarBoxeo;
         if (pvp) pvp.OnEstadoPvpCambiado += AlCambiarPvp;
     }
@@ -168,11 +153,6 @@ public class ModoHistoriaManager : MonoBehaviour
             partida.OnEstadoCambiado -= NotificarCambio;
         }
         if (tenis) tenis.OnEstadoTenisCambiado -= AlCambiarTenis;
-        if (bolera)
-        {
-            bolera.OnRondaCompletada -= AlCompletarRondaBolera;
-            bolera.OnEstadoBoleraCambiado -= NotificarCambio;
-        }
         if (boxeo) boxeo.OnEstadoBoxeoCambiado -= AlCambiarBoxeo;
         if (pvp) pvp.OnEstadoPvpCambiado -= AlCambiarPvp;
     }
@@ -198,7 +178,7 @@ public class ModoHistoriaManager : MonoBehaviour
         _enTransicion = false;
         _historiaCompletada = false;
         _mensajeTransicion = null;
-        if (bolera) bolera.ModoHistoriaActivo = false;
+        if (tenis) tenis.ModoDianasActivo = false;
         if (partida) partida.ConfigurarDesafioHistoria(false, objetivoGolfMaxGolpes);
         OnHistoriaCambiada?.Invoke();
     }
@@ -335,31 +315,15 @@ public class ModoHistoriaManager : MonoBehaviour
     {
         if (!_activo) return;
         OnHistoriaCambiada?.Invoke();
-        if (!_enTransicion && _indiceReto == 2 && tenis && tenis.Golpeadas >= objetivoTenisGolpes)
-            AvanzarOSuperarHistoria($"¡{objetivoTenisGolpes} pelotas golpeadas!");
-    }
-
-    void AlCompletarRondaBolera(bool logrado, int derribados, bool esStrike)
-    {
-        if (!_activo || _enTransicion || _indiceReto != 3) return;
-        if (logrado)
-        {
-            string tipo = esStrike ? "¡STRIKE!" : "¡SPARE!";
-            AvanzarOSuperarHistoria($"{tipo} Todos los bolos derribados");
-        }
-        else
-        {
-            _intentosReto++;
-            _mensajeTransicion = $"Solo {derribados}/10 bolos · Nuevo frame...";
-            OnHistoriaCambiada?.Invoke();
-        }
+        if (!_enTransicion && _indiceReto == 2 && tenis && tenis.DianasAcertadas >= objetivoTenisDianas)
+            AvanzarOSuperarHistoria($"¡{objetivoTenisDianas} dianas acertadas!");
     }
 
     void AlCambiarBoxeo()
     {
         if (!_activo) return;
         OnHistoriaCambiada?.Invoke();
-        if (!_enTransicion && _indiceReto == 4 && boxeo && boxeo.Golpes >= objetivoBoxeoGolpes)
+        if (!_enTransicion && _indiceReto == 3 && boxeo && boxeo.Golpes >= objetivoBoxeoGolpes)
             AvanzarOSuperarHistoria($"¡{objetivoBoxeoGolpes} golpes al saco!");
     }
 
@@ -367,7 +331,7 @@ public class ModoHistoriaManager : MonoBehaviour
     {
         if (!_activo) return;
         OnHistoriaCambiada?.Invoke();
-        if (!_enTransicion && _indiceReto == 5 && pvp && pvp.Eliminados >= objetivoPvpEliminados)
+        if (!_enTransicion && _indiceReto == 4 && pvp && pvp.Eliminados >= objetivoPvpEliminados)
             AvanzarOSuperarHistoria($"¡{objetivoPvpEliminados} enemigos derrotados!");
     }
 
@@ -448,7 +412,6 @@ public class ModoHistoriaManager : MonoBehaviour
         else if (kb.f2Key.wasPressedThisFrame) IrAReto(2);
         else if (kb.f3Key.wasPressedThisFrame) IrAReto(3);
         else if (kb.f4Key.wasPressedThisFrame) IrAReto(4);
-        else if (kb.f5Key.wasPressedThisFrame) IrAReto(5);
     }
 #endif
 }

@@ -110,7 +110,7 @@ public class CargadorNiveles : MonoBehaviour
             }
             else
             {
-                ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 5);
+                ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 4);
                 CambiarModo(siguiente);
             }
         }

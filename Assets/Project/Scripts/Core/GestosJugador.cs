@@ -20,7 +20,6 @@ public class GestosJugador : MonoBehaviour
     public GuiaVisual guiaVisual;
     public MenuJuegoUI menuUI;
     public TenisManager tenis;
-    public BoleraManager bolera;
     public BoxeoManager boxeo;
     public PvpManager pvp;
     public Grabbable agarrePalo;
@@ -69,8 +68,6 @@ public class GestosJugador : MonoBehaviour
         if (!menuUI) menuUI = FindFirstObjectByType<MenuJuegoUI>();
         if (!tenis) tenis = GetComponent<TenisManager>();
         if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
-        if (!bolera) bolera = GetComponent<BoleraManager>();
-        if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
         if (!boxeo) boxeo = GetComponent<BoxeoManager>();
         if (!boxeo) boxeo = FindFirstObjectByType<BoxeoManager>();
         if (!pvp) pvp = GetComponent<PvpManager>();
@@ -260,8 +257,6 @@ public class GestosJugador : MonoBehaviour
 
         float radio2 = radioAgarreMano * radioAgarreMano;
         if (EstaAgarrandoObjeto(agarrePalo, munecaPos, radio2))
-            return true;
-        if (bolera && EstaAgarrandoObjeto(bolera.AgarreBola, munecaPos, radio2))
             return true;
 
         return false;

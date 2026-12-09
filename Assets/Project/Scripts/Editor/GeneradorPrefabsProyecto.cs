@@ -4,7 +4,7 @@
  * -------------------------------------------------------------------------
  * Herramienta de Editor utilizada para generar y hornear en disco UNA SOLA VEZ
  * los materiales (.mat), materiales físicos (.physicMaterial), la malla
- * AroRaqueta.asset y los prefabs sólidos de Tenis, Bolera y Combate en
+ * AroRaqueta.asset y los prefabs sólidos de Golf, Tenis y Combate en
  * Assets/Project/ (incluidos los modelos FBX reales normalizados).
  *
  * Una vez generados los prefabs y cableados en Juego.unity, los scripts de
@@ -42,17 +42,13 @@ public static class GeneradorPrefabsProyecto
 
     const string DirPrefabsGolf = "Assets/Project/Prefabs/Golf";
     const string DirPrefabsTenis = "Assets/Project/Prefabs/Tenis";
-    const string DirPrefabsBolera = "Assets/Project/Prefabs/Bolera";
     const string DirPrefabsCombate = "Assets/Project/Prefabs/Combate";
 
     const string FbxPelotaTenis = "Assets/Project/Externo/Tennis/fbx/GreenTennisBall.fbx";
-    const string FbxBoloBolera = "Assets/Project/Externo/Bowling/fbx/pin.fbx";
-    const string FbxBolaBolera = "Assets/Project/Externo/Bowling/fbx/BlueBowlingBall.fbx";
-    const string TexBolaBolera = "Assets/Project/Externo/Bowling/simpleBlueBall.png";
 
-    const int VersionPrefabsActual = 2;
+    const int VersionPrefabsActual = 3;
     const string PrefVersionKey = "MetaQuestAR_PrefabsVersion";
-    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v2";
+    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v3";
 
     static GeneradorPrefabsProyecto()
     {
@@ -73,8 +69,7 @@ public static class GeneradorPrefabsProyecto
                 !File.Exists(Path.Combine(DirPrefabsTenis, "PelotaTenis.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsTenis, "LanzapelotasTenis.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsTenis, "RaquetaMano.prefab")) ||
-                !File.Exists(Path.Combine(DirPrefabsBolera, "BoloBolera.prefab")) ||
-                !File.Exists(Path.Combine(DirPrefabsBolera, "SoporteBolaBolera.prefab")) ||
+                !File.Exists(Path.Combine(DirPrefabsTenis, "DianaTenis.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "GuanteBoxeo.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "SacoBoxeo.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "DummyPvp.prefab"));
@@ -91,9 +86,6 @@ public static class GeneradorPrefabsProyecto
 
         // 1. Physics Materials
         var physPelotaTenis = GuardarPhysicsMaterial($"{DirPhysics}/FisicaPelotaTenis.physicMaterial", 0.78f, 0.35f, 0.35f, PhysicsMaterialCombine.Maximum, PhysicsMaterialCombine.Average);
-        var physBolaBolera = GuardarPhysicsMaterial($"{DirPhysics}/FisicaBolaBolera.physicMaterial", 0.22f, 0.04f, 0.04f, PhysicsMaterialCombine.Minimum, PhysicsMaterialCombine.Minimum);
-        var physBoloBolera = GuardarPhysicsMaterial($"{DirPhysics}/FisicaBoloBolera.physicMaterial", 0.42f, 0.25f, 0.30f, PhysicsMaterialCombine.Average, PhysicsMaterialCombine.Average);
-        var physPasilloMadera = GuardarPhysicsMaterial($"{DirPhysics}/FisicaPasilloMadera.physicMaterial", 0.10f, 0.025f, 0.025f, PhysicsMaterialCombine.Minimum, PhysicsMaterialCombine.Minimum);
 
         // 2. Materials
         var matLanzadorCuerpo = GuardarMaterial($"{DirMaterials}/MatLanzadorCuerpo.mat", new Color(0.16f, 0.19f, 0.24f, 1f), 0.35f, 0f);
@@ -105,15 +97,10 @@ public static class GeneradorPrefabsProyecto
         var matRaquetaMango = GuardarMaterial($"{DirMaterials}/MatRaquetaMango.mat", new Color(0.12f, 0.13f, 0.16f, 1f), 0.20f, 0.05f);
         var matRaquetaCuerdas = GuardarMaterial($"{DirMaterials}/MatRaquetaCuerdas.mat", new Color(0.95f, 0.96f, 0.98f, 1f), 0.35f, 0f);
 
-        var texBola = AssetDatabase.LoadAssetAtPath<Texture2D>(TexBolaBolera);
-        var matBolaBolera = GuardarMaterial($"{DirMaterials}/MatBolaBoleraAzul.mat", texBola ? Color.white : new Color(0.08f, 0.28f, 0.62f, 1f), 0.85f, 0.12f, textura: texBola);
-        var matMaderaBase = GuardarMaterial($"{DirMaterials}/MatMaderaBase.mat", new Color(0.56f, 0.33f, 0.14f, 1f), 0.58f, 0f);
-        var matMaderaClara = GuardarMaterial($"{DirMaterials}/MatMaderaClara.mat", new Color(0.65f, 0.42f, 0.20f, 1f), 0.62f, 0f);
-        var matMaderaOscura = GuardarMaterial($"{DirMaterials}/MatMaderaOscura.mat", new Color(0.35f, 0.19f, 0.08f, 1f), 0.42f, 0f);
-        var matLineaFalta = GuardarMaterial($"{DirMaterials}/MatLineaFalta.mat", new Color(0.88f, 0.20f, 0.16f, 1f), 0.30f, 0f);
-        var matFlecha = GuardarMaterial($"{DirMaterials}/MatFlechaBolera.mat", new Color(0.92f, 0.80f, 0.55f, 1f), 0.35f, 0f);
-        var matTope = GuardarMaterial($"{DirMaterials}/MatTopeBolera.mat", new Color(0.14f, 0.16f, 0.20f, 1f), 0.25f, 0f);
-        var matSoporte = GuardarMaterial($"{DirMaterials}/MatSoporteBolera.mat", new Color(0.22f, 0.25f, 0.30f, 1f), 0.45f, 0f);
+        var matDianaRojo = GuardarMaterial($"{DirMaterials}/MatDianaRojo.mat", new Color(0.90f, 0.18f, 0.16f, 1f), 0.45f, 0f);
+        var matDianaBlanco = GuardarMaterial($"{DirMaterials}/MatDianaBlanco.mat", new Color(0.96f, 0.96f, 0.98f, 1f), 0.35f, 0f);
+        var matDianaCentro = GuardarMaterial($"{DirMaterials}/MatDianaCentro.mat", new Color(1.00f, 0.80f, 0.14f, 1f), 0.55f, 0f, emision: true);
+        var matDianaAcertada = GuardarMaterial($"{DirMaterials}/MatDianaAcertada.mat", new Color(0.18f, 0.92f, 0.42f, 1f), 0.60f, 0f, emision: true);
 
         var matGuanteRojo = GuardarMaterial($"{DirMaterials}/MatGuanteRojo.mat", new Color(0.84f, 0.12f, 0.14f, 1f), 0.58f, 0f);
         var matGuanteNegro = GuardarMaterial($"{DirMaterials}/MatGuanteNegro.mat", new Color(0.11f, 0.12f, 0.15f, 1f), 0.35f, 0f);
@@ -134,18 +121,14 @@ public static class GeneradorPrefabsProyecto
         var prefabPelotaTenis = CrearPrefabPelotaTenis(physPelotaTenis, matPelotaFallback);
         var prefabLanzapelotas = CrearPrefabLanzapelotas(prefabPelotaTenis, matLanzadorCuerpo, matLanzadorAcento, matLanzadorLed);
         var prefabRaquetaMano = CrearPrefabRaquetaMano(mallaAro, matRaquetaMarco, matRaquetaMango, matRaquetaCuerdas);
+        var prefabDianaTenis = CrearPrefabDianaTenis(matDianaRojo, matDianaBlanco, matDianaCentro, matDianaAcertada, matDummyBase);
 
-        // 5. Prefabs Bolera
-        var prefabBolo = CrearPrefabBoloBolera(physBoloBolera);
-        var prefabBolaBolera = ActualizarPrefabBolaBolera(physBolaBolera, matBolaBolera);
-        var prefabSoporteBola = CrearPrefabSoporteBola(matSoporte, matMaderaOscura);
-
-        // 6. Prefabs Combate
+        // 5. Prefabs Combate
         var prefabGuante = CrearPrefabGuanteBoxeo(matGuanteRojo, matGuanteNegro, matGuanteBlanco);
         var prefabSaco = CrearPrefabSacoBoxeo(matSacoCuero, matGuanteNegro, matSacoMetal);
         var prefabDummy = CrearPrefabDummyPvp(matDummyBase, matDummyCuerpo, matDummyCabeza, matDummyDetalle);
 
-        // 7. Ajustar pivote del palo de golf en la mano
+        // 6. Reconstruir pivote de Palo.prefab en mano (+Y desde la empuñadura)
         ActualizarPrefabPaloGolf();
 
         EditorPrefs.SetInt(PrefVersionKey, VersionPrefabsActual);
@@ -156,17 +139,7 @@ public static class GeneradorPrefabsProyecto
         CablearEscenaSiAbierta(
             prefabLanzapelotas,
             prefabRaquetaMano,
-            prefabBolaBolera,
-            prefabBolo,
-            prefabSoporteBola,
-            matMaderaBase,
-            matMaderaClara,
-            matMaderaOscura,
-            matLineaFalta,
-            matFlecha,
-            matTope,
-            matSoporte,
-            physPasilloMadera,
+            prefabDianaTenis,
             prefabSaco,
             prefabGuante,
             prefabDummy);
@@ -184,7 +157,6 @@ public static class GeneradorPrefabsProyecto
             DirPhysics,
             "Assets/Project/Prefabs",
             DirPrefabsTenis,
-            DirPrefabsBolera,
             DirPrefabsCombate
         };
 
@@ -447,127 +419,55 @@ public static class GeneradorPrefabsProyecto
         }
     }
 
-    static GameObject CrearPrefabBoloBolera(PhysicsMaterial phys)
+    static GameObject CrearPrefabDianaTenis(
+        Material matRojo,
+        Material matBlanco,
+        Material matCentro,
+        Material matAcertada,
+        Material matSoporte)
     {
-        string ruta = $"{DirPrefabsBolera}/BoloBolera.prefab";
-        var root = new GameObject("BoloBolera");
+        string ruta = $"{DirPrefabsTenis}/DianaTenis.prefab";
+        var root = new GameObject("DianaTenis");
 
         try
         {
-            var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(FbxBoloBolera);
-            if (fbx)
+            // Trigger generoso frontal (cara +Z mira hacia la sala / jugador)
+            var col = root.AddComponent<SphereCollider>();
+            col.isTrigger = true;
+            col.radius = 0.24f;
+            col.center = new Vector3(0f, 0f, 0.02f);
+
+            var discoBase = CrearParte(PrimitiveType.Cylinder, "MarcoTrasero",
+                new Vector3(0f, 0f, -0.014f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.45f, 0.010f, 0.45f), matSoporte, root.transform, false);
+
+            var anilloExterior = CrearParte(PrimitiveType.Cylinder, "AnilloExterior",
+                new Vector3(0f, 0f, 0.002f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.42f, 0.009f, 0.42f), matRojo, root.transform, false);
+
+            var anilloMedio = CrearParte(PrimitiveType.Cylinder, "AnilloMedio",
+                new Vector3(0f, 0f, 0.007f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.30f, 0.009f, 0.30f), matBlanco, root.transform, false);
+
+            var anilloInterior = CrearParte(PrimitiveType.Cylinder, "AnilloInterior",
+                new Vector3(0f, 0f, 0.012f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.18f, 0.009f, 0.18f), matRojo, root.transform, false);
+
+            var centro = CrearParte(PrimitiveType.Cylinder, "CentroDiana",
+                new Vector3(0f, 0f, 0.017f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.08f, 0.009f, 0.08f), matCentro, root.transform, false);
+
+            var diana = root.AddComponent<DianaTenis>();
+            diana.triggerCol = col;
+            diana.materialAcertada = matAcertada;
+            diana.renderersAnillos = new[]
             {
-                var contenedor = new GameObject("Modelo");
-                contenedor.transform.SetParent(root.transform, false);
-
-                var instanciaFbx = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
-                instanciaFbx.name = "Malla";
-                instanciaFbx.transform.SetParent(contenedor.transform, false);
-                EliminarCollidersRecursivo(instanciaFbx);
-                NormalizarPivoteEnBase(contenedor.transform, BoloBolera.AlturaBolo);
-            }
-
-            var baseBox = root.AddComponent<BoxCollider>();
-            baseBox.size = new Vector3(0.054f, 0.04f, 0.054f);
-            baseBox.center = new Vector3(0f, 0.02f, 0f);
-            baseBox.sharedMaterial = phys;
-
-            var cuerpoCap = root.AddComponent<CapsuleCollider>();
-            cuerpoCap.radius = 0.042f;
-            cuerpoCap.height = 0.24f;
-            cuerpoCap.center = new Vector3(0f, 0.16f, 0f);
-            cuerpoCap.sharedMaterial = phys;
-
-            var rb = root.AddComponent<Rigidbody>();
-            rb.mass = 0.34f;
-            rb.linearDamping = 0.10f;
-            rb.angularDamping = 0.15f;
-            rb.centerOfMass = new Vector3(0f, 0.075f, 0f);
-            rb.interpolation = RigidbodyInterpolation.Interpolate;
-            rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
-
-            root.AddComponent<BoloBolera>();
-
-            return PrefabUtility.SaveAsPrefabAsset(root, ruta);
-        }
-        finally
-        {
-            Object.DestroyImmediate(root);
-        }
-    }
-
-    static GameObject ActualizarPrefabBolaBolera(PhysicsMaterial phys, Material matBola)
-    {
-        string ruta = $"{DirPrefabsBolera}/BolaBolera.prefab";
-        var root = PrefabUtility.LoadPrefabContents(ruta);
-        if (!root) return null;
-
-        try
-        {
-            root.transform.localScale = Vector3.one;
-
-            var col = root.GetComponent<SphereCollider>();
-            if (col)
-            {
-                col.radius = 0.095f;
-                col.center = Vector3.zero;
-                col.sharedMaterial = phys;
-            }
-
-            var viejoModelo = root.transform.Find("Modelo");
-            if (viejoModelo) Object.DestroyImmediate(viejoModelo.gameObject);
-            var viejosAgujeros = root.transform.Find("AgujerosBola");
-            if (viejosAgujeros) Object.DestroyImmediate(viejosAgujeros.gameObject);
-
-            var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(FbxBolaBolera);
-            if (fbx)
-            {
-                var mf = root.GetComponent<MeshFilter>();
-                if (mf) Object.DestroyImmediate(mf);
-                var mr = root.GetComponent<MeshRenderer>();
-                if (mr) Object.DestroyImmediate(mr);
-
-                var contenedor = new GameObject("Modelo");
-                contenedor.transform.SetParent(root.transform, false);
-
-                var instanciaFbx = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
-                instanciaFbx.name = "Malla";
-                instanciaFbx.transform.SetParent(contenedor.transform, false);
-                EliminarCollidersRecursivo(instanciaFbx);
-                NormalizarCentradoUniforme(contenedor.transform, 0.19f);
-                AplicarMaterialRecursivo(contenedor, matBola);
-            }
-            else
-            {
-                var mr = root.GetComponent<MeshRenderer>();
-                if (mr) mr.sharedMaterial = matBola;
-            }
-
-            return PrefabUtility.SaveAsPrefabAsset(root, ruta);
-        }
-        finally
-        {
-            PrefabUtility.UnloadPrefabContents(root);
-        }
-    }
-
-    static GameObject CrearPrefabSoporteBola(Material matSoporte, Material matMaderaOscura)
-    {
-        string ruta = $"{DirPrefabsBolera}/SoporteBolaBolera.prefab";
-        var root = new GameObject("SoporteBolaBolera");
-
-        try
-        {
-            const float alturaSoporte = 0.66f;
-            CrearParte(PrimitiveType.Cylinder, "BaseSoporte",
-                new Vector3(0f, 0.015f, 0f), Quaternion.identity,
-                new Vector3(0.24f, 0.015f, 0.24f), matSoporte, root.transform, false);
-            CrearParte(PrimitiveType.Cylinder, "MastilSoporte",
-                new Vector3(0f, alturaSoporte * 0.5f, 0f), Quaternion.identity,
-                new Vector3(0.055f, alturaSoporte * 0.5f, 0.055f), matSoporte, root.transform, false);
-            CrearParte(PrimitiveType.Cylinder, "CunaSoporte",
-                new Vector3(0f, alturaSoporte - 0.015f, 0f), Quaternion.identity,
-                new Vector3(0.15f, 0.015f, 0.15f), matMaderaOscura, root.transform, false);
+                discoBase.GetComponent<Renderer>(),
+                anilloExterior.GetComponent<Renderer>(),
+                anilloMedio.GetComponent<Renderer>(),
+                anilloInterior.GetComponent<Renderer>(),
+                centro.GetComponent<Renderer>()
+            };
 
             return PrefabUtility.SaveAsPrefabAsset(root, ruta);
         }
@@ -792,17 +692,7 @@ public static class GeneradorPrefabsProyecto
     static void CablearEscenaSiAbierta(
         GameObject lanzapelotasPrefab,
         GameObject raquetaManoPrefab,
-        GameObject bolaBoleraPrefab,
-        GameObject boloPrefab,
-        GameObject soporteBolaPrefab,
-        Material matMaderaBase,
-        Material matMaderaClara,
-        Material matMaderaOscura,
-        Material matLineaFalta,
-        Material matFlecha,
-        Material matTope,
-        Material matSoporte,
-        PhysicsMaterial physPasillo,
+        GameObject dianaTenisPrefab,
         GameObject sacoPrefab,
         GameObject guantePrefab,
         GameObject dummyPrefab)
@@ -818,25 +708,18 @@ public static class GeneradorPrefabsProyecto
         {
             tenis.lanzapelotasPrefab = lanzapelotasPrefab;
             tenis.raquetaPrefab = raquetaManoPrefab;
+            tenis.dianaPrefab = dianaTenisPrefab;
             EditorUtility.SetDirty(tenis);
             modificada = true;
         }
 
-        var bolera = Object.FindFirstObjectByType<BoleraManager>();
-        if (bolera)
+        var partida = Object.FindFirstObjectByType<Partida>();
+        var palo = Object.FindFirstObjectByType<SelectorPalo>();
+        if (partida && palo)
         {
-            if (bolaBoleraPrefab) bolera.bolaBoleraPrefab = bolaBoleraPrefab;
-            bolera.boloPrefab = boloPrefab;
-            bolera.soporteBolaPrefab = soporteBolaPrefab;
-            bolera.matMaderaBase = matMaderaBase;
-            bolera.matMaderaClara = matMaderaClara;
-            bolera.matMaderaOscura = matMaderaOscura;
-            bolera.matLineaFalta = matLineaFalta;
-            bolera.matFlecha = matFlecha;
-            bolera.matTope = matTope;
-            bolera.matSoporte = matSoporte;
-            bolera.matFisicoPasillo = physPasillo;
-            EditorUtility.SetDirty(bolera);
+            partida.selectorPalo = palo;
+            partida.paloMano = palo.GetComponent<PaloMano>();
+            EditorUtility.SetDirty(partida);
             modificada = true;
         }
 
@@ -844,6 +727,8 @@ public static class GeneradorPrefabsProyecto
         ControladorGuantesCombate guantesCombate = null;
         if (playSpace)
         {
+            if (palo) playSpace.palo = palo.transform;
+
             guantesCombate = playSpace.GetComponent<ControladorGuantesCombate>();
             if (!guantesCombate) guantesCombate = playSpace.gameObject.AddComponent<ControladorGuantesCombate>();
             guantesCombate.guantePrefab = guantePrefab;
@@ -895,15 +780,67 @@ public static class GeneradorPrefabsProyecto
 
         try
         {
-            var clubAzul = root.transform.Find("club-blue");
-            var cabeza = root.transform.Find("Cabeza");
-            if (clubAzul && cabeza)
+            // Quitar componentes heredados de agarre manual para que funcione como PaloMano
+            foreach (var grab in root.GetComponents<Oculus.Interaction.HandGrab.HandGrabInteractable>())
+                Object.DestroyImmediate(grab);
+            foreach (var grab in root.GetComponents<Oculus.Interaction.GrabInteractable>())
+                Object.DestroyImmediate(grab);
+            foreach (var grabbable in root.GetComponents<Oculus.Interaction.Grabbable>())
+                Object.DestroyImmediate(grabbable);
+
+            var colRaiz = root.GetComponent<BoxCollider>();
+            if (colRaiz) Object.DestroyImmediate(colRaiz);
+
+            var rb = root.GetComponent<Rigidbody>();
+            if (!rb) rb = root.AddComponent<Rigidbody>();
+            rb.isKinematic = true;
+            rb.useGravity = false;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+            if (!root.GetComponent<PaloMano>())
+                root.AddComponent<PaloMano>();
+
+            // Contenedor VisualPalo rotado 180° en Z para que la empuñadura esté en (0,0,0) y el palo salga hacia +Y (como la raqueta)
+            var visualPalo = root.transform.Find("VisualPalo");
+            if (!visualPalo)
             {
-                Vector3 delta = cabeza.localPosition - clubAzul.localPosition;
-                Vector3 posBase = new Vector3(0f, -0.78f, 0f);
-                clubAzul.localPosition = posBase;
-                cabeza.localPosition = posBase + delta;
+                var go = new GameObject("VisualPalo");
+                visualPalo = go.transform;
+                visualPalo.SetParent(root.transform, false);
             }
+            visualPalo.localPosition = Vector3.zero;
+            visualPalo.localRotation = Quaternion.Euler(0f, 0f, 180f);
+            visualPalo.localScale = Vector3.one;
+
+            Transform clubAzul = visualPalo.Find("club-blue") ?? root.transform.Find("club-blue");
+            var cabeza = root.transform.Find("Cabeza");
+
+            if (clubAzul)
+            {
+                clubAzul.SetParent(visualPalo, false);
+                clubAzul.localRotation = Quaternion.identity;
+                clubAzul.localPosition = Vector3.zero;
+
+                // Medir dónde queda el punto más alto (empuñadura) y más bajo (cabeza) del modelo FBX
+                if (CalcularBounds(clubAzul, out Bounds b))
+                {
+                    Vector3 maxLocal = visualPalo.InverseTransformPoint(b.max);
+                    // Subir/ajustar para que la parte superior del grip quede en (0, 0, 0) de Palo
+                    clubAzul.localPosition -= new Vector3(0f, maxLocal.y - 0.04f, 0f);
+                }
+
+                if (cabeza && CalcularBounds(clubAzul, out Bounds bFinal))
+                {
+                    Vector3 puntoCabezaMundo = new Vector3(bFinal.center.x, bFinal.min.y + 0.04f, bFinal.center.z);
+                    cabeza.localPosition = root.transform.InverseTransformPoint(puntoCabezaMundo);
+                    cabeza.localRotation = Quaternion.Euler(-19.59f, 0f, 0f);
+                }
+            }
+
+            var selector = root.GetComponent<SelectorPalo>();
+            var golpe = cabeza ? cabeza.GetComponent<GolpePalo>() : root.GetComponentInChildren<GolpePalo>(true);
+            if (selector && golpe)
+                selector.golpePalo = golpe;
 
             PrefabUtility.SaveAsPrefabAsset(root, ruta);
         }

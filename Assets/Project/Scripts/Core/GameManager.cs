@@ -14,7 +14,6 @@ public class GameManager : MonoBehaviour
     public Partida partida;
     public CargadorNiveles cargador;
     public TenisManager tenis;
-    public BoleraManager bolera;
     public BoxeoManager boxeo;
     public PvpManager pvp;
     public ControladorGuantesCombate guantesCombate;
@@ -46,8 +45,6 @@ public class GameManager : MonoBehaviour
         if (!cargador) cargador = FindFirstObjectByType<CargadorNiveles>();
         if (!tenis) tenis = GetComponent<TenisManager>();
         if (!tenis) tenis = FindFirstObjectByType<TenisManager>();
-        if (!bolera) bolera = GetComponent<BoleraManager>();
-        if (!bolera) bolera = FindFirstObjectByType<BoleraManager>();
         if (!boxeo) boxeo = GetComponent<BoxeoManager>();
         if (!boxeo) boxeo = FindFirstObjectByType<BoxeoManager>();
         if (!pvp) pvp = GetComponent<PvpManager>();
@@ -83,11 +80,7 @@ public class GameManager : MonoBehaviour
     {
         ResolverReferencias();
 
-        if (bolera)
-            bolera.ModoHistoriaActivo = ExperienciaActual == TipoExperiencia.ModoHistoria;
-
         if (modo != ModoJuego.Tenis && tenis) tenis.Desactivar();
-        if (modo != ModoJuego.Bolera && bolera) bolera.Desactivar();
         if (modo != ModoJuego.Boxeo && boxeo) boxeo.Desactivar();
         if (modo != ModoJuego.PVP && pvp) pvp.Desactivar();
 
@@ -113,10 +106,11 @@ public class GameManager : MonoBehaviour
         switch (modo)
         {
             case ModoJuego.Tenis:
-                if (tenis) tenis.Activar();
-                break;
-            case ModoJuego.Bolera:
-                if (bolera) bolera.Activar();
+                if (tenis)
+                {
+                    tenis.ModoDianasActivo = ExperienciaActual == TipoExperiencia.ModoHistoria;
+                    tenis.Activar();
+                }
                 break;
             case ModoJuego.Boxeo:
                 if (boxeo) boxeo.Activar();
@@ -130,7 +124,6 @@ public class GameManager : MonoBehaviour
     public void DesactivarTodosLosDeportes()
     {
         if (tenis) tenis.Desactivar();
-        if (bolera) bolera.Desactivar();
         if (boxeo) boxeo.Desactivar();
         if (pvp) pvp.Desactivar();
         if (partida) partida.EstablecerVisibilidadGolf(false);
@@ -141,7 +134,6 @@ public class GameManager : MonoBehaviour
         EnPausa = pausado;
         if (partida) partida.EstablecerPausa(pausado);
         if (tenis) tenis.EstablecerPausa(pausado);
-        if (bolera) bolera.EstablecerPausa(pausado);
         if (boxeo) boxeo.EstablecerPausa(pausado);
         if (pvp) pvp.EstablecerPausa(pausado);
         if (historia) historia.EstablecerPausa(pausado);
@@ -154,9 +146,6 @@ public class GameManager : MonoBehaviour
         {
             case ModoJuego.Tenis:
                 if (tenis) tenis.RecolocarDelanteJugador();
-                break;
-            case ModoJuego.Bolera:
-                if (bolera) bolera.RecolocarDelanteJugador();
                 break;
             case ModoJuego.Boxeo:
                 if (boxeo) boxeo.RecolocarDelanteJugador();
