@@ -14,11 +14,14 @@ public class GolpeTeclado : MonoBehaviour
 
     void Awake()
     {
+#if UNITY_EDITOR
         if (!selectorPalo) selectorPalo = FindFirstObjectByType<SelectorPalo>();
+#endif
     }
 
     void Update()
     {
+#if UNITY_EDITOR
         if (Keyboard.current == null || !Keyboard.current.spaceKey.wasPressedThisFrame) return;
         if (partida && !partida.PuedeGolpear) return;
         if (!bola || !cabeza) return;
@@ -41,5 +44,6 @@ public class GolpeTeclado : MonoBehaviour
         if (AudioJuego.Instancia)
             AudioJuego.Instancia.ReproducirGolpeGolf(bola.position, golpe.magnitude / Mathf.Max(0.1f, maxVel));
         if (partida) partida.SumarGolpe();
+#endif
     }
 }
