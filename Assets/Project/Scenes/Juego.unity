@@ -1893,6 +1893,9 @@ GameObject:
   - component: {fileID: 2053998791}
   - component: {fileID: 2053998792}
   - component: {fileID: 2053998793}
+  - component: {fileID: 2053998796}
+  - component: {fileID: 2053998795}
+  - component: {fileID: 2053998794}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -2009,6 +2012,8 @@ MonoBehaviour:
   espacio: {fileID: 2053998784}
   partida: {fileID: 1721968564}
   cargador: {fileID: 1721968569}
+  gameManager: {fileID: 0}
+  historia: {fileID: 0}
   selectorPalo: {fileID: 0}
   guiaVisual: {fileID: 2053998786}
   tenis: {fileID: 2053998789}
@@ -2047,6 +2052,7 @@ MonoBehaviour:
   enfriamiento: 1.2
   radioAgarreMano: 0.28
   minDotPalmaACara: 0.55
+  maxVelocidadMenu: 0.45
 --- !u!114 &2053998789
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2141,6 +2147,7 @@ MonoBehaviour:
   partida: {fileID: 1721968564}
   sacoPrefab: {fileID: 7922989209071294365, guid: b5d351a951994fc499da906160189f94, type: 3}
   guantePrefab: {fileID: 4571244161796398321, guid: 205c3c83ee9ad99479abcc4971080961, type: 3}
+  guantesCombate: {fileID: 2053998796}
   distanciaIdealSaco: 0.92
   distanciaMinSaco: 0.68
   distanciaMaxSaco: 1.4
@@ -2161,8 +2168,67 @@ MonoBehaviour:
   partida: {fileID: 1721968564}
   dummyPrefab: {fileID: 803454199741392059, guid: 4410d7961f7404e4dad24ed07be613af, type: 3}
   guantePrefab: {fileID: 4571244161796398321, guid: 205c3c83ee9ad99479abcc4971080961, type: 3}
+  guantesCombate: {fileID: 2053998796}
   distanciaMinimaSpawn: 1.6
   retardoSiguienteEnemigo: 0.45
+--- !u!114 &2053998794
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc41fca014969d942be327f397f29dc6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ModoHistoriaManager
+  objetivoGolfMaxGolpes: 3
+  objetivoTenisGolpes: 10
+  objetivoBoxeoGolpes: 10
+  objetivoPvpEliminados: 3
+  duracionCelebracion: 2
+  permitirDebugSaltarReto: 1
+  gameManager: {fileID: 0}
+  partida: {fileID: 0}
+  tenis: {fileID: 0}
+  bolera: {fileID: 0}
+  boxeo: {fileID: 0}
+  pvp: {fileID: 0}
+--- !u!114 &2053998795
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b2029e2e9289374089bc490a70b1869, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameManager
+  espacio: {fileID: 2053998784}
+  partida: {fileID: 1721968564}
+  cargador: {fileID: 1721968569}
+  tenis: {fileID: 2053998789}
+  bolera: {fileID: 2053998791}
+  boxeo: {fileID: 2053998792}
+  pvp: {fileID: 2053998793}
+  guantesCombate: {fileID: 2053998796}
+  historia: {fileID: 2053998794}
+--- !u!114 &2053998796
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2fdb3ea1c3f344248ab8c5e239d3d318, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ControladorGuantesCombate
+  guantePrefab: {fileID: 4571244161796398321, guid: 205c3c83ee9ad99479abcc4971080961, type: 3}
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0

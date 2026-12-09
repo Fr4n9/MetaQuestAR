@@ -21,20 +21,21 @@ public class RaquetaMano : MonoBehaviour
 
     public Handedness Lado => lado;
     public GolpeRaqueta Golpe => _golpe;
+    public bool TienePose => _tienePose;
 
     void Awake()
     {
-        if (visualRaiz || transform.Find("VisualRaqueta"))
+        _visualRaiz = visualRaiz ? visualRaiz : transform.Find("VisualRaqueta")?.gameObject;
+        _col = triggerCol ? triggerCol : GetComponentInChildren<Collider>(true);
+        _golpe = golpeRaqueta ? golpeRaqueta : GetComponentInChildren<GolpeRaqueta>(true);
+
+        if (!_visualRaiz || !_col || !_golpe)
         {
-            _visualRaiz = visualRaiz ? visualRaiz : transform.Find("VisualRaqueta").gameObject;
-            _col = triggerCol ? triggerCol : GetComponentInChildren<Collider>(true);
-            _golpe = golpeRaqueta ? golpeRaqueta : GetComponentInChildren<GolpeRaqueta>(true);
-            if (_golpe) _golpe.EstablecerLado(lado);
-            AplicarVisibilidad(false);
-            return;
+            Debug.LogWarning("[RaquetaMano] Faltan referencias del prefab RaquetaMano. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
         }
 
-        ConstruirFallback();
+        if (_golpe) _golpe.EstablecerLado(lado);
+        AplicarVisibilidad(false);
     }
 
     public void Configurar(Handedness handedness, IHand mano, Transform anchorMando)
@@ -108,6 +109,17 @@ public class RaquetaMano : MonoBehaviour
             return true;
         }
 
+#if UNITY_EDITOR
+        var cam = Camera.main;
+        if (cam)
+        {
+            float ladoSigno = lado == Handedness.Left ? -1f : 1f;
+            pos = cam.transform.position + cam.transform.forward * 0.45f + cam.transform.right * (0.22f * ladoSigno);
+            rot = Quaternion.LookRotation(cam.transform.forward, Vector3.up);
+            return true;
+        }
+#endif
+
         pos = Vector3.zero;
         rot = Quaternion.identity;
         return false;
@@ -119,32 +131,5 @@ public class RaquetaMano : MonoBehaviour
             _visualRaiz.SetActive(mostrar);
         if (_col && _col.enabled != mostrar)
             _col.enabled = mostrar;
-    }
-
-    void ConstruirFallback()
-    {
-        var rb = GetComponent<Rigidbody>();
-        if (!rb) rb = gameObject.AddComponent<Rigidbody>();
-        rb.isKinematic = true;
-        rb.useGravity = false;
-        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-
-        var visual = gameObject.AddComponent<RaquetaVisual>();
-        _visualRaiz = transform.Find("VisualRaqueta") ? transform.Find("VisualRaqueta").gameObject : null;
-        if (!_visualRaiz && visual)
-            _visualRaiz = gameObject;
-
-        var areaGolpe = new GameObject("AreaGolpe");
-        areaGolpe.transform.SetParent(transform, false);
-        areaGolpe.transform.localPosition = new Vector3(0f, 0.48f, 0f);
-        var box = areaGolpe.AddComponent<BoxCollider>();
-        box.isTrigger = true;
-        box.size = new Vector3(0.28f, 0.34f, 0.09f);
-        _col = box;
-
-        _golpe = areaGolpe.AddComponent<GolpeRaqueta>();
-        _golpe.EstablecerLado(lado);
-
-        AplicarVisibilidad(false);
     }
 }

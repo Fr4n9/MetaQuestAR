@@ -368,7 +368,6 @@ MonoBehaviour:
   lado: 1
   velocidadMinimaGolpe: 0.7
   enfriamientoGolpe: 0.16
-  tamanoVisual: 1
   visualRaiz: {fileID: 8039877731154107168}
   triggerCol: {fileID: 7112754390908471521}
   cuerpo: {fileID: 6323613838368712469}

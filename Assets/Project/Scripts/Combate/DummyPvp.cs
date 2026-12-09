@@ -16,11 +16,7 @@ public class DummyPvp : MonoBehaviour, IGolpeableBoxeo
     Transform _pivoteCuerpo;
     Transform _jugadorCabeza;
     CapsuleCollider _col;
-
-    Material _matBase;
     Material _matCuerpo;
-    Material _matCabeza;
-    Material _matDetalle;
 
     bool _eliminado;
     bool _enPausa;
@@ -32,30 +28,27 @@ public class DummyPvp : MonoBehaviour, IGolpeableBoxeo
 
     void Awake()
     {
-        if (pivoteCuerpo)
+        _pivoteCuerpo = pivoteCuerpo ? pivoteCuerpo : transform.Find("PivoteCuerpo");
+        _col = colisionador ? colisionador : GetComponent<CapsuleCollider>();
+
+        if (!_pivoteCuerpo || !_col)
         {
-            _pivoteCuerpo = pivoteCuerpo;
-            _col = colisionador ? colisionador : GetComponent<CapsuleCollider>();
-            if (renderersCuerpo != null && renderersCuerpo.Length > 0 && renderersCuerpo[0] && renderersCuerpo[0].sharedMaterial)
-            {
-                _matCuerpo = new Material(renderersCuerpo[0].sharedMaterial);
-                for (int i = 0; i < renderersCuerpo.Length; i++)
-                {
-                    if (renderersCuerpo[i]) renderersCuerpo[i].sharedMaterial = _matCuerpo;
-                }
-            }
-            return;
+            Debug.LogWarning("[DummyPvp] Faltan referencias del prefab DummyPvp. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
         }
 
-        ConstruirVisual();
+        if (renderersCuerpo != null && renderersCuerpo.Length > 0 && renderersCuerpo[0] && renderersCuerpo[0].sharedMaterial)
+        {
+            _matCuerpo = new Material(renderersCuerpo[0].sharedMaterial);
+            for (int i = 0; i < renderersCuerpo.Length; i++)
+            {
+                if (renderersCuerpo[i]) renderersCuerpo[i].sharedMaterial = _matCuerpo;
+            }
+        }
     }
 
     void OnDestroy()
     {
-        if (_matBase) Destroy(_matBase);
         if (_matCuerpo) Destroy(_matCuerpo);
-        if (_matCabeza) Destroy(_matCabeza);
-        if (_matDetalle) Destroy(_matDetalle);
     }
 
     public void Configurar(Transform cabezaJugador, float alturaTechoSobreSuelo)
@@ -158,102 +151,10 @@ public class DummyPvp : MonoBehaviour, IGolpeableBoxeo
         OnEliminado?.Invoke(this, rapidez, lado);
     }
 
-    void ConstruirVisual()
-    {
-        _matBase = CrearMaterial(new Color(0.16f, 0.18f, 0.23f, 1f), 0.35f);
-        _matCuerpo = CrearMaterial(new Color(0.86f, 0.25f, 0.14f, 1f), 0.50f);
-        _matCabeza = CrearMaterial(new Color(0.95f, 0.78f, 0.20f, 1f), 0.58f);
-        _matDetalle = CrearMaterial(new Color(0.08f, 0.09f, 0.12f, 1f), 0.45f);
-
-        // Collider amplio alrededor del torso y cabeza para facilitar golpes de boxeo
-        _col = gameObject.AddComponent<CapsuleCollider>();
-        _col.isTrigger = false;
-        _col.radius = 0.25f;
-        _col.height = 1.35f;
-        _col.center = new Vector3(0f, 0.90f, 0f);
-        _col.direction = 1;
-
-        // Base circular fija en el suelo
-        CrearParte(transform, PrimitiveType.Cylinder, "BaseSuelo",
-            new Vector3(0f, 0.025f, 0f), Quaternion.identity,
-            new Vector3(0.46f, 0.025f, 0.46f), _matBase);
-
-        // Pivote para tumbar el dummy al golpearlo
-        var pivote = new GameObject("PivoteCuerpo");
-        pivote.transform.SetParent(transform, false);
-        _pivoteCuerpo = pivote.transform;
-
-        // Mástil / columna
-        CrearParte(_pivoteCuerpo, PrimitiveType.Cylinder, "Poste",
-            new Vector3(0f, 0.38f, 0f), Quaternion.identity,
-            new Vector3(0.09f, 0.36f, 0.09f), _matDetalle);
-
-        // Torso acolchado
-        CrearParte(_pivoteCuerpo, PrimitiveType.Capsule, "Torso",
-            new Vector3(0f, 0.90f, 0f), Quaternion.identity,
-            new Vector3(0.36f, 0.32f, 0.26f), _matCuerpo);
-
-        // Cinturón
-        CrearParte(_pivoteCuerpo, PrimitiveType.Cylinder, "Cinturon",
-            new Vector3(0f, 0.64f, 0f), Quaternion.identity,
-            new Vector3(0.35f, 0.045f, 0.25f), _matDetalle);
-
-        // Brazos en guardia
-        CrearParte(_pivoteCuerpo, PrimitiveType.Capsule, "BrazoIzq",
-            new Vector3(-0.22f, 0.96f, 0.11f), Quaternion.Euler(48f, -15f, 18f),
-            new Vector3(0.11f, 0.20f, 0.11f), _matCuerpo);
-        CrearParte(_pivoteCuerpo, PrimitiveType.Capsule, "BrazoDer",
-            new Vector3(0.22f, 0.96f, 0.11f), Quaternion.Euler(48f, 15f, -18f),
-            new Vector3(0.11f, 0.20f, 0.11f), _matCuerpo);
-
-        // Guantes del dummy en guardia
-        CrearParte(_pivoteCuerpo, PrimitiveType.Sphere, "GuardiaIzq",
-            new Vector3(-0.15f, 1.12f, 0.24f), Quaternion.identity,
-            new Vector3(0.12f, 0.12f, 0.12f), _matDetalle);
-        CrearParte(_pivoteCuerpo, PrimitiveType.Sphere, "GuardiaDer",
-            new Vector3(0.15f, 1.12f, 0.24f), Quaternion.identity,
-            new Vector3(0.12f, 0.12f, 0.12f), _matDetalle);
-
-        // Cabeza + visor frontal (+Z mira al jugador)
-        CrearParte(_pivoteCuerpo, PrimitiveType.Sphere, "Cabeza",
-            new Vector3(0f, 1.35f, 0f), Quaternion.identity,
-            new Vector3(0.24f, 0.26f, 0.24f), _matCabeza);
-        CrearParte(_pivoteCuerpo, PrimitiveType.Cube, "Visor",
-            new Vector3(0f, 1.37f, 0.105f), Quaternion.identity,
-            new Vector3(0.16f, 0.06f, 0.06f), _matDetalle);
-    }
-
     void ActualizarColorCuerpo(Color color)
     {
         if (!_matCuerpo) return;
         _matCuerpo.color = color;
         if (_matCuerpo.HasProperty("_BaseColor")) _matCuerpo.SetColor("_BaseColor", color);
-    }
-
-    static void CrearParte(Transform padre, PrimitiveType tipo, string nombre, Vector3 pos, Quaternion rot, Vector3 escala, Material mat)
-    {
-        var go = GameObject.CreatePrimitive(tipo);
-        go.name = nombre;
-        go.transform.SetParent(padre, false);
-        go.transform.localPosition = pos;
-        go.transform.localRotation = rot;
-        go.transform.localScale = escala;
-
-        var col = go.GetComponent<Collider>();
-        if (col) Destroy(col);
-
-        var mr = go.GetComponent<MeshRenderer>();
-        if (mr) mr.sharedMaterial = mat;
-    }
-
-    static Material CrearMaterial(Color color, float smoothness)
-    {
-        var shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (!shader) shader = Shader.Find("Standard");
-        var mat = new Material(shader);
-        mat.color = color;
-        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-        return mat;
     }
 }

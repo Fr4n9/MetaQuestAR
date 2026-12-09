@@ -147,13 +147,12 @@ public class PvpManager : MonoBehaviour
                 go.name = "DummyPvp";
                 _dummy = go.GetComponent<DummyPvp>();
                 if (!_dummy) _dummy = go.AddComponent<DummyPvp>();
+                _dummy.OnEliminado += AlEliminarDummy;
             }
             else
             {
-                var go = new GameObject("DummyPvp");
-                _dummy = go.AddComponent<DummyPvp>();
+                Debug.LogWarning("[PvpManager] Falta dummyPrefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
             }
-            _dummy.OnEliminado += AlEliminarDummy;
         }
     }
 

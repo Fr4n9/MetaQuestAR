@@ -135,13 +135,12 @@ public class BoxeoManager : MonoBehaviour
                 go.name = "SacoBoxeo";
                 _saco = go.GetComponent<SacoBoxeo>();
                 if (!_saco) _saco = go.AddComponent<SacoBoxeo>();
+                _saco.OnSacoGolpeado += AlGolpearSaco;
             }
             else
             {
-                var go = new GameObject("SacoBoxeo");
-                _saco = go.AddComponent<SacoBoxeo>();
+                Debug.LogWarning("[BoxeoManager] Falta sacoPrefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
             }
-            _saco.OnSacoGolpeado += AlGolpearSaco;
         }
     }
 

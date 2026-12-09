@@ -82,8 +82,13 @@ public class MenuJuegoUI : MonoBehaviour
     TextMeshProUGUI _txtRecolocar;
     Button _btnGuia;
     TextMeshProUGUI _txtGuia;
+    Button _btnManoPalo;
+    TextMeshProUGUI _txtManoPalo;
+    GameObject _filaReiniciar;
     Button _btnReiniciar;
     TextMeshProUGUI _txtReiniciar;
+    Button _btnSaltarNivel;
+    TextMeshProUGUI _txtSaltarNivel;
 
     TipoExperiencia _expSeleccionada = TipoExperiencia.ModoHistoria;
     ModoJuego _modoSeleccionado = ModoJuego.Infinito;
@@ -484,8 +489,12 @@ public class MenuJuegoUI : MonoBehaviour
         _filaUtil = filaUtilRt.gameObject;
         _btnRecolocar = CrearBoton(filaUtilRt, "BtnRecolocar", "Recolocar zona", 18, AlPulsarRecolocar, out _txtRecolocar);
         _btnGuia = CrearBoton(filaUtilRt, "BtnGuia", "Guía visual: ON", 18, AlPulsarGuia, out _txtGuia);
+        _btnManoPalo = CrearBoton(fondo, "BtnManoPalo", "Mano palo: Derecha", 18, AlPulsarManoPalo, out _txtManoPalo, 48f, ColorBotonNormal);
 
-        _btnReiniciar = CrearBoton(fondo, "BtnReiniciar", "REINICIAR", 19, AlPulsarReiniciar, out _txtReiniciar, 52f, ColorBotonNormal);
+        var filaReiniciarRt = CrearFilaHorizontal(fondo, "FilaReiniciarSaltar", 52f, 12f);
+        _filaReiniciar = filaReiniciarRt.gameObject;
+        _btnReiniciar = CrearBoton(filaReiniciarRt, "BtnReiniciar", "REINICIAR", 18, AlPulsarReiniciar, out _txtReiniciar, 0f, ColorBotonNormal);
+        _btnSaltarNivel = CrearBoton(filaReiniciarRt, "BtnSaltarNivel", "SALTAR NIVEL", 18, AlPulsarSaltarNivel, out _txtSaltarNivel, 0f, ColorBotonHistoria);
     }
 
     void ConfigurarInteraccionXR(GameObject canvasGo, Canvas canvas, float ancho, float alto)
@@ -599,6 +608,12 @@ public class MenuJuegoUI : MonoBehaviour
         RefrescarTodo();
     }
 
+    void AlPulsarManoPalo()
+    {
+        if (partida) partida.CambiarManoPalo();
+        RefrescarTodo();
+    }
+
     void AlPulsarCadenciaTenis()
     {
         if (!tenis) return;
@@ -627,12 +642,49 @@ public class MenuJuegoUI : MonoBehaviour
         EstablecerPausaGlobal(false);
         if (gameManager)
         {
-            if (_expSeleccionada == TipoExperiencia.ModoHistoria)
+            if (_expSeleccionada == TipoExperiencia.ModoHistoria && historia && historia.Activo)
+                historia.ReiniciarRetoActual();
+            else if (_expSeleccionada == TipoExperiencia.ModoHistoria)
                 gameManager.IniciarModoHistoria();
             else
                 gameManager.IniciarJuegoLibre(_modoSeleccionado);
         }
         RefrescarTodo();
+    }
+
+    void AlPulsarSaltarNivel()
+    {
+        if (_enMenuInicial) return;
+
+        bool historiaActiva = gameManager && gameManager.ExperienciaActual == TipoExperiencia.ModoHistoria && historia && historia.Activo;
+        if (historiaActiva)
+        {
+            if (!historia.permitirDebugSaltarReto) return;
+
+            if (historia.IndiceReto >= ModoHistoriaManager.TotalRetos)
+            {
+                historia.SaltarRetoActual(instantaneo: true);
+                return;
+            }
+
+            _enMenuInicial = false;
+            _menuAbierto = false;
+            _menuCanvas.gameObject.SetActive(false);
+            EstablecerPausaGlobal(false);
+            historia.SaltarRetoActual(instantaneo: true);
+            RefrescarTodo();
+            return;
+        }
+
+        if (gameManager && gameManager.ExperienciaActual == TipoExperiencia.JuegoLibre &&
+            gameManager.ModoLibreActual == ModoJuego.Infinito && cargador)
+        {
+            _menuAbierto = false;
+            _menuCanvas.gameObject.SetActive(false);
+            EstablecerPausaGlobal(false);
+            cargador.Siguiente();
+            RefrescarTodo();
+        }
     }
 
     void RefrescarTodo()
@@ -706,6 +758,7 @@ public class MenuJuegoUI : MonoBehaviour
         if (_filaPalos) _filaPalos.SetActive(mostrarControlesGolf);
         _btnRecuperar.gameObject.SetActive(mostrarControlesGolf && !_enMenuInicial);
         _btnGuia.gameObject.SetActive(mostrarControlesGolf);
+        if (_btnManoPalo) _btnManoPalo.gameObject.SetActive(mostrarControlesGolf);
 
         _filaTenis.SetActive(mostrarControlesTenis);
         _btnCadenciaTenis.gameObject.SetActive(mostrarControlesTenis && !_enMenuInicial);
@@ -731,7 +784,9 @@ public class MenuJuegoUI : MonoBehaviour
         {
             _txtPrincipal.text = "REPETIR MODO HISTORIA";
             _filaUtil.SetActive(false);
+            _filaReiniciar.SetActive(true);
             _btnReiniciar.gameObject.SetActive(true);
+            _btnSaltarNivel.gameObject.SetActive(false);
             _txtReiniciar.text = "VOLVER A JUEGO LIBRE";
             return;
         }
@@ -753,6 +808,12 @@ public class MenuJuegoUI : MonoBehaviour
             bool guiaOn = guiaVisual && guiaVisual.enabled;
             _txtGuia.text = guiaOn ? "Guía visual: ON" : "Guía visual: OFF";
             ActualizarColorBoton(_btnGuia, guiaOn ? ColorBotonActivo : ColorBotonNormal);
+
+            if (_txtManoPalo && partida && partida.paloMano)
+            {
+                string manoPalo = partida.paloMano.Lado == Handedness.Left ? "Izquierda" : "Derecha";
+                _txtManoPalo.text = $"Mano palo: {manoPalo}";
+            }
         }
 
         if (mostrarControlesTenis && tenis)
@@ -782,7 +843,24 @@ public class MenuJuegoUI : MonoBehaviour
                 ModoJuego.PVP => "REINICIAR PVP",
                 _ => "REINICIAR GOLF"
             });
+
+        bool mostrarSaltarHistoria = !_enMenuInicial && historiaActiva && historia && historia.permitirDebugSaltarReto;
+        bool mostrarSaltarGolfLibre = !_enMenuInicial && !historiaActiva && deporteActual == ModoJuego.Infinito && cargador != null;
+        bool mostrarSaltar = mostrarSaltarHistoria || mostrarSaltarGolfLibre;
+
+        _filaReiniciar.SetActive(!_enMenuInicial);
         _btnReiniciar.gameObject.SetActive(!_enMenuInicial);
+        _btnSaltarNivel.gameObject.SetActive(mostrarSaltar);
+        if (mostrarSaltarHistoria)
+        {
+            _txtSaltarNivel.text = historia.IndiceReto < ModoHistoriaManager.TotalRetos
+                ? $"SALTAR NIVEL → {historia.NombreSiguienteReto}"
+                : "SALTAR NIVEL (Final)";
+        }
+        else if (mostrarSaltarGolfLibre)
+        {
+            _txtSaltarNivel.text = "SALTAR HOYO";
+        }
     }
 
     string ObtenerResumenDeporteLibre(ModoJuego deporte)

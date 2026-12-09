@@ -53,7 +53,6 @@ MonoBehaviour:
   intervaloDisparo: 2.4
   tiempoAviso: 0.55
   tiempoVuelo: 0.95
-  radioPelota: 0.038
   vidaPelota: 7
   maxPelotasActivas: 8
   dispersionLateral: 0.25

@@ -179,23 +179,21 @@ public class TenisManager : MonoBehaviour
     {
         if (!_raquetaMano)
         {
-            GameObject go;
             if (raquetaPrefab)
             {
-                go = Instantiate(raquetaPrefab);
+                var go = Instantiate(raquetaPrefab);
                 go.name = "RaquetaMano";
                 _raquetaMano = go.GetComponent<RaquetaMano>();
                 if (!_raquetaMano) _raquetaMano = go.AddComponent<RaquetaMano>();
+
+                _golpeRaqueta = _raquetaMano.Golpe ? _raquetaMano.Golpe : go.GetComponentInChildren<GolpeRaqueta>(true);
+                if (_golpeRaqueta) _golpeRaqueta.OnPelotaGolpeada += AlGolpearPelota;
+                AplicarConfiguracionRaqueta();
             }
             else
             {
-                go = new GameObject("RaquetaMano");
-                _raquetaMano = go.AddComponent<RaquetaMano>();
+                Debug.LogWarning("[TenisManager] Falta raquetaPrefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
             }
-
-            _golpeRaqueta = _raquetaMano.Golpe ? _raquetaMano.Golpe : go.GetComponentInChildren<GolpeRaqueta>(true);
-            if (_golpeRaqueta) _golpeRaqueta.OnPelotaGolpeada += AlGolpearPelota;
-            AplicarConfiguracionRaqueta();
         }
 
         if (!_lanzador)
@@ -206,14 +204,14 @@ public class TenisManager : MonoBehaviour
                 go.name = "LanzapelotasTenis";
                 _lanzador = go.GetComponent<LanzapelotasTenis>();
                 if (!_lanzador) _lanzador = go.AddComponent<LanzapelotasTenis>();
+
+                _lanzador.OnPelotaLanzada += AlLanzarPelota;
+                _lanzador.OnPelotaPerdida += AlPerderPelota;
             }
             else
             {
-                var go = new GameObject("LanzapelotasTenis");
-                _lanzador = go.AddComponent<LanzapelotasTenis>();
+                Debug.LogWarning("[TenisManager] Falta lanzapelotasPrefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
             }
-            _lanzador.OnPelotaLanzada += AlLanzarPelota;
-            _lanzador.OnPelotaPerdida += AlPerderPelota;
         }
     }
 
@@ -232,16 +230,34 @@ public class TenisManager : MonoBehaviour
         _raquetaMano.EstablecerVisible(_activo && !_enPausa);
     }
 
+    static bool ManoUsable(IHand mano)
+    {
+        return mano != null && mano.IsConnected && mano.IsTrackedDataValid;
+    }
+
     void BuscarManosYAnchors()
     {
         var manos = FindObjectsByType<Oculus.Interaction.Input.Hand>(FindObjectsSortMode.None);
+        IHand mejorIzq = null;
+        IHand mejorDer = null;
         for (int i = 0; i < manos.Length; i++)
         {
             var m = manos[i];
             if (!m || !m.gameObject.activeInHierarchy || m is SyntheticHand) continue;
-            if (m.Handedness == Handedness.Left) _manoIzq = m;
-            else if (m.Handedness == Handedness.Right) _manoDer = m;
+            if (m.Handedness == Handedness.Left)
+            {
+                if (mejorIzq == null || (!ManoUsable(mejorIzq) && ManoUsable(m)))
+                    mejorIzq = m;
+            }
+            else if (m.Handedness == Handedness.Right)
+            {
+                if (mejorDer == null || (!ManoUsable(mejorDer) && ManoUsable(m)))
+                    mejorDer = m;
+            }
         }
+
+        if (mejorIzq != null) _manoIzq = mejorIzq;
+        if (mejorDer != null) _manoDer = mejorDer;
 
         if (!_anchorIzq)
         {
@@ -269,6 +285,7 @@ public class TenisManager : MonoBehaviour
         if (espacio.GetPoseDelanteJugador(distanciaIdealLanzador, distanciaMinLanzador, distanciaMaxLanzador,
             new Vector3(0.45f, 0.8f, 0.45f), out Pose pose))
         {
+            pose.position = espacio.ColocarSobreSuelo(pose.position);
             _lanzador.transform.SetPositionAndRotation(pose.position, pose.rotation);
             return;
         }
@@ -276,8 +293,7 @@ public class TenisManager : MonoBehaviour
         Vector3 frente = Vector3.ProjectOnPlane(espacio.cabeza.forward, Vector3.up);
         if (frente.sqrMagnitude < 0.001f) frente = Vector3.forward;
         frente.Normalize();
-        Vector3 pos = espacio.cabeza.position + frente * 2.0f;
-        pos.y = espacio.cabeza.position.y - 1.4f;
+        Vector3 pos = espacio.ColocarSobreSuelo(espacio.cabeza.position + frente * 2.0f);
         _lanzador.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(-frente, Vector3.up));
     }
 
@@ -306,9 +322,10 @@ public class TenisManager : MonoBehaviour
     {
         if (!_activo) return;
 
-        if ((_manoIzq == null || _manoDer == null) && Time.time >= _proximaBusquedaManos)
+        IHand manoActiva = manoRaqueta == Handedness.Left ? _manoIzq : _manoDer;
+        if (!ManoUsable(manoActiva) && Time.time >= _proximaBusquedaManos)
         {
-            _proximaBusquedaManos = Time.time + 0.5f;
+            _proximaBusquedaManos = Time.time + 0.4f;
             BuscarManosYAnchors();
         }
 

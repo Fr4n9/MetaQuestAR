@@ -94,16 +94,14 @@ public class ControladorGuantesCombate : MonoBehaviour
 
     GuanteBoxeo CrearGuante(string nombre, Handedness lado, IHand mano, Transform anchor, MonoBehaviour objetivo)
     {
-        GameObject go;
-        if (guantePrefab)
+        if (!guantePrefab)
         {
-            go = Instantiate(guantePrefab);
-            go.name = nombre;
+            Debug.LogWarning("[ControladorGuantesCombate] Falta guantePrefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
+            return null;
         }
-        else
-        {
-            go = new GameObject(nombre);
-        }
+
+        GameObject go = Instantiate(guantePrefab);
+        go.name = nombre;
 
         var guante = go.GetComponent<GuanteBoxeo>();
         if (!guante) guante = go.AddComponent<GuanteBoxeo>();

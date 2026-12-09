@@ -38,6 +38,7 @@ public class Partida : MonoBehaviour
     public PlaySpace espacio;
     public CargadorNiveles cargador;
     public SelectorPalo selectorPalo;
+    public PaloMano paloMano;
 
     public bool EnTransicion => _enTransicion;
     public bool EnPausa => _enPausa;
@@ -73,6 +74,17 @@ public class Partida : MonoBehaviour
         if (bola) bola.isKinematic = true;
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!selectorPalo) selectorPalo = FindFirstObjectByType<SelectorPalo>();
+        if (!paloMano && selectorPalo) paloMano = selectorPalo.GetComponent<PaloMano>();
+        if (!paloMano && selectorPalo) paloMano = selectorPalo.gameObject.AddComponent<PaloMano>();
+        if (espacio && paloMano) espacio.palo = paloMano.transform;
+    }
+
+    public void CambiarManoPalo()
+    {
+        if (!paloMano && selectorPalo)
+            paloMano = selectorPalo.GetComponent<PaloMano>();
+        if (paloMano) paloMano.CambiarMano();
+        OnEstadoCambiado?.Invoke();
     }
 
     public void ConfigurarDesafioHistoria(bool activo, int maxGolpes = 3)
@@ -85,6 +97,8 @@ public class Partida : MonoBehaviour
     public void EstablecerPausa(bool pausada)
     {
         _enPausa = pausada;
+        if (paloMano && paloMano.gameObject.activeInHierarchy)
+            paloMano.EstablecerVisible(!pausada);
         OnEstadoCambiado?.Invoke();
     }
 
@@ -110,6 +124,12 @@ public class Partida : MonoBehaviour
             espacio.palo.gameObject.SetActive(visible);
         else if (selectorPalo)
             selectorPalo.gameObject.SetActive(visible);
+
+        if (paloMano)
+        {
+            paloMano.EstablecerActivo(visible);
+            paloMano.EstablecerVisible(visible && !_enPausa);
+        }
 
         var guia = espacio ? espacio.GetComponent<GuiaVisual>() : FindFirstObjectByType<GuiaVisual>();
         if (guia) guia.enabled = visible;

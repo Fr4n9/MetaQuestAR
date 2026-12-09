@@ -14,6 +14,9 @@ public class ModoHistoriaManager : MonoBehaviour
     public int objetivoPvpEliminados = 3;
     public float duracionCelebracion = 2.0f;
 
+    [Header("Debug")]
+    public bool permitirDebugSaltarReto = true;
+
     [Header("Referencias")]
     public GameManager gameManager;
     public Partida partida;
@@ -47,7 +50,10 @@ public class ModoHistoriaManager : MonoBehaviour
         _ => ModoJuego.Infinito
     };
 
-    public string TituloReto => _indiceReto switch
+    public string TituloReto => ObtenerTituloReto(_indiceReto);
+    public string NombreSiguienteReto => _indiceReto < TotalRetos ? ObtenerTituloReto(_indiceReto + 1) : "Final";
+
+    public static string ObtenerTituloReto(int indice) => indice switch
     {
         1 => "Golf",
         2 => "Tenis",
@@ -206,6 +212,76 @@ public class ModoHistoriaManager : MonoBehaviour
         ActivarRetoActual();
     }
 
+    public void SaltarRetoActual(bool instantaneo = true)
+    {
+        if (!permitirDebugSaltarReto) return;
+        ResolverReferencias();
+
+        if (!_activo)
+        {
+            if (gameManager && gameManager.ExperienciaActual == TipoExperiencia.ModoHistoria)
+                IniciarHistoria();
+            return;
+        }
+
+        if (!instantaneo)
+        {
+            if (_enTransicion) return;
+            AvanzarOSuperarHistoria($"Reto {_indiceReto} saltado");
+            return;
+        }
+
+        StopAllCoroutines();
+        _enTransicion = false;
+        _mensajeTransicion = null;
+
+        if (_indiceReto >= TotalRetos)
+        {
+            CompletarHistoriaInmediato();
+            return;
+        }
+
+        _indiceReto++;
+        _intentosReto = 1;
+        ActivarRetoActual();
+    }
+
+    public void RetoAnterior()
+    {
+        if (!permitirDebugSaltarReto || !_activo) return;
+        IrAReto(Mathf.Max(1, _indiceReto - 1));
+    }
+
+    public void IrAReto(int indiceReto)
+    {
+        if (!permitirDebugSaltarReto) return;
+        ResolverReferencias();
+
+        int destino = Mathf.Clamp(indiceReto, 1, TotalRetos);
+        StopAllCoroutines();
+        _activo = true;
+        _enTransicion = false;
+        _historiaCompletada = false;
+        _indiceReto = destino;
+        _intentosReto = 1;
+        _mensajeTransicion = null;
+
+        ActivarRetoActual();
+    }
+
+    void CompletarHistoriaInmediato()
+    {
+        if (AudioJuego.Instancia) AudioJuego.Instancia.ReproducirVictoria();
+        _activo = false;
+        _enTransicion = false;
+        _historiaCompletada = true;
+        _mensajeTransicion = null;
+
+        if (gameManager) gameManager.DesactivarTodosLosDeportes();
+        OnHistoriaCambiada?.Invoke();
+        OnHistoriaCompletada?.Invoke();
+    }
+
     public void EstablecerPausa(bool pausado)
     {
         _enPausa = pausado;
@@ -217,6 +293,8 @@ public class ModoHistoriaManager : MonoBehaviour
         gameManager.ActivarDeporte(DeporteActual, esHistoriaGolf: _indiceReto == 1);
         if (partida && _indiceReto == 1)
             partida.ConfigurarDesafioHistoria(true, objetivoGolfMaxGolpes);
+        if (_enPausa)
+            gameManager.EstablecerPausa(true);
         OnHistoriaCambiada?.Invoke();
     }
 
@@ -358,10 +436,19 @@ public class ModoHistoriaManager : MonoBehaviour
 #if UNITY_EDITOR
     void Update()
     {
-        if (!_activo || _enPausa || _enTransicion) return;
+        if (!permitirDebugSaltarReto || !_activo) return;
         var kb = Keyboard.current;
-        if (kb != null && kb.kKey.wasPressedThisFrame)
-            AvanzarOSuperarHistoria($"Reto {_indiceReto} completado (Editor)");
+        if (kb == null) return;
+
+        if (kb.kKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
+            SaltarRetoActual(instantaneo: true);
+        else if (kb.jKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
+            RetoAnterior();
+        else if (kb.f1Key.wasPressedThisFrame) IrAReto(1);
+        else if (kb.f2Key.wasPressedThisFrame) IrAReto(2);
+        else if (kb.f3Key.wasPressedThisFrame) IrAReto(3);
+        else if (kb.f4Key.wasPressedThisFrame) IrAReto(4);
+        else if (kb.f5Key.wasPressedThisFrame) IrAReto(5);
     }
 #endif
 }

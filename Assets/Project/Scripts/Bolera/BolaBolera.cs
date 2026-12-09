@@ -29,9 +29,6 @@ public class BolaBolera : MonoBehaviour
     readonly List<MuestraPose> _muestras = new();
     Rigidbody _rb;
     Grabbable _agarre;
-    Material _matBola;
-    Material _matAgujeros;
-    PhysicsMaterial _matFisico;
 
     EstadoBola _estado = EstadoBola.EnSoporte;
     Vector3 _dirPasillo = Vector3.forward;
@@ -48,63 +45,10 @@ public class BolaBolera : MonoBehaviour
     {
         _rb = GetComponent<Rigidbody>();
         _agarre = GetComponent<Grabbable>();
-        if (transform.Find("Modelo") != null)
-            return;
-
-        ConstruirVisualYMaterial();
-    }
-
-    void OnDestroy()
-    {
-        if (_matBola) Destroy(_matBola);
-        if (_matAgujeros) Destroy(_matAgujeros);
-        if (_matFisico) Destroy(_matFisico);
-    }
-
-    void ConstruirVisualYMaterial()
-    {
-        _matBola = CrearMaterial(new Color(0.08f, 0.28f, 0.62f, 1f), 0.85f, 0.15f);
-        _matAgujeros = CrearMaterial(new Color(0.03f, 0.05f, 0.09f, 1f), 0.25f, 0f);
-        _matFisico = new PhysicsMaterial("FisicaBolaBolera")
+        if (transform.Find("Modelo") == null)
         {
-            bounciness = 0.22f,
-            dynamicFriction = 0.04f,
-            staticFriction = 0.04f,
-            bounceCombine = PhysicsMaterialCombine.Minimum,
-            frictionCombine = PhysicsMaterialCombine.Minimum
-        };
-
-        var mr = GetComponent<MeshRenderer>();
-        if (mr) mr.sharedMaterial = _matBola;
-
-        var col = GetComponent<SphereCollider>();
-        if (col) col.sharedMaterial = _matFisico;
-
-        // Tres agujeros decorativos para distinguir la bola de bolos (sin colliders)
-        if (!transform.Find("AgujerosBola"))
-        {
-            var grupo = new GameObject("AgujerosBola");
-            grupo.transform.SetParent(transform, false);
-
-            var temp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Mesh mallaCilindro = temp.GetComponent<MeshFilter>().sharedMesh;
-            DestroyImmediate(temp);
-
-            CrearAgujero(grupo.transform, "AgujeroPulgar", new Vector3(0f, 0.455f, -0.14f), 0.11f, mallaCilindro);
-            CrearAgujero(grupo.transform, "AgujeroIndice", new Vector3(-0.11f, 0.445f, 0.12f), 0.085f, mallaCilindro);
-            CrearAgujero(grupo.transform, "AgujeroMedio", new Vector3(0.11f, 0.445f, 0.12f), 0.085f, mallaCilindro);
+            Debug.LogWarning("[BolaBolera] Falta el modelo visual en BolaBolera.prefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
         }
-    }
-
-    void CrearAgujero(Transform padre, string nombre, Vector3 posLocal, float diametro, Mesh malla)
-    {
-        var go = new GameObject(nombre);
-        go.transform.SetParent(padre, false);
-        go.transform.localPosition = posLocal;
-        go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, posLocal.normalized);
-        go.transform.localScale = new Vector3(diametro, 0.04f, diametro);
-        go.AddComponent<MeshFilter>().sharedMesh = malla;
-        go.AddComponent<MeshRenderer>().sharedMaterial = _matAgujeros;
     }
 
     public void EstablecerDireccionPasillo(Vector3 dirHorizontal)
@@ -125,11 +69,11 @@ public class BolaBolera : MonoBehaviour
         transform.SetPositionAndRotation(posicion, rotacion);
         if (_rb)
         {
-            _rb.isKinematic = false;
-            _rb.useGravity = false;
-            _rb.constraints = RigidbodyConstraints.FreezeAll;
             _rb.linearVelocity = Vector3.zero;
             _rb.angularVelocity = Vector3.zero;
+            _rb.useGravity = false;
+            _rb.constraints = RigidbodyConstraints.FreezeAll;
+            _rb.isKinematic = true;
         }
     }
 
@@ -140,8 +84,8 @@ public class BolaBolera : MonoBehaviour
 
         if (_rb)
         {
-            _rb.constraints = RigidbodyConstraints.None;
             _rb.isKinematic = false;
+            _rb.constraints = RigidbodyConstraints.None;
             _rb.useGravity = true;
             _rb.linearVelocity = Vector3.ClampMagnitude(velocidad, velocidadMaxima);
             Vector3 ejeGiro = Vector3.Cross(Vector3.up, velocidad.normalized);
@@ -167,6 +111,7 @@ public class BolaBolera : MonoBehaviour
                 CambiarEstado(EstadoBola.Agarrada);
                 if (_rb)
                 {
+                    _rb.isKinematic = false;
                     _rb.constraints = RigidbodyConstraints.None;
                     _rb.useGravity = true;
                 }
@@ -272,17 +217,5 @@ public class BolaBolera : MonoBehaviour
     {
         _estado = nuevo;
         _instanteCambioEstado = Time.time;
-    }
-
-    static Material CrearMaterial(Color color, float smoothness, float metallic)
-    {
-        var shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (!shader) shader = Shader.Find("Standard");
-        var mat = new Material(shader);
-        mat.color = color;
-        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-        if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
-        return mat;
     }
 }

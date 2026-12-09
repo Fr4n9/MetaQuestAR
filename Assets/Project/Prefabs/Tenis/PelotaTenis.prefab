@@ -1,5 +1,37 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3875032185473170515
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4507313302902482665}
+  m_Layer: 0
+  m_Name: Modelo
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4507313302902482665
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3875032185473170515}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.00000000888329, y: -0.000000005329973, z: 0.000000005329974}
+  m_LocalScale: {x: 0.03815344, y: 0.03815344, z: 0.03815344}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 6177443908103427375}
+  m_Father: {fileID: 8098904194835228584}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4711174672527461030
 GameObject:
   m_ObjectHideFlags: 0
@@ -11,7 +43,7 @@ GameObject:
   - component: {fileID: 8098904194835228584}
   - component: {fileID: 6456961066072612430}
   - component: {fileID: 6289135546700872786}
-  - component: {fileID: 6423189339036950184}
+  - component: {fileID: 8516455164941725377}
   - component: {fileID: 8255087951693403502}
   m_Layer: 0
   m_Name: PelotaTenis
@@ -84,7 +116,7 @@ Rigidbody:
   m_Interpolate: 1
   m_Constraints: 0
   m_CollisionDetection: 2
---- !u!114 &6423189339036950184
+--- !u!114 &8516455164941725377
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -93,7 +125,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 4711174672527461030}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 6b80fdb0a2fb3dc4189bf1326d65224b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PelotaTenis
 --- !u!114 &8255087951693403502
@@ -111,37 +143,25 @@ MonoBehaviour:
   esTenis: 1
   velocidadMinima: 0.75
   enfriamiento: 0.09
---- !u!1001 &4109403732332527874
+--- !u!1001 &5922244488949576388
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 8098904194835228584}
+    m_TransformParent: {fileID: 4507313302902482665}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 509ddc05aaac0c24cb6f66167f76b67c, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.03815344
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 509ddc05aaac0c24cb6f66167f76b67c, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.03815344
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 509ddc05aaac0c24cb6f66167f76b67c, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.03815344
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 509ddc05aaac0c24cb6f66167f76b67c, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 8.88329e-11
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 509ddc05aaac0c24cb6f66167f76b67c, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -5.3299726e-11
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 509ddc05aaac0c24cb6f66167f76b67c, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 5.329974e-11
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 509ddc05aaac0c24cb6f66167f76b67c, type: 3}
       propertyPath: m_LocalRotation.w
@@ -173,15 +193,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 509ddc05aaac0c24cb6f66167f76b67c, type: 3}
       propertyPath: m_Name
-      value: Modelo
+      value: Malla
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 509ddc05aaac0c24cb6f66167f76b67c, type: 3}
---- !u!4 &4507313302902482665 stripped
+--- !u!4 &6177443908103427375 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 509ddc05aaac0c24cb6f66167f76b67c, type: 3}
-  m_PrefabInstance: {fileID: 4109403732332527874}
+  m_PrefabInstance: {fileID: 5922244488949576388}
   m_PrefabAsset: {fileID: 0}

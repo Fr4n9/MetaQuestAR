@@ -1,4 +1,18 @@
 #if UNITY_EDITOR
+/*
+ * GeneradorPrefabsProyecto.cs (Solo Editor)
+ * -------------------------------------------------------------------------
+ * Herramienta de Editor utilizada para generar y hornear en disco UNA SOLA VEZ
+ * los materiales (.mat), materiales físicos (.physicMaterial), la malla
+ * AroRaqueta.asset y los prefabs sólidos de Tenis, Bolera y Combate en
+ * Assets/Project/ (incluidos los modelos FBX reales normalizados).
+ *
+ * Una vez generados los prefabs y cableados en Juego.unity, los scripts de
+ * runtime ya no necesitan construir esos visuales de forma procedural.
+ * Este archivo queda excluido de las builds de Quest (#if UNITY_EDITOR) y
+ * solo vuelve a ejecutarse si falta algún prefab o si se pulsa manualmente
+ * en Unity: "Proyecto MR / Generar y Actualizar Prefabs".
+ */
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
@@ -6,6 +20,17 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+/// <summary>
+/// Herramienta exclusiva del Editor (#if UNITY_EDITOR, no entra en la build de Quest)
+/// que se utilizó para generar y hornear en disco una sola vez los materiales URP,
+/// PhysicsMaterials, la malla del aro de la raqueta y todos los prefabs del proyecto.
+///
+/// Una vez generados los prefabs en Assets/Project/Prefabs/, los scripts de runtime
+/// ya no construyen geometría procedural ni materiales al vuelo (salvo el pasillo de
+/// bolera cuyo largo se adapta dinámicamente a la sala MRUK). Se conserva aquí para
+/// documentar el origen de los assets y permitir regenerarlos desde:
+///     Proyecto MR -> Generar y Actualizar Prefabs
+/// </summary>
 [InitializeOnLoad]
 public static class GeneradorPrefabsProyecto
 {
@@ -15,6 +40,7 @@ public static class GeneradorPrefabsProyecto
     const string DirMeshes = "Assets/Project/Art/Meshes";
     const string DirPhysics = "Assets/Project/Art/Physics";
 
+    const string DirPrefabsGolf = "Assets/Project/Prefabs/Golf";
     const string DirPrefabsTenis = "Assets/Project/Prefabs/Tenis";
     const string DirPrefabsBolera = "Assets/Project/Prefabs/Bolera";
     const string DirPrefabsCombate = "Assets/Project/Prefabs/Combate";
@@ -24,7 +50,9 @@ public static class GeneradorPrefabsProyecto
     const string FbxBolaBolera = "Assets/Project/Externo/Bowling/fbx/BlueBowlingBall.fbx";
     const string TexBolaBolera = "Assets/Project/Externo/Bowling/simpleBlueBall.png";
 
-    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v1";
+    const int VersionPrefabsActual = 2;
+    const string PrefVersionKey = "MetaQuestAR_PrefabsVersion";
+    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v2";
 
     static GeneradorPrefabsProyecto()
     {
@@ -41,6 +69,7 @@ public static class GeneradorPrefabsProyecto
             SessionState.SetBool(SessionAutoKey, true);
 
             bool faltanPrefabs =
+                EditorPrefs.GetInt(PrefVersionKey, 0) < VersionPrefabsActual ||
                 !File.Exists(Path.Combine(DirPrefabsTenis, "PelotaTenis.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsTenis, "LanzapelotasTenis.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsTenis, "RaquetaMano.prefab")) ||
@@ -116,6 +145,10 @@ public static class GeneradorPrefabsProyecto
         var prefabSaco = CrearPrefabSacoBoxeo(matSacoCuero, matGuanteNegro, matSacoMetal);
         var prefabDummy = CrearPrefabDummyPvp(matDummyBase, matDummyCuerpo, matDummyCabeza, matDummyDetalle);
 
+        // 7. Ajustar pivote del palo de golf en la mano
+        ActualizarPrefabPaloGolf();
+
+        EditorPrefs.SetInt(PrefVersionKey, VersionPrefabsActual);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
@@ -252,11 +285,15 @@ public static class GeneradorPrefabsProyecto
             var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(FbxPelotaTenis);
             if (fbx)
             {
-                var modelo = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
-                modelo.name = "Modelo";
-                modelo.transform.SetParent(root.transform, false);
-                EliminarCollidersRecursivo(modelo);
-                NormalizarCentradoUniforme(modelo.transform, 0.076f);
+                var contenedor = new GameObject("Modelo");
+                contenedor.transform.SetParent(root.transform, false);
+
+                var instanciaFbx = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+                instanciaFbx.name = "Malla";
+                instanciaFbx.transform.SetParent(contenedor.transform, false);
+                EliminarCollidersRecursivo(instanciaFbx);
+                AsegurarMaterialURP(instanciaFbx, matFallback);
+                NormalizarCentradoUniforme(contenedor.transform, 0.076f);
             }
             else
             {
@@ -420,11 +457,14 @@ public static class GeneradorPrefabsProyecto
             var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(FbxBoloBolera);
             if (fbx)
             {
-                var modelo = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
-                modelo.name = "Modelo";
-                modelo.transform.SetParent(root.transform, false);
-                EliminarCollidersRecursivo(modelo);
-                NormalizarPivoteEnBase(modelo.transform, BoloBolera.AlturaBolo);
+                var contenedor = new GameObject("Modelo");
+                contenedor.transform.SetParent(root.transform, false);
+
+                var instanciaFbx = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+                instanciaFbx.name = "Malla";
+                instanciaFbx.transform.SetParent(contenedor.transform, false);
+                EliminarCollidersRecursivo(instanciaFbx);
+                NormalizarPivoteEnBase(contenedor.transform, BoloBolera.AlturaBolo);
             }
 
             var baseBox = root.AddComponent<BoxCollider>();
@@ -487,12 +527,15 @@ public static class GeneradorPrefabsProyecto
                 var mr = root.GetComponent<MeshRenderer>();
                 if (mr) Object.DestroyImmediate(mr);
 
-                var modelo = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
-                modelo.name = "Modelo";
-                modelo.transform.SetParent(root.transform, false);
-                EliminarCollidersRecursivo(modelo);
-                NormalizarCentradoUniforme(modelo.transform, 0.19f);
-                AplicarMaterialRecursivo(modelo, matBola);
+                var contenedor = new GameObject("Modelo");
+                contenedor.transform.SetParent(root.transform, false);
+
+                var instanciaFbx = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+                instanciaFbx.name = "Malla";
+                instanciaFbx.transform.SetParent(contenedor.transform, false);
+                EliminarCollidersRecursivo(instanciaFbx);
+                NormalizarCentradoUniforme(contenedor.transform, 0.19f);
+                AplicarMaterialRecursivo(contenedor, matBola);
             }
             else
             {
@@ -841,6 +884,44 @@ public static class GeneradorPrefabsProyecto
         {
             EditorSceneManager.MarkSceneDirty(escena);
             EditorSceneManager.SaveScene(escena);
+        }
+    }
+
+    static void ActualizarPrefabPaloGolf()
+    {
+        string ruta = $"{DirPrefabsGolf}/Palo.prefab";
+        var root = PrefabUtility.LoadPrefabContents(ruta);
+        if (!root) return;
+
+        try
+        {
+            var clubAzul = root.transform.Find("club-blue");
+            var cabeza = root.transform.Find("Cabeza");
+            if (clubAzul && cabeza)
+            {
+                Vector3 delta = cabeza.localPosition - clubAzul.localPosition;
+                Vector3 posBase = new Vector3(0f, -0.78f, 0f);
+                clubAzul.localPosition = posBase;
+                cabeza.localPosition = posBase + delta;
+            }
+
+            PrefabUtility.SaveAsPrefabAsset(root, ruta);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
+    static void AsegurarMaterialURP(GameObject go, Material matFallback)
+    {
+        if (!matFallback) return;
+        var rends = go.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < rends.Length; i++)
+        {
+            var mat = rends[i].sharedMaterial;
+            if (!mat || !mat.shader || !mat.shader.name.Contains("Universal Render Pipeline"))
+                rends[i].sharedMaterial = matFallback;
         }
     }
 

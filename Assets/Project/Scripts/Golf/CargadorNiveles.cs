@@ -103,8 +103,16 @@ public class CargadorNiveles : MonoBehaviour
             RecolocarHoyo();
         else if (UnityEngine.InputSystem.Keyboard.current.mKey.wasPressedThisFrame && partida)
         {
-            ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 5);
-            CambiarModo(siguiente);
+            if (gameManager && gameManager.ExperienciaActual == TipoExperiencia.ModoHistoria &&
+                gameManager.historia && gameManager.historia.Activo)
+            {
+                gameManager.historia.SaltarRetoActual(instantaneo: true);
+            }
+            else
+            {
+                ModoJuego siguiente = (ModoJuego)(((int)partida.ModoActual + 1) % 5);
+                CambiarModo(siguiente);
+            }
         }
     }
 #endif

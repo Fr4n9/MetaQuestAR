@@ -43,7 +43,7 @@ Los gestos se detectan en `GestosJugador.cs` con filtros anti-falsos positivos (
 
 ### Interacción con Objetos y Menú
 - **Menú UI (`MenuJuegoUI.cs`)**: Toca los botones directamente con el dedo (`PokeInteractable`) o apunta con el rayo de mano/mando + pellizco (`RayInteractable`).
-- **Golf**: Agarra el palo (`Grabbable`) y golpea la bola (`GolpePalo.cs`).
+- **Golf**: El palo va en la mano abierta (**Derecha** por defecto; botón **Mano palo: Derecha/Izquierda** en el menú). No hace falta agarrarlo del suelo. El gesto de 2 dedos sigue cambiando el tipo de palo.
 - **Tenis**: Extiende tu mano activa (**Derecha** por defecto; modificable a **Izquierda** en el menú de Tenis) para usar `RaquetaMano.cs`. No requiere agarrar nada; al pausar o abrir el menú la raqueta se oculta y desactiva el golpe.
 - **Bolera**: Coge la bola del soporte (`Grabbable`) y lánzala hacia los bolos.
 - **Boxeo y PVP**: Cierra o mueve tus manos libremente; los guantes (`GuanteBoxeo.cs`) siguen tus muñecas/nudillos en ambas manos (con respaldo de mandos Touch si no hay Hand Tracking).
@@ -55,11 +55,14 @@ Los gestos se detectan en `GestosJugador.cs` con filtros anti-falsos positivos (
   - `Espacio`: Simular golpe en Golf / Tenis / Bolera / Boxeo / PVP.
   - `R`: Recolocar hoyo o zona del deporte actual delante del jugador.
   - `N`: Siguiente nivel / reiniciar actividad.
-  - `M`: Rotar entre los 5 deportes en Juego Libre.
+  - `M`: Rotar entre los 5 deportes (en Juego Libre o saltando de reto en Modo Historia).
   - `B`: Recuperar bola de Golf (+2 golpes).
   - `H`: Alternar guía visual de Golf.
   - `T`: Disparar pelota de Tenis manualmente.
-  - `K`: Completar el reto actual en Modo Historia (para pruebas rápidas).
+  - `K` / `Flecha Derecha`: Saltar al siguiente reto del Modo Historia al instante (y en el reto 5, completar la historia).
+  - `J` / `Flecha Izquierda`: Volver al reto anterior del Modo Historia.
+  - `F1` – `F5`: Saltar directamente a cualquier reto del Modo Historia (`F1` Golf, `F2` Tenis, `F3` Bolera, `F4` Boxeo, `F5` PVP).
+  - **Botón en el Menú (`SALTAR NIVEL`)**: disponible tanto en Unity Editor como en Meta Quest 3 (se puede activar o desactivar desde `ModoHistoriaManager.permitirDebugSaltarReto`).
 
 ---
 
@@ -88,8 +91,8 @@ Assets/Project/
     ├── Combate/           # ControladorGuantesCombate.cs, GuanteBoxeo.cs, BoxeoManager.cs, SacoBoxeo.cs, PvpManager.cs, DummyPvp.cs
     ├── Core/              # GameManager.cs, ModoHistoriaManager.cs, MenuJuegoUI.cs, GestosJugador.cs, PlaySpace.cs, RoomColliders.cs
     ├── Editor/            # GeneradorPrefabsProyecto.cs (menú Proyecto MR)
-    ├── Golf/              # Partida.cs, CargadorNiveles.cs, SelectorPalo.cs, GolpePalo.cs, GuiaVisual.cs, GolpeTeclado.cs
-    └── Tenis/             # TenisManager.cs, RaquetaMano.cs, GolpeRaqueta.cs, LanzapelotasTenis.cs, RaquetaVisual.cs
+    ├── Golf/              # Partida.cs, CargadorNiveles.cs, SelectorPalo.cs, PaloMano.cs, GolpePalo.cs, GuiaVisual.cs, GolpeTeclado.cs
+    └── Tenis/             # TenisManager.cs, RaquetaMano.cs, GolpeRaqueta.cs, LanzapelotasTenis.cs, PelotaTenis.cs
 ```
 
 ---

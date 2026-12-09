@@ -23,14 +23,8 @@ public class SacoBoxeo : MonoBehaviour, IGolpeableBoxeo
     public Transform brazoSuperior;
     public Transform cadenaVisual;
 
-    Transform _soporteRaiz;
     Transform _pivoteCadena;
     Transform _cuerpoSaco;
-
-    Material _matCuero;
-    Material _matNegro;
-    Material _matMetal;
-    bool _usaPrefab;
 
     Vector2 _angulo;      // x = pitch (alrededor de X), y = roll (alrededor de Z) en radianes
     Vector2 _velAngular;
@@ -48,25 +42,15 @@ public class SacoBoxeo : MonoBehaviour, IGolpeableBoxeo
 
     void Awake()
     {
-        if (soporteRaiz && pivoteCadena && cuerpoSaco)
+        _pivoteCadena = pivoteCadena ? pivoteCadena : transform.Find("SoporteYSaco/PivoteCadena");
+        _cuerpoSaco = cuerpoSaco ? cuerpoSaco : _pivoteCadena?.Find("CuerpoSaco");
+
+        if (!soporteRaiz || !_pivoteCadena || !_cuerpoSaco)
         {
-            _usaPrefab = true;
-            _soporteRaiz = soporteRaiz;
-            _pivoteCadena = pivoteCadena;
-            _cuerpoSaco = cuerpoSaco;
-            ReiniciarMovimiento();
-            return;
+            Debug.LogWarning("[SacoBoxeo] Faltan referencias del prefab SacoBoxeo. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
         }
 
-        ConstruirRecursos();
-        ConstruirEstructura();
-    }
-
-    void OnDestroy()
-    {
-        if (_matCuero) Destroy(_matCuero);
-        if (_matNegro) Destroy(_matNegro);
-        if (_matMetal) Destroy(_matMetal);
+        ReiniciarMovimiento();
     }
 
     public void EstablecerPausa(bool pausado)
@@ -79,36 +63,30 @@ public class SacoBoxeo : MonoBehaviour, IGolpeableBoxeo
         _alturaCentroObjetivo = Mathf.Clamp(alturaCentroSuelo, 0.90f, 1.48f);
         _alturaTechoMax = Mathf.Clamp(alturaTechoSobreSuelo, 1.65f, 2.5f);
 
-        if (_usaPrefab)
+        float altoPivoteDeseado = _alturaCentroObjetivo + alturaSaco * 0.5f + largoCadena;
+        float altoEstructura = Mathf.Min(_alturaTechoMax - 0.05f, Mathf.Max(1.65f, altoPivoteDeseado));
+        float cadenaReal = Mathf.Clamp(altoEstructura - (_alturaCentroObjetivo + alturaSaco * 0.5f), 0.16f, 0.48f);
+
+        if (posteVertical)
         {
-            float altoPivoteDeseado = _alturaCentroObjetivo + alturaSaco * 0.5f + largoCadena;
-            float altoEstructura = Mathf.Min(_alturaTechoMax - 0.05f, Mathf.Max(1.65f, altoPivoteDeseado));
-            float cadenaReal = Mathf.Clamp(altoEstructura - (_alturaCentroObjetivo + alturaSaco * 0.5f), 0.16f, 0.48f);
-
-            if (posteVertical)
-            {
-                posteVertical.localPosition = new Vector3(0f, altoEstructura * 0.5f, -0.56f);
-                Vector3 s = posteVertical.localScale;
-                posteVertical.localScale = new Vector3(s.x, altoEstructura * 0.5f, s.z);
-            }
-            if (brazoSuperior)
-                brazoSuperior.localPosition = new Vector3(0f, altoEstructura, -0.28f);
-            if (_pivoteCadena)
-                _pivoteCadena.localPosition = new Vector3(0f, altoEstructura - 0.03f, 0f);
-            if (cadenaVisual)
-            {
-                cadenaVisual.localPosition = new Vector3(0f, -cadenaReal * 0.5f, 0f);
-                Vector3 s = cadenaVisual.localScale;
-                cadenaVisual.localScale = new Vector3(s.x, cadenaReal * 0.5f, s.z);
-            }
-            if (_cuerpoSaco)
-                _cuerpoSaco.localPosition = new Vector3(0f, -(cadenaReal + alturaSaco * 0.5f), 0f);
-
-            ReiniciarMovimiento();
-            return;
+            posteVertical.localPosition = new Vector3(0f, altoEstructura * 0.5f, -0.56f);
+            Vector3 s = posteVertical.localScale;
+            posteVertical.localScale = new Vector3(s.x, altoEstructura * 0.5f, s.z);
         }
+        if (brazoSuperior)
+            brazoSuperior.localPosition = new Vector3(0f, altoEstructura, -0.28f);
+        if (_pivoteCadena)
+            _pivoteCadena.localPosition = new Vector3(0f, altoEstructura - 0.03f, 0f);
+        if (cadenaVisual)
+        {
+            cadenaVisual.localPosition = new Vector3(0f, -cadenaReal * 0.5f, 0f);
+            Vector3 s = cadenaVisual.localScale;
+            cadenaVisual.localScale = new Vector3(s.x, cadenaReal * 0.5f, s.z);
+        }
+        if (_cuerpoSaco)
+            _cuerpoSaco.localPosition = new Vector3(0f, -(cadenaReal + alturaSaco * 0.5f), 0f);
 
-        ReconstruirEstructura();
+        ReiniciarMovimiento();
     }
 
     public void ReiniciarMovimiento()
@@ -211,144 +189,5 @@ public class SacoBoxeo : MonoBehaviour, IGolpeableBoxeo
         float squashXZ = 1f + _compresion * 0.06f;
         float squashY = 1f - _compresion * 0.04f;
         _cuerpoSaco.localScale = new Vector3(squashXZ, squashY, squashXZ);
-    }
-
-    void ConstruirRecursos()
-    {
-        _matCuero = CrearMaterial(new Color(0.76f, 0.11f, 0.13f, 1f), 0.52f);
-        _matNegro = CrearMaterial(new Color(0.11f, 0.12f, 0.15f, 1f), 0.35f);
-        _matMetal = CrearMaterial(new Color(0.32f, 0.35f, 0.40f, 1f), 0.72f);
-    }
-
-    void ReconstruirEstructura()
-    {
-        if (_soporteRaiz) Destroy(_soporteRaiz.gameObject);
-        ConstruirEstructura();
-    }
-
-    void ConstruirEstructura()
-    {
-        var raiz = new GameObject("SoporteYSaco");
-        raiz.transform.SetParent(transform, false);
-        _soporteRaiz = raiz.transform;
-
-        float altoPivoteDeseado = _alturaCentroObjetivo + alturaSaco * 0.5f + largoCadena;
-        float altoEstructura = Mathf.Min(_alturaTechoMax - 0.05f, Mathf.Max(1.65f, altoPivoteDeseado));
-        float cadenaReal = Mathf.Clamp(altoEstructura - (_alturaCentroObjetivo + alturaSaco * 0.5f), 0.16f, 0.48f);
-
-        // El poste va en -Z respecto al saco (lado opuesto al jugador, ya que +Z apunta al jugador)
-        float zPoste = -0.56f;
-
-        // Base metálica en T estable sobre el suelo
-        CrearParte(_soporteRaiz, PrimitiveType.Cube, "BaseCentral",
-            new Vector3(0f, 0.02f, zPoste * 0.65f), Quaternion.identity,
-            new Vector3(0.08f, 0.04f, Mathf.Abs(zPoste) + 0.32f), _matNegro, conCollider: false);
-        CrearParte(_soporteRaiz, PrimitiveType.Cube, "BaseTransversal",
-            new Vector3(0f, 0.02f, zPoste), Quaternion.identity,
-            new Vector3(0.68f, 0.04f, 0.08f), _matNegro, conCollider: false);
-        CrearParte(_soporteRaiz, PrimitiveType.Cube, "BaseFrontal",
-            new Vector3(0f, 0.015f, 0.05f), Quaternion.identity,
-            new Vector3(0.46f, 0.03f, 0.07f), _matNegro, conCollider: false);
-
-        // Poste vertical trasero y brazo superior voladizo
-        CrearParte(_soporteRaiz, PrimitiveType.Cylinder, "PosteVertical",
-            new Vector3(0f, altoEstructura * 0.5f, zPoste), Quaternion.identity,
-            new Vector3(0.065f, altoEstructura * 0.5f, 0.065f), _matNegro, conCollider: false);
-        CrearParte(_soporteRaiz, PrimitiveType.Cube, "BrazoSuperior",
-            new Vector3(0f, altoEstructura, zPoste * 0.5f), Quaternion.identity,
-            new Vector3(0.065f, 0.065f, Mathf.Abs(zPoste) + 0.08f), _matNegro, conCollider: false);
-
-        // Pivote de giro bajo la punta del brazo superior
-        var pivoteGo = new GameObject("PivoteCadena");
-        pivoteGo.transform.SetParent(_soporteRaiz, false);
-        pivoteGo.transform.localPosition = new Vector3(0f, altoEstructura - 0.03f, 0f);
-        _pivoteCadena = pivoteGo.transform;
-
-        // Argolla y cadena metálica superior
-        CrearParte(_pivoteCadena, PrimitiveType.Cylinder, "Mosqueton",
-            new Vector3(0f, -0.02f, 0f), Quaternion.identity,
-            new Vector3(0.038f, 0.022f, 0.038f), _matMetal, conCollider: false);
-        CrearParte(_pivoteCadena, PrimitiveType.Cylinder, "Cadena",
-            new Vector3(0f, -cadenaReal * 0.5f, 0f), Quaternion.identity,
-            new Vector3(0.022f, cadenaReal * 0.5f, 0.022f), _matMetal, conCollider: false);
-
-        // Cuerpo del saco colgando desde la cadena
-        var sacoGo = new GameObject("CuerpoSaco");
-        sacoGo.transform.SetParent(_pivoteCadena, false);
-        sacoGo.transform.localPosition = new Vector3(0f, -(cadenaReal + alturaSaco * 0.5f), 0f);
-        _cuerpoSaco = sacoGo.transform;
-
-        var cap = sacoGo.AddComponent<CapsuleCollider>();
-        cap.isTrigger = false;
-        cap.radius = radioSaco;
-        cap.height = alturaSaco;
-        cap.direction = 1;
-
-        float semiAltoCilindro = Mathf.Max(0.1f, (alturaSaco - radioSaco * 1.1f) * 0.5f);
-        CrearParte(_cuerpoSaco, PrimitiveType.Cylinder, "CilindroCuero",
-            Vector3.zero, Quaternion.identity,
-            new Vector3(radioSaco * 2f, semiAltoCilindro, radioSaco * 2f), _matCuero, conCollider: false);
-
-        CrearParte(_cuerpoSaco, PrimitiveType.Sphere, "TapaSuperior",
-            new Vector3(0f, semiAltoCilindro, 0f), Quaternion.identity,
-            new Vector3(radioSaco * 2f, radioSaco * 1.1f, radioSaco * 2f), _matNegro, conCollider: false);
-
-        CrearParte(_cuerpoSaco, PrimitiveType.Sphere, "TapaInferior",
-            new Vector3(0f, -semiAltoCilindro, 0f), Quaternion.identity,
-            new Vector3(radioSaco * 2f, radioSaco * 1.1f, radioSaco * 2f), _matNegro, conCollider: false);
-
-        // Cinchas negras superior e inferior
-        CrearParte(_cuerpoSaco, PrimitiveType.Cylinder, "BandaSuperior",
-            new Vector3(0f, semiAltoCilindro - 0.05f, 0f), Quaternion.identity,
-            new Vector3(radioSaco * 2.04f, 0.032f, radioSaco * 2.04f), _matNegro, conCollider: false);
-        CrearParte(_cuerpoSaco, PrimitiveType.Cylinder, "BandaInferior",
-            new Vector3(0f, -semiAltoCilindro + 0.05f, 0f), Quaternion.identity,
-            new Vector3(radioSaco * 2.04f, 0.032f, radioSaco * 2.04f), _matNegro, conCollider: false);
-
-        // 4 correas inclinadas hacia la cadena
-        for (int i = 0; i < 4; i++)
-        {
-            float ang = i * 90f * Mathf.Deg2Rad;
-            Vector3 bordeTop = new Vector3(Mathf.Cos(ang) * radioSaco * 0.78f, semiAltoCilindro + 0.02f, Mathf.Sin(ang) * radioSaco * 0.78f);
-            Vector3 topeCadena = new Vector3(0f, alturaSaco * 0.5f + 0.02f, 0f);
-            Vector3 delta = topeCadena - bordeTop;
-            Quaternion rotCorrea = Quaternion.FromToRotation(Vector3.up, delta.normalized);
-
-            CrearParte(_cuerpoSaco, PrimitiveType.Cube, $"Correa_{i}",
-                (bordeTop + topeCadena) * 0.5f, rotCorrea,
-                new Vector3(0.022f, delta.magnitude, 0.008f), _matNegro, conCollider: false);
-        }
-
-        ReiniciarMovimiento();
-    }
-
-    static void CrearParte(Transform padre, PrimitiveType tipo, string nombre, Vector3 pos, Quaternion rot, Vector3 escala, Material mat, bool conCollider)
-    {
-        var go = GameObject.CreatePrimitive(tipo);
-        go.name = nombre;
-        go.transform.SetParent(padre, false);
-        go.transform.localPosition = pos;
-        go.transform.localRotation = rot;
-        go.transform.localScale = escala;
-
-        if (!conCollider)
-        {
-            var col = go.GetComponent<Collider>();
-            if (col) Destroy(col);
-        }
-
-        var mr = go.GetComponent<MeshRenderer>();
-        if (mr) mr.sharedMaterial = mat;
-    }
-
-    static Material CrearMaterial(Color color, float smoothness)
-    {
-        var shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (!shader) shader = Shader.Find("Standard");
-        var mat = new Material(shader);
-        mat.color = color;
-        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-        return mat;
     }
 }

@@ -200,36 +200,40 @@ public class BoleraManager : MonoBehaviour
             }
             else
             {
-                CrearSoporteBola();
+                Debug.LogWarning("[BoleraManager] Falta soporteBolaPrefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
             }
         }
 
-        if (!_bola && bolaBoleraPrefab)
+        if (!_bola)
         {
-            var go = Instantiate(bolaBoleraPrefab);
-            go.name = "BolaBolera";
-            _bola = go.GetComponent<BolaBolera>();
-            _agarreBola = go.GetComponent<Grabbable>();
-            if (_bola) _bola.OnLanzada += AlLanzarBola;
+            if (bolaBoleraPrefab)
+            {
+                var go = Instantiate(bolaBoleraPrefab);
+                go.name = "BolaBolera";
+                _bola = go.GetComponent<BolaBolera>();
+                _agarreBola = go.GetComponent<Grabbable>();
+                if (_bola) _bola.OnLanzada += AlLanzarBola;
+            }
+            else
+            {
+                Debug.LogWarning("[BoleraManager] Falta bolaBoleraPrefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
+            }
         }
 
         for (int i = 0; i < _bolos.Length; i++)
         {
             if (!_bolos[i])
             {
-                BoloBolera bolo;
-                if (boloPrefab)
+                if (!boloPrefab)
                 {
-                    var go = Instantiate(boloPrefab);
-                    go.name = $"Bolo_{i + 1}";
-                    bolo = go.GetComponent<BoloBolera>();
-                    if (!bolo) bolo = go.AddComponent<BoloBolera>();
+                    Debug.LogWarning("[BoleraManager] Falta boloPrefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
+                    break;
                 }
-                else
-                {
-                    var go = new GameObject($"Bolo_{i + 1}");
-                    bolo = go.AddComponent<BoloBolera>();
-                }
+
+                var go = Instantiate(boloPrefab);
+                go.name = $"Bolo_{i + 1}";
+                var bolo = go.GetComponent<BoloBolera>();
+                if (!bolo) bolo = go.AddComponent<BoloBolera>();
                 bolo.OnDerribado += AlDerribarBolo;
                 _bolos[i] = bolo;
             }
@@ -275,6 +279,7 @@ public class BoleraManager : MonoBehaviour
     void ColocarPistaYBolos()
     {
         Pose inicio = CalcularPoseInicio(out float largo);
+        if (espacio) inicio.position = espacio.ColocarSobreSuelo(inicio.position);
         _largoActual = largo;
         _alturaSuelo = inicio.position.y;
 
@@ -300,8 +305,7 @@ public class BoleraManager : MonoBehaviour
             dir = Vector3.ProjectOnPlane(espacio.cabeza.forward, Vector3.up);
             if (dir.sqrMagnitude < 0.001f) dir = Vector3.forward;
             dir.Normalize();
-            basePos = espacio.cabeza.position + dir * distanciaInicioJugador;
-            basePos.y -= 1.4f;
+            basePos = espacio.ColocarSobreSuelo(espacio.cabeza.position + dir * distanciaInicioJugador);
         }
 
         largo = 2.0f;
@@ -387,20 +391,6 @@ public class BoleraManager : MonoBehaviour
         CrearParte(grupo.transform, PrimitiveType.Cube, "BrazoDer",
             new Vector3(0.026f, 0f, -0.02f), Quaternion.Euler(0f, -38f, 0f),
             new Vector3(0.016f, 0.001f, 0.085f), _matFlecha, conCollider: false);
-    }
-
-    void CrearSoporteBola()
-    {
-        _soporteBola = new GameObject("SoporteBolaBolera");
-        CrearParte(_soporteBola.transform, PrimitiveType.Cylinder, "BaseSoporte",
-            new Vector3(0f, 0.015f, 0f), Quaternion.identity,
-            new Vector3(0.24f, 0.015f, 0.24f), _matSoporte, conCollider: false);
-        CrearParte(_soporteBola.transform, PrimitiveType.Cylinder, "MastilSoporte",
-            new Vector3(0f, AlturaSoporte * 0.5f, 0f), Quaternion.identity,
-            new Vector3(0.055f, AlturaSoporte * 0.5f, 0.055f), _matSoporte, conCollider: false);
-        CrearParte(_soporteBola.transform, PrimitiveType.Cylinder, "CunaSoporte",
-            new Vector3(0f, AlturaSoporte - 0.015f, 0f), Quaternion.identity,
-            new Vector3(0.15f, 0.015f, 0.15f), _matMaderaOscura, conCollider: false);
     }
 
     void PosicionarSoporte(Pose inicioPasillo)

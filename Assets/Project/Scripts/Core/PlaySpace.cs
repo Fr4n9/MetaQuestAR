@@ -153,6 +153,7 @@ public class PlaySpace : MonoBehaviour
                 palo = golpe.transform.parent;
         }
         if (!palo || !cabeza || _sala == null) return;
+        if (palo.GetComponent<PaloMano>()) return;
         if (soloSiLejos && DistanciaHorizontal(palo.position, cabeza.position) <= distanciaMaximaPalo) return;
 
         Vector3 frente = FrenteHorizontal();
@@ -460,6 +461,27 @@ public class PlaySpace : MonoBehaviour
     }
 
     public Vector3 ProyectarAlSueloPublico(Vector3 mundo) => _sala != null ? ProyectarAlSuelo(mundo) : mundo;
+
+    public float AlturaSueloEn(Vector3 mundo)
+    {
+        if (MRUK.Instance)
+        {
+            var salaActual = MRUK.Instance.GetCurrentRoom();
+            if (salaActual != null) _sala = salaActual;
+        }
+
+        if (_sala != null && _sala.FloorAnchors.Count > 0)
+            return ProyectarAlSuelo(mundo).y;
+
+        if (cabeza) return cabeza.position.y - 1.35f;
+        return mundo.y;
+    }
+
+    public Vector3 ColocarSobreSuelo(Vector3 mundo)
+    {
+        mundo.y = AlturaSueloEn(mundo);
+        return mundo;
+    }
 
     bool[] CalcularManchaAccesible(Vector3 desde)
     {
