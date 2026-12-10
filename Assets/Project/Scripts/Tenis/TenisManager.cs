@@ -203,8 +203,13 @@ public class TenisManager : MonoBehaviour
         _anchorIzq = null;
         _anchorDer = null;
         BuscarManosYAnchors();
-        AplicarConfiguracionRaqueta();
-        if (_raquetaMano) _raquetaMano.Recalibrar();
+        if (_raquetaMano)
+        {
+            _raquetaMano.Recalibrar();
+            IHand mano = manoRaqueta == Handedness.Left ? _manoIzq : _manoDer;
+            Transform anchor = manoRaqueta == Handedness.Left ? _anchorIzq : _anchorDer;
+            _raquetaMano.ActualizarReferencias(mano, anchor);
+        }
         ActualizarVisibilidadRaqueta();
         OnEstadoTenisCambiado?.Invoke();
     }
@@ -298,16 +303,11 @@ public class TenisManager : MonoBehaviour
         {
             var m = manos[i];
             if (!m || !m.gameObject.activeInHierarchy || m is SyntheticHand) continue;
-            if (m.Handedness == Handedness.Left)
-            {
-                if (mejorIzq == null || (!ManoUsable(mejorIzq) && ManoUsable(m)))
-                    mejorIzq = m;
-            }
-            else if (m.Handedness == Handedness.Right)
-            {
-                if (mejorDer == null || (!ManoUsable(mejorDer) && ManoUsable(m)))
-                    mejorDer = m;
-            }
+            if (!ManoUsable(m)) continue;
+            if (m.Handedness == Handedness.Left && mejorIzq == null)
+                mejorIzq = m;
+            else if (m.Handedness == Handedness.Right && mejorDer == null)
+                mejorDer = m;
         }
 
         if (mejorIzq != null) _manoIzq = mejorIzq;

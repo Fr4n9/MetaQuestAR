@@ -140,17 +140,12 @@ public class ControladorGuantesCombate : MonoBehaviour
             {
                 var m = manos[i];
                 if (!m || !m.gameObject.activeInHierarchy || m is SyntheticHand) continue;
-                bool usable = m.IsConnected && (m.IsTrackedDataValid || m.GetJointPose(HandJointId.HandWristRoot, out _));
-                if (m.Handedness == Handedness.Left)
-                {
-                    if (mejorIzq == null || (!(mejorIzq.IsConnected && mejorIzq.IsTrackedDataValid) && usable))
-                        mejorIzq = m;
-                }
-                else if (m.Handedness == Handedness.Right)
-                {
-                    if (mejorDer == null || (!(mejorDer.IsConnected && mejorDer.IsTrackedDataValid) && usable))
-                        mejorDer = m;
-                }
+                bool usable = m.IsConnected && m.IsTrackedDataValid;
+                if (!usable) continue;
+                if (m.Handedness == Handedness.Left && mejorIzq == null)
+                    mejorIzq = m;
+                else if (m.Handedness == Handedness.Right && mejorDer == null)
+                    mejorDer = m;
             }
             if (mejorIzq != null) _manoIzq = mejorIzq;
             if (mejorDer != null) _manoDer = mejorDer;

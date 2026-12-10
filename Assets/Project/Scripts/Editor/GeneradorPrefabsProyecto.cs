@@ -679,6 +679,9 @@ public static class GeneradorPrefabsProyecto
         if (partida && palo)
         {
             partida.selectorPalo = palo;
+            var paloMano = palo.GetComponent<PaloMano>();
+            if (!paloMano) paloMano = palo.gameObject.AddComponent<PaloMano>();
+            partida.paloMano = paloMano;
             EditorUtility.SetDirty(partida);
             modificada = true;
         }

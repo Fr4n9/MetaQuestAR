@@ -51,7 +51,22 @@ public class PlaySpace : MonoBehaviour
 
     void Start()
     {
-        MRUK.Instance.RegisterSceneLoadedCallback(AlCargar);
+        if (MRUK.Instance)
+            MRUK.Instance.RegisterSceneLoadedCallback(AlCargar);
+    }
+
+    static MRUKRoom ObtenerSalaActualSegura()
+    {
+        var mruk = MRUK.Instance;
+        if (!mruk || !mruk.isActiveAndEnabled) return null;
+        try
+        {
+            return mruk.GetCurrentRoom();
+        }
+        catch (NullReferenceException)
+        {
+            return mruk.Rooms != null && mruk.Rooms.Count > 0 ? mruk.Rooms[0] : null;
+        }
     }
 
     void AlCargar()
@@ -61,8 +76,8 @@ public class PlaySpace : MonoBehaviour
             var ojo = GameObject.Find("CenterEyeAnchor");
             if (ojo) cabeza = ojo.transform;
         }
-        _sala = MRUK.Instance.GetCurrentRoom();
-        if (_sala == null && MRUK.Instance.Rooms.Count > 0)
+        _sala = ObtenerSalaActualSegura();
+        if (_sala == null && MRUK.Instance && MRUK.Instance.Rooms.Count > 0)
             _sala = MRUK.Instance.Rooms[0];
 
         if (_sala == null)
@@ -107,7 +122,7 @@ public class PlaySpace : MonoBehaviour
         if (Time.time < _siguienteComprobacion) return;
         _siguienteComprobacion = Time.time + intervaloComprobacionMovimiento;
 
-        var salaActual = MRUK.Instance ? MRUK.Instance.GetCurrentRoom() : null;
+        var salaActual = ObtenerSalaActualSegura();
         if (salaActual != null && salaActual != _sala)
         {
             _sala = salaActual;
@@ -153,6 +168,8 @@ public class PlaySpace : MonoBehaviour
                 palo = golpe.transform.parent;
         }
         if (!palo || !cabeza || _sala == null) return;
+        var paloMano = palo.GetComponent<PaloMano>();
+        if (paloMano && paloMano.enabled) return;
         if (soloSiLejos && DistanciaHorizontal(palo.position, cabeza.position) <= distanciaMaximaPalo) return;
 
         Vector3 frente = FrenteHorizontal();
@@ -210,11 +227,8 @@ public class PlaySpace : MonoBehaviour
     public bool GetHolePose(float distanciaMinimaHoyo, out Pose pose, Vector3 lejosDe = default, bool priorizarFrente = true)
     {
         pose = default;
-        if (MRUK.Instance)
-        {
-            var salaActual = MRUK.Instance.GetCurrentRoom();
-            if (salaActual != null) _sala = salaActual;
-        }
+        var salaActual = ObtenerSalaActualSegura();
+        if (salaActual != null) _sala = salaActual;
         if (_sala == null || !cabeza) return false;
 
         EscanearLibres(tamanoHoyo);
@@ -325,11 +339,8 @@ public class PlaySpace : MonoBehaviour
     public bool GetPoseDelanteJugador(float distanciaIdeal, float distanciaMin, float distanciaMax, Vector3 tamanoObjeto, out Pose pose)
     {
         pose = default;
-        if (MRUK.Instance)
-        {
-            var salaActual = MRUK.Instance.GetCurrentRoom();
-            if (salaActual != null) _sala = salaActual;
-        }
+        var salaActual = ObtenerSalaActualSegura();
+        if (salaActual != null) _sala = salaActual;
         if (_sala == null || !cabeza) return false;
 
         if (_libres.Count == 0)
@@ -388,11 +399,8 @@ public class PlaySpace : MonoBehaviour
 
     public float AlturaSueloEn(Vector3 mundo)
     {
-        if (MRUK.Instance)
-        {
-            var salaActual = MRUK.Instance.GetCurrentRoom();
-            if (salaActual != null) _sala = salaActual;
-        }
+        var salaActual = ObtenerSalaActualSegura();
+        if (salaActual != null) _sala = salaActual;
 
         if (_sala != null && _sala.FloorAnchors.Count > 0)
             return ProyectarAlSuelo(mundo).y;
@@ -736,11 +744,8 @@ public class PlaySpace : MonoBehaviour
         resultado.Clear();
         if (cantidadDeseada <= 0) return;
 
-        if (MRUK.Instance)
-        {
-            var salaActual = MRUK.Instance.GetCurrentRoom();
-            if (salaActual != null) _sala = salaActual;
-        }
+        var salaActual = ObtenerSalaActualSegura();
+        if (salaActual != null) _sala = salaActual;
 
         var paredes = new List<Pose>();
         var techos = new List<Pose>();
@@ -894,44 +899,77 @@ public class PlaySpace : MonoBehaviour
     void MuestrearDianaEnMueble(MRUKAnchor ancla, Vector3 refCentro, List<Pose> salida)
     {
         Bounds vol = ancla.VolumeBounds.Value;
-        Vector3 centroMundo = ancla.transform.TransformPoint(vol.center);
-        Vector3 arribaMundo = ancla.transform.TransformPoint(vol.center + Vector3.up * vol.extents.y);
+        Transform t = ancla.transform;
+        Vector3 centroMundo = t.TransformPoint(vol.center);
+
+        // En MRUK VolumeBounds, +Z local suele ser vertical (arriba) y X/Y horizontales.
+        // Detectamos dinámicamente qué eje local está alineado con Vector3.up para soportar
+        // tanto salas reales de Quest 3 como salas sintéticas con cualquier rotación/escala.
+        Vector3 vecX = t.TransformVector(new Vector3(vol.extents.x, 0f, 0f));
+        Vector3 vecY = t.TransformVector(new Vector3(0f, vol.extents.y, 0f));
+        Vector3 vecZ = t.TransformVector(new Vector3(0f, 0f, vol.extents.z));
+
+        Vector3 dirX = vecX.sqrMagnitude > 1e-6f ? vecX.normalized : Vector3.right;
+        Vector3 dirY = vecY.sqrMagnitude > 1e-6f ? vecY.normalized : Vector3.up;
+        Vector3 dirZ = vecZ.sqrMagnitude > 1e-6f ? vecZ.normalized : Vector3.forward;
+
+        float dotX = Mathf.Abs(Vector3.Dot(dirX, Vector3.up));
+        float dotY = Mathf.Abs(Vector3.Dot(dirY, Vector3.up));
+        float dotZ = Mathf.Abs(Vector3.Dot(dirZ, Vector3.up));
+
+        Vector3 vecVert, dirVert, vecH1, dirH1, vecH2, dirH2;
+        if (dotZ >= dotX && dotZ >= dotY)
+        {
+            vecVert = vecZ; dirVert = dirZ;
+            vecH1 = vecX; dirH1 = dirX;
+            vecH2 = vecY; dirH2 = dirY;
+        }
+        else if (dotY >= dotX)
+        {
+            vecVert = vecY; dirVert = dirY;
+            vecH1 = vecX; dirH1 = dirX;
+            vecH2 = vecZ; dirH2 = dirZ;
+        }
+        else
+        {
+            vecVert = vecX; dirVert = dirX;
+            vecH1 = vecY; dirH1 = dirY;
+            vecH2 = vecZ; dirH2 = dirZ;
+        }
+
+        float signoArriba = Vector3.Dot(dirVert, Vector3.up) >= 0f ? 1f : -1f;
+        Vector3 normalArriba = (dirVert * signoArriba).normalized;
+        Vector3 arribaMundo = centroMundo + vecVert * signoArriba;
+
         Vector3 haciaJugador = Vector3.ProjectOnPlane(refCentro - centroMundo, Vector3.up);
         if (haciaJugador.sqrMagnitude < 0.001f) haciaJugador = Vector3.forward;
         haciaJugador.Normalize();
 
-        Vector3 normalArriba = ancla.transform.TransformDirection(Vector3.up);
-        if (normalArriba.sqrMagnitude < 0.001f) normalArriba = Vector3.up;
-        normalArriba.Normalize();
-
         // Pegada a la cara superior real del mueble (normal hacia arriba)
         salida.Add(new Pose(arribaMundo, Quaternion.LookRotation(normalArriba, haciaJugador)));
 
-        // Y pegada a la cara lateral del mueble orientada al jugador si tiene altura suficiente
-        if (vol.size.y >= 0.65f)
+        // Y pegada a la cara lateral del mueble orientada al jugador si tiene altura real suficiente
+        float alturaMueble = vecVert.magnitude * 2f;
+        if (alturaMueble >= 0.65f)
         {
-            Vector3 dirLocal = ancla.transform.InverseTransformDirection(haciaJugador);
-            Vector3 caraLocal = vol.center;
-            Vector3 normalLocal;
-            if (Mathf.Abs(dirLocal.x) > Mathf.Abs(dirLocal.z))
+            float d1 = Vector3.Dot(dirH1, haciaJugador);
+            float d2 = Vector3.Dot(dirH2, haciaJugador);
+
+            Vector3 vecCara, normalCara;
+            if (Mathf.Abs(d1) >= Mathf.Abs(d2))
             {
-                float signo = Mathf.Sign(dirLocal.x);
-                caraLocal.x += signo * vol.extents.x;
-                normalLocal = new Vector3(signo, 0f, 0f);
+                float signo = d1 >= 0f ? 1f : -1f;
+                vecCara = vecH1 * signo;
+                normalCara = (dirH1 * signo).normalized;
             }
             else
             {
-                float signo = Mathf.Sign(dirLocal.z);
-                caraLocal.z += signo * vol.extents.z;
-                normalLocal = new Vector3(0f, 0f, signo);
+                float signo = d2 >= 0f ? 1f : -1f;
+                vecCara = vecH2 * signo;
+                normalCara = (dirH2 * signo).normalized;
             }
 
-            Vector3 puntoCara = ancla.transform.TransformPoint(caraLocal);
-            Vector3 normalCara = ancla.transform.TransformDirection(normalLocal);
-            normalCara.y = 0f;
-            if (normalCara.sqrMagnitude < 0.001f) normalCara = haciaJugador;
-            else normalCara.Normalize();
-
+            Vector3 puntoCara = centroMundo + vecCara;
             salida.Add(new Pose(puntoCara, Quaternion.LookRotation(normalCara, Vector3.up)));
         }
     }

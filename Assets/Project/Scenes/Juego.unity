@@ -673,7 +673,7 @@ MonoBehaviour:
   - WallU: 0
     WallV: 0
     AnchorUV: 0
-  Labels: 294908
+  Labels: 294911
 --- !u!1 &536184764
 GameObject:
   m_ObjectHideFlags: 0
@@ -1895,6 +1895,7 @@ GameObject:
   - component: {fileID: 2053998796}
   - component: {fileID: 2053998795}
   - component: {fileID: 2053998794}
+  - component: {fileID: 2053998797}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -1986,10 +1987,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GuiaVisual
   espacio: {fileID: 2053998784}
   partida: {fileID: 1721968564}
-  materialCamino: {fileID: 2100000, guid: b2d5f93a0c415e8b9f623d7a5c01e423, type: 2}
+  pintorMesh: {fileID: 2053998797}
   materialHaz: {fileID: 2100000, guid: d4f7b15c2e637a0d1b845f9c7e23a645, type: 2}
   anchoCamino: 0.16
-  alturaSobreSuelo: 0.016
   margenDesdeBola: 0.14
   margenHastaHoyo: 0.16
   intervaloActualizacion: 0.15
@@ -2064,6 +2064,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TenisManager
   espacio: {fileID: 2053998784}
   partida: {fileID: 1721968564}
+  pintorMesh: {fileID: 2053998797}
   raquetaPrefab: {fileID: 7008822152853116483, guid: 85180ffe58a190345b9b5150dbd0fc63, type: 3}
   lanzapelotasPrefab: {fileID: 127219786406774038, guid: a4b33f95df55e734890246d18eb50b4e, type: 3}
   dianaPrefab: {fileID: 5590994972521571210, guid: 02d983e1899ccb2438680caf9d07c789, type: 3}
@@ -2185,6 +2186,7 @@ MonoBehaviour:
   pvp: {fileID: 2053998793}
   guantesCombate: {fileID: 2053998796}
   historia: {fileID: 2053998794}
+  dianasEnJuegoLibre: 1
 --- !u!114 &2053998796
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2198,6 +2200,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ControladorGuantesCombate
   guantePrefab: {fileID: 4571244161796398321, guid: 205c3c83ee9ad99479abcc4971080961, type: 3}
+--- !u!114 &2053998797
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4a87e2b91c346f08b1d5e23a9c64f12, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PintorMeshMRUK
+  effectMesh: {fileID: 494411524}
+  materialOclusion: {fileID: 2100000, guid: 7208f0a5e0dc98f4286147ba336db229, type: 2}
+  materialPintado: {fileID: 2100000, guid: c8e42d1a5f7b4093a2d61e94c3b75f81, type: 2}
+  anchoCaminoDefecto: 0.16
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2254,6 +2272,10 @@ PrefabInstance:
       propertyPath: cartel
       value: 
       objectReference: {fileID: 0}
+    - target: {fileID: 1841121937007371036, guid: ebfcbd1ddd1a25748b6a57cc29f12497, type: 3}
+      propertyPath: pintorMesh
+      value: 
+      objectReference: {fileID: 2053998797}
     - target: {fileID: 1841121937007371036, guid: ebfcbd1ddd1a25748b6a57cc29f12497, type: 3}
       propertyPath: selectorPalo
       value: 

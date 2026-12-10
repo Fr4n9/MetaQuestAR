@@ -85,6 +85,7 @@ GameObject:
   - component: {fileID: 3851108497049424848}
   - component: {fileID: 4661932839367475180}
   - component: {fileID: 7744112233445566778}
+  - component: {fileID: 7744112233445566779}
   m_Layer: 0
   m_Name: Palo
   m_TagString: Untagged
@@ -143,7 +144,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6236885868730935092}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 43f86b14a27b52f4f9298c33015b5c26, type: 3}
   m_Name: 
@@ -176,7 +177,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 1
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 0.14, y: 0.45, z: 0.14}
   m_Center: {x: -0.32440805, y: 0.85524446, z: -0.5632269}
@@ -187,7 +188,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6236885868730935092}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e9a7676b01585ce43908639a27765dfc, type: 3}
   m_Name: 
@@ -227,7 +228,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6236885868730935092}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5a1bc992571301d4a9602ac95ef4c71a, type: 3}
   m_Name: 
@@ -278,6 +279,26 @@ MonoBehaviour:
     velocidadMaxima: 4.8
     velocidadMinima: 0.4
     distanciaMaximaRecomendada: 999
+--- !u!114 &7744112233445566779
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6236885868730935092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7c3e914b52d4f889e1a6c30d84b52f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PaloMano
+  lado: 1
+  puntoGripLocal: {x: -0.322, y: 0.855, z: -0.563}
+  offsetPosicionMano: {x: 0, y: 0, z: 0}
+  offsetRotacionDerecha: {x: -90, y: 0, z: 0}
+  offsetRotacionIzquierda: {x: -90, y: 0, z: 0}
+  selectorPalo: {fileID: 7744112233445566778}
+  golpePalo: {fileID: 4170422567931361078}
+  colliderCabeza: {fileID: 2369598734612635954}
 --- !u!1001 &3252653449248378567
 PrefabInstance:
   m_ObjectHideFlags: 0

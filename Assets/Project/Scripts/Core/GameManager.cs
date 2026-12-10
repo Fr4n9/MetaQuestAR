@@ -166,6 +166,8 @@ public class GameManager : MonoBehaviour
     {
         if (tenis && tenis.Activo) tenis.RecalibrarMano();
         if (guantesCombate) guantesCombate.Recalibrar();
+        if (partida && partida.paloMano && partida.paloMano.gameObject.activeInHierarchy)
+            partida.paloMano.Recalibrar();
     }
 
     public void ReiniciarActividadActual()

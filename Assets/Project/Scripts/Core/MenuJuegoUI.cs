@@ -17,6 +17,7 @@ public class MenuJuegoUI : MonoBehaviour
     public GameManager gameManager;
     public ModoHistoriaManager historia;
     public SelectorPalo selectorPalo;
+    public PaloMano paloMano;
     public GuiaVisual guiaVisual;
     public TenisManager tenis;
     public BoxeoManager boxeo;
@@ -69,7 +70,10 @@ public class MenuJuegoUI : MonoBehaviour
 
     Button _btnPrincipal;
     TextMeshProUGUI _txtPrincipal;
+    GameObject _filaGolf;
     Button _btnRecuperar;
+    Button _btnManoPalo;
+    TextMeshProUGUI _txtManoPalo;
     GameObject _filaTenis;
     Button _btnCadenciaTenis;
     TextMeshProUGUI _txtCadenciaTenis;
@@ -147,6 +151,7 @@ public class MenuJuegoUI : MonoBehaviour
         if (!_suscrito) return;
         if (partida) partida.OnEstadoCambiado -= RefrescarTodo;
         if (selectorPalo) selectorPalo.OnPaloCambiado -= AlCambiarPalo;
+        if (paloMano) paloMano.OnManoCambiada -= AlCambiarManoPalo;
         if (espacio)
         {
             espacio.OnJugadorMovido -= AlMoverseJugador;
@@ -183,6 +188,9 @@ public class MenuJuegoUI : MonoBehaviour
         if (!cargador) cargador = gameManager.cargador;
         if (!selectorPalo && partida) selectorPalo = partida.selectorPalo;
         if (!selectorPalo) selectorPalo = FindFirstObjectByType<SelectorPalo>();
+        if (!paloMano && partida) paloMano = partida.paloMano;
+        if (!paloMano && selectorPalo) paloMano = selectorPalo.GetComponent<PaloMano>();
+        if (!paloMano) paloMano = FindFirstObjectByType<PaloMano>();
     }
 
     void SuscribirEventos()
@@ -190,6 +198,7 @@ public class MenuJuegoUI : MonoBehaviour
         if (_suscrito) return;
         if (partida) partida.OnEstadoCambiado += RefrescarTodo;
         if (selectorPalo) selectorPalo.OnPaloCambiado += AlCambiarPalo;
+        if (paloMano) paloMano.OnManoCambiada += AlCambiarManoPalo;
         if (espacio)
         {
             espacio.OnJugadorMovido += AlMoverseJugador;
@@ -208,6 +217,7 @@ public class MenuJuegoUI : MonoBehaviour
     }
 
     void AlCambiarPalo(int _) => RefrescarTodo();
+    void AlCambiarManoPalo(Handedness _) => RefrescarTodo();
     void AlMoverseJugador(Vector3 _) => RefrescarTodo();
     void AlErrorSala(string _) => RefrescarTodo();
 
@@ -470,7 +480,11 @@ public class MenuJuegoUI : MonoBehaviour
 
         CrearTexto(fondo, "LblAcciones", "ACCIONES", 17, FontStyles.Bold, ColorSeccion, 22f);
         _btnPrincipal = CrearBoton(fondo, "BtnPrincipal", "EMPEZAR PARTIDA", 24, AlPulsarPrincipal, out _txtPrincipal, 62f, ColorBotonPrimario);
-        _btnRecuperar = CrearBoton(fondo, "BtnRecuperar", "RECUPERAR BOLA (+2 golpes)", 19, AlPulsarRecuperar, out _, 52f, ColorBotonAviso);
+
+        var filaGolfRt = CrearFilaHorizontal(fondo, "FilaGolf", 52f, 12f);
+        _filaGolf = filaGolfRt.gameObject;
+        _btnRecuperar = CrearBoton(filaGolfRt, "BtnRecuperar", "RECUPERAR BOLA (+2)", 18, AlPulsarRecuperar, out _, 0f, ColorBotonAviso);
+        _btnManoPalo = CrearBoton(filaGolfRt, "BtnManoPalo", "Mano palo: Derecha", 18, AlPulsarManoPalo, out _txtManoPalo, 0f, ColorBotonNormal);
 
         var filaTenisRt = CrearFilaHorizontal(fondo, "FilaTenis", 52f, 12f);
         _filaTenis = filaTenisRt.gameObject;
@@ -579,6 +593,16 @@ public class MenuJuegoUI : MonoBehaviour
         if (_enMenuInicial || !partida) return;
         if (partida.RecuperarPosicionInicial())
             CerrarMenu();
+    }
+
+    void AlPulsarManoPalo()
+    {
+        if (!paloMano && partida) paloMano = partida.paloMano;
+        if (!paloMano && selectorPalo) paloMano = selectorPalo.GetComponent<PaloMano>();
+        if (!paloMano) paloMano = FindFirstObjectByType<PaloMano>();
+        if (!paloMano) return;
+        paloMano.CambiarMano();
+        RefrescarTodo();
     }
 
     void AlPulsarRecolocar()
@@ -746,12 +770,13 @@ public class MenuJuegoUI : MonoBehaviour
 
         bool mostrarControlesGolf = !historiaVictoria && deporteActual == ModoJuego.Infinito && !(_enMenuInicial && mostrarOpcionesHistoria);
         bool mostrarControlesTenis = !historiaVictoria && deporteActual == ModoJuego.Tenis;
-        bool mostrarRecalibrarManos = !_enMenuInicial && !historiaVictoria &&
-            (deporteActual == ModoJuego.Tenis || deporteActual == ModoJuego.Boxeo || deporteActual == ModoJuego.PVP);
+        bool mostrarRecalibrarManos = !_enMenuInicial && !historiaVictoria;
 
         if (_lblPalo) _lblPalo.SetActive(mostrarControlesGolf);
         if (_filaPalos) _filaPalos.SetActive(mostrarControlesGolf);
+        if (_filaGolf) _filaGolf.SetActive(mostrarControlesGolf);
         _btnRecuperar.gameObject.SetActive(mostrarControlesGolf && !_enMenuInicial);
+        if (_btnManoPalo) _btnManoPalo.gameObject.SetActive(mostrarControlesGolf);
         _btnGuia.gameObject.SetActive(mostrarControlesGolf);
         if (_btnRecalibrarManos) _btnRecalibrarManos.gameObject.SetActive(mostrarRecalibrarManos);
 
@@ -803,6 +828,11 @@ public class MenuJuegoUI : MonoBehaviour
             bool guiaOn = guiaVisual && guiaVisual.enabled;
             _txtGuia.text = guiaOn ? "Guía visual: ON" : "Guía visual: OFF";
             ActualizarColorBoton(_btnGuia, guiaOn ? ColorBotonActivo : ColorBotonNormal);
+
+            if (!paloMano && partida) paloMano = partida.paloMano;
+            if (!paloMano && selectorPalo) paloMano = selectorPalo.GetComponent<PaloMano>();
+            string manoPaloTxt = paloMano && paloMano.Lado == Handedness.Left ? "Izquierda" : "Derecha";
+            if (_txtManoPalo) _txtManoPalo.text = $"Mano palo: {manoPaloTxt}";
         }
 
         if (mostrarControlesTenis && tenis)

@@ -17,6 +17,7 @@ public class GestosJugador : MonoBehaviour
     public PlaySpace espacio;
     public Partida partida;
     public SelectorPalo selectorPalo;
+    public PaloMano paloMano;
     public GuiaVisual guiaVisual;
     public MenuJuegoUI menuUI;
     public TenisManager tenis;
@@ -76,6 +77,9 @@ public class GestosJugador : MonoBehaviour
         if (!partida) partida = FindFirstObjectByType<Partida>();
         if (!selectorPalo && partida) selectorPalo = partida.selectorPalo;
         if (!selectorPalo) selectorPalo = FindFirstObjectByType<SelectorPalo>();
+        if (!paloMano && partida) paloMano = partida.paloMano;
+        if (!paloMano && selectorPalo) paloMano = selectorPalo.GetComponent<PaloMano>();
+        if (!paloMano) paloMano = FindFirstObjectByType<PaloMano>();
         if (!agarrePalo && selectorPalo) agarrePalo = selectorPalo.GetComponent<Grabbable>();
         if (!agarrePalo && espacio && espacio.palo) agarrePalo = espacio.palo.GetComponent<Grabbable>();
     }
@@ -250,6 +254,14 @@ public class GestosJugador : MonoBehaviour
 
     bool EstaSujetandoObjeto(IHand mano, Vector3 munecaPos)
     {
+        bool menuAbierto = menuUI && menuUI.MenuAbierto;
+        bool enGolf = partida && partida.ModoActual == ModoJuego.Infinito;
+        if (enGolf && !menuAbierto && paloMano && paloMano.isActiveAndEnabled &&
+            paloMano.gameObject.activeInHierarchy && mano.Handedness == paloMano.Lado)
+        {
+            return true;
+        }
+
         if (!agarrePalo && selectorPalo)
             agarrePalo = selectorPalo.GetComponent<Grabbable>();
 

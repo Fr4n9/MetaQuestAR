@@ -16,17 +16,24 @@ public class GolpePalo : MonoBehaviour
             velocidadMinima = nuevaVelocidadMinima;
     }
 
+    [HideInInspector] public bool controladoExternamente;
+
     Vector3 _anterior;
     Vector3 _velocidad;
     float _proxima;
 
     void OnEnable()
     {
+        ReiniciarVelocidad();
+    }
+
+    public void ReiniciarVelocidad()
+    {
         _anterior = transform.position;
         _velocidad = Vector3.zero;
     }
 
-    void LateUpdate()
+    public void ActualizarVelocidadManual()
     {
         float dt = Time.deltaTime;
         if (dt <= 0.0001f) return;
@@ -41,6 +48,12 @@ public class GolpePalo : MonoBehaviour
         }
 
         _velocidad = Vector3.Lerp(_velocidad, instantanea, 0.6f);
+    }
+
+    void LateUpdate()
+    {
+        if (controladoExternamente) return;
+        ActualizarVelocidadManual();
     }
 
     void OnTriggerEnter(Collider otro)

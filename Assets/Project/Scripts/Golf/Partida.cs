@@ -37,6 +37,7 @@ public class Partida : MonoBehaviour
     public PlaySpace espacio;
     public CargadorNiveles cargador;
     public SelectorPalo selectorPalo;
+    public PaloMano paloMano;
     public PintorMeshMRUK pintorMesh;
     public float radioHoyoVisual = 0.12f;
 
@@ -77,6 +78,9 @@ public class Partida : MonoBehaviour
         if (bola) bola.isKinematic = true;
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!selectorPalo) selectorPalo = FindFirstObjectByType<SelectorPalo>();
+        if (!paloMano && selectorPalo) paloMano = selectorPalo.GetComponent<PaloMano>();
+        if (!paloMano) paloMano = FindFirstObjectByType<PaloMano>();
+        if (!paloMano && selectorPalo) paloMano = selectorPalo.gameObject.AddComponent<PaloMano>();
         if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
 
         var mrRaiz = GetComponent<MeshRenderer>();
@@ -93,6 +97,8 @@ public class Partida : MonoBehaviour
     public void EstablecerPausa(bool pausada)
     {
         _enPausa = pausada;
+        if (!paloMano && selectorPalo) paloMano = selectorPalo.GetComponent<PaloMano>();
+        if (paloMano) paloMano.EstablecerVisible(!_enPausa && modoActual == ModoJuego.Infinito);
         OnEstadoCambiado?.Invoke();
     }
 
@@ -124,6 +130,10 @@ public class Partida : MonoBehaviour
             espacio.palo.gameObject.SetActive(visible);
         else if (selectorPalo)
             selectorPalo.gameObject.SetActive(visible);
+
+        if (!paloMano && selectorPalo) paloMano = selectorPalo.GetComponent<PaloMano>();
+        if (!paloMano && espacio && espacio.palo) paloMano = espacio.palo.GetComponent<PaloMano>();
+        if (paloMano) paloMano.EstablecerVisible(visible && !_enPausa);
 
         var guia = espacio ? espacio.GetComponent<GuiaVisual>() : FindFirstObjectByType<GuiaVisual>();
         if (guia) guia.enabled = visible;
