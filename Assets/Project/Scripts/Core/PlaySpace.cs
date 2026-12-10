@@ -29,6 +29,15 @@ public class PlaySpace : MonoBehaviour
     readonly List<Vector3> _libres = new();
     readonly List<Vector3> _ocupados = new();
 
+    public MRUKRoom SalaActual
+    {
+        get
+        {
+            var salaActual = ObtenerSalaActualSegura();
+            if (salaActual != null) _sala = salaActual;
+            return _sala;
+        }
+    }
     public bool TieneHoyo => _hayHoyo;
     public Pose PoseHoyo => new Pose(_hoyo, _rotacionHoyo);
     public string ErrorSala { get; private set; }
@@ -853,6 +862,8 @@ public class PlaySpace : MonoBehaviour
             }
         }
     }
+
+    public bool EstaEnAberturaPared(Vector3 puntoMundo) => EnAberturaPared(puntoMundo);
 
     bool EnAberturaPared(Vector3 puntoMundo)
     {

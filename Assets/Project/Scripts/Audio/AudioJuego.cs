@@ -23,6 +23,9 @@ public class AudioJuego : MonoBehaviour
     public AudioClip clipGolpeRaqueta;
     public AudioClip clipDisparoTenis;
     public AudioClip clipAciertoDiana;
+    public AudioClip clipAciertoDianaDorada;
+    public AudioClip clipRoturaPieza;
+    public AudioClip clipFinRonda;
     public AudioClip clipGolpeSaco;
     public AudioClip clipKnockoutPvp;
 
@@ -93,6 +96,9 @@ public class AudioJuego : MonoBehaviour
         if (!clipGolpeRaqueta) clipGolpeRaqueta = Registrar(CrearClipRaqueta());
         if (!clipDisparoTenis) clipDisparoTenis = Registrar(CrearClipBarrido("SfxDisparoTenis", 0.13f, 210f, 85f, 0.30f));
         if (!clipAciertoDiana) clipAciertoDiana = Registrar(CrearClipMelodia("SfxAciertoDiana", new[] { 659.25f, 987.77f }, 0.06f, 0.24f));
+        if (!clipAciertoDianaDorada) clipAciertoDianaDorada = Registrar(CrearClipMelodia("SfxAciertoDianaDorada", new[] { 783.99f, 987.77f, 1318.51f, 1567.98f }, 0.055f, 0.28f));
+        if (!clipRoturaPieza) clipRoturaPieza = Registrar(CrearClipRoturaPieza());
+        if (!clipFinRonda) clipFinRonda = Registrar(CrearClipMelodia("SfxFinRonda", new[] { 587.33f, 783.99f, 1174.66f }, 0.12f, 0.28f));
         if (!clipGolpeSaco) clipGolpeSaco = Registrar(CrearClipGolpeSaco());
         if (!clipKnockoutPvp) clipKnockoutPvp = Registrar(CrearClipMelodia("SfxKnockoutPvp", new[] { 440f, 659.25f }, 0.06f, 0.24f));
     }
@@ -140,6 +146,21 @@ public class AudioJuego : MonoBehaviour
     public void ReproducirAciertoDiana(Vector3 posicion)
     {
         Reproducir3D(clipAciertoDiana, posicion, 0.90f, UnityEngine.Random.Range(0.97f, 1.05f));
+    }
+
+    public void ReproducirAciertoDianaDorada(Vector3 posicion)
+    {
+        Reproducir3D(clipAciertoDianaDorada, posicion, 1.0f, UnityEngine.Random.Range(0.98f, 1.04f));
+    }
+
+    public void ReproducirRoturaPieza(Vector3 posicion)
+    {
+        Reproducir3D(clipRoturaPieza, posicion, 0.85f, UnityEngine.Random.Range(0.88f, 1.14f));
+    }
+
+    public void ReproducirFinRondaTenis()
+    {
+        Reproducir2D(clipFinRonda, 0.85f, 1f);
     }
 
     public void ReproducirGolpeSaco(Vector3 posicion, float intensidadNormalizada)
@@ -297,6 +318,23 @@ public class AudioJuego : MonoBehaviour
             }
         }
         return ConstruirClip(nombre, datos);
+    }
+
+    static AudioClip CrearClipRoturaPieza()
+    {
+        int muestras = Mathf.RoundToInt(Frecuencia * 0.16f);
+        var datos = new float[muestras];
+        var rng = new System.Random(137);
+
+        for (int i = 0; i < muestras; i++)
+        {
+            float t = (float)i / Frecuencia;
+            float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 48f) * 0.52f;
+            float golpe = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(320f, 110f, t / 0.16f) * t) * Mathf.Exp(-t * 36f) * 0.45f;
+            float cristal = Mathf.Sin(2f * Mathf.PI * 1420f * t) * Mathf.Exp(-t * 70f) * 0.20f;
+            datos[i] = Mathf.Clamp(crack + golpe + cristal, -1f, 1f);
+        }
+        return ConstruirClip("SfxRoturaPieza", datos);
     }
 
     static AudioClip CrearClipGolpeSaco()

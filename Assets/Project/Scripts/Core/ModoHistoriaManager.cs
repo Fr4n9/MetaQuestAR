@@ -54,7 +54,7 @@ public class ModoHistoriaManager : MonoBehaviour
     public static string ObtenerTituloReto(int indice) => indice switch
     {
         1 => "Golf",
-        2 => "Tenis (Dianas)",
+        2 => "Tenis Breakout",
         3 => "Boxeo",
         4 => "Combate PVP",
         _ => "-"
@@ -63,7 +63,7 @@ public class ModoHistoriaManager : MonoBehaviour
     public string ObjetivoReto => _indiceReto switch
     {
         1 => $"Mete la bola en ≤ {objetivoGolfMaxGolpes} golpes",
-        2 => $"Acierta {objetivoTenisDianas} dianas con la pelota",
+        2 => $"Consigue el máximo de puntos en {TenisManager.FormatearTiempo(tenis ? tenis.duracionRonda : 120f)}",
         3 => $"Da {objetivoBoxeoGolpes} golpes al saco",
         4 => $"Elimina {objetivoPvpEliminados} enemigos",
         _ => ""
@@ -79,8 +79,11 @@ public class ModoHistoriaManager : MonoBehaviour
                     int golpes = partida ? partida.Golpes : 0;
                     return $"Golpes: {golpes} / {objetivoGolfMaxGolpes} (Intento {_intentosReto})";
                 case 2:
-                    int dianas = tenis ? tenis.DianasAcertadas : 0;
-                    return $"Dianas: {dianas} / {objetivoTenisDianas}";
+                    string tiempo = TenisManager.FormatearTiempo(tenis ? tenis.TiempoRestante : 120f);
+                    int pts = tenis ? tenis.Puntos : 0;
+                    int doradas = tenis ? tenis.DianasDoradasAcertadas : 0;
+                    int bloques = tenis ? tenis.PiezasRotas : 0;
+                    return $"Tiempo: {tiempo} · Puntos: {pts} (Doradas: {doradas} · Bloques: {bloques})";
                 case 3:
                     int gBox = boxeo ? boxeo.Golpes : 0;
                     return $"Golpes al saco: {gBox} / {objetivoBoxeoGolpes}";
@@ -95,8 +98,8 @@ public class ModoHistoriaManager : MonoBehaviour
 
     public string PistaReto => _indiceReto switch
     {
-        1 => "Agarra el palo a tu lado y golpea con suavidad hacia el hoyo",
-        2 => "Golpea pelotas con la mano-raqueta hacia las dianas repartidas por la sala",
+        1 => "Usa el palo en tu mano y golpea con suavidad hacia el hoyo",
+        2 => "Rompe paredes y techo para revelar dianas doradas detrás (+350 pts)",
         3 => "Golpea el saco con jabs, directos o ganchos",
         4 => "Acércate a cada dummy y elimínalo de un puñetazo",
         _ => ""
@@ -139,7 +142,11 @@ public class ModoHistoriaManager : MonoBehaviour
             partida.OnHoyoFallado += AlFallarHoyoGolf;
             partida.OnEstadoCambiado += NotificarCambio;
         }
-        if (tenis) tenis.OnEstadoTenisCambiado += AlCambiarTenis;
+        if (tenis)
+        {
+            tenis.OnEstadoTenisCambiado += AlCambiarTenis;
+            tenis.OnRondaFinalizada += AlFinalizarRondaTenis;
+        }
         if (boxeo) boxeo.OnEstadoBoxeoCambiado += AlCambiarBoxeo;
         if (pvp) pvp.OnEstadoPvpCambiado += AlCambiarPvp;
     }
@@ -152,7 +159,11 @@ public class ModoHistoriaManager : MonoBehaviour
             partida.OnHoyoFallado -= AlFallarHoyoGolf;
             partida.OnEstadoCambiado -= NotificarCambio;
         }
-        if (tenis) tenis.OnEstadoTenisCambiado -= AlCambiarTenis;
+        if (tenis)
+        {
+            tenis.OnEstadoTenisCambiado -= AlCambiarTenis;
+            tenis.OnRondaFinalizada -= AlFinalizarRondaTenis;
+        }
         if (boxeo) boxeo.OnEstadoBoxeoCambiado -= AlCambiarBoxeo;
         if (pvp) pvp.OnEstadoPvpCambiado -= AlCambiarPvp;
     }
@@ -315,8 +326,12 @@ public class ModoHistoriaManager : MonoBehaviour
     {
         if (!_activo) return;
         OnHistoriaCambiada?.Invoke();
-        if (!_enTransicion && _indiceReto == 2 && tenis && tenis.DianasAcertadas >= objetivoTenisDianas)
-            AvanzarOSuperarHistoria($"¡{objetivoTenisDianas} dianas acertadas!");
+    }
+
+    void AlFinalizarRondaTenis(int puntosFinales)
+    {
+        if (!_activo || _enTransicion || _indiceReto != 2) return;
+        AvanzarOSuperarHistoria($"¡2:00 completados con {puntosFinales} puntos!");
     }
 
     void AlCambiarBoxeo()

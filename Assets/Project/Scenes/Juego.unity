@@ -2065,6 +2065,8 @@ MonoBehaviour:
   espacio: {fileID: 2053998784}
   partida: {fileID: 1721968564}
   pintorMesh: {fileID: 2053998797}
+  breakoutEntorno: {fileID: 0}
+  materialFondoBreakout: {fileID: 2100000, guid: c7a1d53e8f2b4c969b4e0d81a2f65c29, type: 2}
   raquetaPrefab: {fileID: 7008822152853116483, guid: 85180ffe58a190345b9b5150dbd0fc63, type: 3}
   lanzapelotasPrefab: {fileID: 127219786406774038, guid: a4b33f95df55e734890246d18eb50b4e, type: 3}
   dianaPrefab: {fileID: 5590994972521571210, guid: 02d983e1899ccb2438680caf9d07c789, type: 3}

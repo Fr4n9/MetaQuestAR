@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Meta.XR.MRUtilityKit;
 using UnityEngine;
 
@@ -6,13 +7,34 @@ public class RoomColliders : MonoBehaviour
     public PhysicsMaterial suelo;
     public PhysicsMaterial mueble;
 
+    readonly List<Collider> _collidersParedes = new();
+    bool _collidersParedesActivos = true;
+
+    public bool CollidersParedesActivos => _collidersParedesActivos;
+
     void Start()
     {
-        MRUK.Instance.RegisterSceneLoadedCallback(AlCargar);
+        if (MRUK.Instance)
+            MRUK.Instance.RegisterSceneLoadedCallback(AlCargar);
+    }
+
+    public void EstablecerCollidersParedesActivos(bool activos)
+    {
+        _collidersParedesActivos = activos;
+        for (int i = _collidersParedes.Count - 1; i >= 0; i--)
+        {
+            if (!_collidersParedes[i])
+            {
+                _collidersParedes.RemoveAt(i);
+                continue;
+            }
+            _collidersParedes[i].enabled = activos;
+        }
     }
 
     void AlCargar()
     {
+        if (!MRUK.Instance) return;
         foreach (var sala in MRUK.Instance.Rooms)
             Crear(sala);
     }
@@ -23,14 +45,14 @@ public class RoomColliders : MonoBehaviour
         {
             if (Tiene(ancla, MRUKAnchor.SceneLabels.FLOOR))
                 CrearSuelo(ancla);
-            else if (Tiene(ancla, MRUKAnchor.SceneLabels.WALL_FACE))
+            else if (Tiene(ancla, MRUKAnchor.SceneLabels.WALL_FACE | MRUKAnchor.SceneLabels.INNER_WALL_FACE))
                 CrearPared(ancla);
             else if (Tiene(ancla, MRUKAnchor.SceneLabels.TABLE)
                   || Tiene(ancla, MRUKAnchor.SceneLabels.COUCH)
                   || Tiene(ancla, MRUKAnchor.SceneLabels.BED)
                   || Tiene(ancla, MRUKAnchor.SceneLabels.STORAGE)
                   || Tiene(ancla, MRUKAnchor.SceneLabels.OTHER))
-                CrearCaja(ancla, mueble);
+                CrearCaja(ancla, mueble, esPared: false);
         }
     }
 
@@ -63,7 +85,7 @@ public class RoomColliders : MonoBehaviour
     {
         if (ancla.VolumeBounds.HasValue)
         {
-            CrearCaja(ancla, mueble);
+            CrearCaja(ancla, mueble, esPared: true);
             return;
         }
 
@@ -77,9 +99,11 @@ public class RoomColliders : MonoBehaviour
         var caja = go.AddComponent<BoxCollider>();
         caja.size = new Vector3(rect.width, rect.height, 0.08f);
         caja.material = mueble;
+        caja.enabled = _collidersParedesActivos;
+        _collidersParedes.Add(caja);
     }
 
-    void CrearCaja(MRUKAnchor ancla, PhysicsMaterial material)
+    void CrearCaja(MRUKAnchor ancla, PhysicsMaterial material, bool esPared = false)
     {
         if (ancla.VolumeBounds.HasValue)
         {
@@ -93,6 +117,11 @@ public class RoomColliders : MonoBehaviour
             var caja = go.AddComponent<BoxCollider>();
             caja.size = volumen.size;
             caja.material = material;
+            if (esPared)
+            {
+                caja.enabled = _collidersParedesActivos;
+                _collidersParedes.Add(caja);
+            }
             return;
         }
 
@@ -108,6 +137,11 @@ public class RoomColliders : MonoBehaviour
         var cajaPlano = plano.AddComponent<BoxCollider>();
         cajaPlano.size = new Vector3(rect.width, rect.height, 0.05f);
         cajaPlano.material = material;
+        if (esPared)
+        {
+            cajaPlano.enabled = _collidersParedesActivos;
+            _collidersParedes.Add(cajaPlano);
+        }
     }
 
     static bool Tiene(MRUKAnchor ancla, MRUKAnchor.SceneLabels etiqueta)

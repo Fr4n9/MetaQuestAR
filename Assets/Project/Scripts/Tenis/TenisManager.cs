@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Oculus.Interaction.Input;
 using UnityEngine;
@@ -17,6 +18,10 @@ public class TenisManager : MonoBehaviour
     public PlaySpace espacio;
     public Partida partida;
     public PintorMeshMRUK pintorMesh;
+    public BreakoutEntornoMRUK breakoutEntorno;
+    public Material materialFondoBreakout;
+    [Tooltip("Opcional: asigna aquí (o en BreakoutEntornoMRUK) tu propio Prefab o GameObject de escena para sustituir el escenario exterior por defecto.")]
+    public GameObject escenarioExteriorPersonalizado;
     public GameObject raquetaPrefab;
     public GameObject lanzapelotasPrefab;
     public GameObject dianaPrefab;
@@ -24,10 +29,14 @@ public class TenisManager : MonoBehaviour
     [Header("Mano de la raqueta")]
     public Handedness manoRaqueta = Handedness.Right;
 
-    [Header("Dianas MR (solo Modo Historia)")]
-    public int cantidadDianasSala = 20;
-    public int objetivoDianasHistoria = 3;
-    public float separacionMinimaDianas = 0.65f;
+    [Header("Dianas MR y Breakout Contrarreloj")]
+    public int cantidadDianasSala = 14;
+    public float separacionMinimaDianas = 0.70f;
+    public float duracionRonda = 120f;
+    public int puntosPorPieza = 25;
+    public int puntosDianaNormal = 100;
+    public int puntosDianaDorada = 350;
+    public float tiempoRespawnDianaNormal = 2.5f;
 
     [Header("Colocación MR")]
     public float distanciaIdealLanzador = 2.5f;
@@ -37,9 +46,11 @@ public class TenisManager : MonoBehaviour
     RaquetaMano _raquetaMano;
     GolpeRaqueta _golpeRaqueta;
     LanzapelotasTenis _lanzador;
+    PopupPuntos3D _popupsPuntos;
 
     readonly List<DianaTenis> _dianas = new();
     readonly List<Pose> _posesDianasTemp = new();
+    readonly List<Pose> _posesRespawnTemp = new();
     readonly Vector4[] _bufferPosRadio = new Vector4[PintorMeshMRUK.MaxDianas];
     readonly Vector4[] _bufferNormalEstado = new Vector4[PintorMeshMRUK.MaxDianas];
     bool _dianasSucias;
@@ -51,13 +62,22 @@ public class TenisManager : MonoBehaviour
 
     bool _activo;
     bool _enPausa;
-    bool _modoDianasActivo;
+    bool _modoDianasActivo = true;
+    bool _rondaFinalizada;
     CadenciaTenis _cadencia = CadenciaTenis.Normal;
     int _lanzadas;
     int _golpeadas;
     int _rachaActual;
     int _mejorRacha;
     int _dianasAcertadas;
+    int _piezasRotas;
+    int _dianasDoradasAcertadas;
+    int _puntos;
+    int _mejorPuntuacion;
+    float _tiempoRestante;
+    int _ultimoSegundoNotificado = -1;
+    string _ultimoEventoPuntos;
+    float _expiraEventoPuntos;
     float _ultimaVelocidadGolpe;
     float _proximaBusquedaManos;
 
@@ -74,10 +94,27 @@ public class TenisManager : MonoBehaviour
     public int RachaActual => _rachaActual;
     public int MejorRacha => _mejorRacha;
     public int DianasAcertadas => _dianasAcertadas;
+    public int PiezasRotas => _piezasRotas;
+    public int DianasDoradasAcertadas => _dianasDoradasAcertadas;
+    public int Puntos => _puntos;
+    public int MejorPuntuacion => _mejorPuntuacion;
+    public float TiempoRestante => _tiempoRestante;
+    public bool RondaFinalizada => _rondaFinalizada;
+    public string UltimoEventoPuntos => _ultimoEventoPuntos;
+    public string AvisoPuntosActivo => Time.time <= _expiraEventoPuntos ? _ultimoEventoPuntos : null;
     public int DianasTotalesSpawn => _dianas.Count;
     public float UltimaVelocidadGolpe => _ultimaVelocidadGolpe;
 
     public event Action OnEstadoTenisCambiado;
+    public event Action<int> OnRondaFinalizada;
+
+    public static string FormatearTiempo(float segundos)
+    {
+        int total = Mathf.Max(0, Mathf.CeilToInt(segundos));
+        int min = total / 60;
+        int seg = total % 60;
+        return $"{min:00}:{seg:00}";
+    }
 
     void Awake()
     {
@@ -87,10 +124,42 @@ public class TenisManager : MonoBehaviour
         if (!partida) partida = FindFirstObjectByType<Partida>();
         if (!pintorMesh) pintorMesh = GetComponent<PintorMeshMRUK>();
         if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
+        AsegurarBreakout();
+    }
+
+    void AsegurarBreakout()
+    {
+        if (!breakoutEntorno) breakoutEntorno = GetComponent<BreakoutEntornoMRUK>();
+        if (!breakoutEntorno) breakoutEntorno = FindFirstObjectByType<BreakoutEntornoMRUK>();
+        if (!breakoutEntorno) breakoutEntorno = gameObject.AddComponent<BreakoutEntornoMRUK>();
+
+        if (breakoutEntorno)
+        {
+            if (materialFondoBreakout && !breakoutEntorno.materialFondoExterior)
+                breakoutEntorno.materialFondoExterior = materialFondoBreakout;
+            if (escenarioExteriorPersonalizado && !breakoutEntorno.escenarioExteriorPersonalizado)
+                breakoutEntorno.escenarioExteriorPersonalizado = escenarioExteriorPersonalizado;
+
+            breakoutEntorno.OnPiezaRota -= AlRompersePiezaBreakout;
+            breakoutEntorno.OnPiezaRota += AlRompersePiezaBreakout;
+            breakoutEntorno.OnDianaDoradaAcertada -= AlAcertarDianaDorada;
+            breakoutEntorno.OnDianaDoradaAcertada += AlAcertarDianaDorada;
+        }
+
+        if (!_popupsPuntos) _popupsPuntos = GetComponent<PopupPuntos3D>();
+        if (!_popupsPuntos) _popupsPuntos = gameObject.AddComponent<PopupPuntos3D>();
+        _popupsPuntos.Inicializar(espacio ? espacio.cabeza : null);
     }
 
     void OnDestroy()
     {
+        StopAllCoroutines();
+        if (breakoutEntorno)
+        {
+            breakoutEntorno.OnPiezaRota -= AlRompersePiezaBreakout;
+            breakoutEntorno.OnDianaDoradaAcertada -= AlAcertarDianaDorada;
+            breakoutEntorno.DesactivarBreakout();
+        }
         if (_golpeRaqueta) _golpeRaqueta.OnPelotaGolpeada -= AlGolpearPelota;
         if (_lanzador)
         {
@@ -104,11 +173,18 @@ public class TenisManager : MonoBehaviour
 
     public void Activar()
     {
+        StopAllCoroutines();
         _activo = true;
+        _rondaFinalizada = false;
+        _modoDianasActivo = true;
+        AsegurarBreakout();
         BuscarManosYAnchors();
         AsegurarObjetos();
         ReiniciarEstadisticas();
         ColocarLanzador();
+
+        if (breakoutEntorno)
+            breakoutEntorno.ActivarBreakout();
 
         if (_modoDianasActivo)
             ColocarDianasEnSala();
@@ -120,7 +196,7 @@ public class TenisManager : MonoBehaviour
         {
             _lanzador.gameObject.SetActive(true);
             AplicarCadencia();
-            _lanzador.Configurar(espacio ? espacio.cabeza : null, !_enPausa);
+            _lanzador.Configurar(espacio ? espacio.cabeza : null, !_enPausa && !_rondaFinalizada);
         }
 
         OnEstadoTenisCambiado?.Invoke();
@@ -128,13 +204,19 @@ public class TenisManager : MonoBehaviour
 
     public void Desactivar()
     {
+        StopAllCoroutines();
         _activo = false;
+        _rondaFinalizada = false;
         if (_lanzador)
         {
             _lanzador.EstablecerActivo(false);
             _lanzador.LimpiarPelotas();
             _lanzador.gameObject.SetActive(false);
         }
+        if (breakoutEntorno)
+            breakoutEntorno.DesactivarBreakout();
+        if (_popupsPuntos)
+            _popupsPuntos.OcultarTodos();
         OcultarDianas();
         ActualizarVisibilidadRaqueta();
 
@@ -145,7 +227,7 @@ public class TenisManager : MonoBehaviour
     {
         _enPausa = pausado;
         if (_lanzador && _activo)
-            _lanzador.EstablecerActivo(!_enPausa);
+            _lanzador.EstablecerActivo(!_enPausa && !_rondaFinalizada);
         ActualizarVisibilidadRaqueta();
         OnEstadoTenisCambiado?.Invoke();
     }
@@ -153,24 +235,44 @@ public class TenisManager : MonoBehaviour
     public void Reiniciar()
     {
         if (!_activo) return;
+        StopAllCoroutines();
+        _rondaFinalizada = false;
         if (_lanzador) _lanzador.LimpiarPelotas();
+        if (_popupsPuntos) _popupsPuntos.OcultarTodos();
         ReiniciarEstadisticas();
         ColocarLanzador();
+        if (breakoutEntorno)
+            breakoutEntorno.RestaurarPiezasYObjetivos();
         if (_modoDianasActivo)
             ColocarDianasEnSala();
         else
             OcultarDianas();
-        if (_lanzador) _lanzador.EstablecerActivo(!_enPausa);
+        if (_lanzador) _lanzador.EstablecerActivo(!_enPausa && !_rondaFinalizada);
         ActualizarVisibilidadRaqueta();
         OnEstadoTenisCambiado?.Invoke();
     }
 
-    public void RecolocarDelanteJugador()
+    public void RecolocarDelanteJugador(bool soloLanzador = false)
     {
         if (!_activo) return;
+        if (soloLanzador)
+        {
+            ColocarLanzador();
+            OnEstadoTenisCambiado?.Invoke();
+            return;
+        }
+
+        StopAllCoroutines();
+        _rondaFinalizada = false;
+        if (_lanzador) _lanzador.LimpiarPelotas();
+        if (_popupsPuntos) _popupsPuntos.OcultarTodos();
+        ReiniciarEstadisticas();
         ColocarLanzador();
+        if (breakoutEntorno)
+            breakoutEntorno.RestaurarPiezasYObjetivos();
         if (_modoDianasActivo)
             ColocarDianasEnSala();
+        if (_lanzador) _lanzador.EstablecerActivo(!_enPausa && !_rondaFinalizada);
         OnEstadoTenisCambiado?.Invoke();
     }
 
@@ -231,6 +333,13 @@ public class TenisManager : MonoBehaviour
         _golpeadas = 0;
         _rachaActual = 0;
         _dianasAcertadas = 0;
+        _piezasRotas = 0;
+        _dianasDoradasAcertadas = 0;
+        _puntos = 0;
+        _tiempoRestante = Mathf.Max(10f, duracionRonda);
+        _ultimoSegundoNotificado = Mathf.CeilToInt(_tiempoRestante);
+        _ultimoEventoPuntos = null;
+        _expiraEventoPuntos = 0f;
         _ultimaVelocidadGolpe = 0f;
     }
 
@@ -472,16 +581,166 @@ public class TenisManager : MonoBehaviour
         pintorMesh.ActualizarDianasTenis(_bufferPosRadio, _bufferNormalEstado, count, count > 0);
     }
 
-    void AlAcertarDiana(DianaTenis _)
+    void AlAcertarDiana(DianaTenis diana)
     {
-        if (!_activo || !_modoDianasActivo) return;
+        if (!_activo || !_modoDianasActivo || _rondaFinalizada) return;
         _dianasAcertadas++;
+        SumarPuntos(puntosDianaNormal, $"+{puntosDianaNormal} pts · ¡DIANA!");
+        if (_popupsPuntos && diana)
+        {
+            _popupsPuntos.ActualizarCabeza(espacio ? espacio.cabeza : null);
+            _popupsPuntos.Mostrar(diana.PosicionSuperficie, $"+{puntosDianaNormal}", new Color(0.42f, 1f, 0.45f, 1f), escala: 1.25f, duracion: 1.0f);
+        }
+        if (diana)
+            StartCoroutine(RespawnDianaNormalCoroutine(diana));
+    }
+
+    void AlRompersePiezaBreakout(PiezaBreakoutMRUK pieza, Vector3 puntoImpacto)
+    {
+        if (!_activo || _rondaFinalizada) return;
+        _piezasRotas++;
+        string origen = pieza && pieza.EsTecho ? "TECHO ROTO" : "MURO ROTO";
+        SumarPuntos(puntosPorPieza, $"+{puntosPorPieza} pts · {origen}");
+        if (_popupsPuntos)
+        {
+            _popupsPuntos.ActualizarCabeza(espacio ? espacio.cabeza : null);
+            _popupsPuntos.Mostrar(puntoImpacto, $"+{puntosPorPieza}", new Color(0.32f, 0.95f, 1f, 1f), escala: 0.95f, duracion: 0.85f);
+        }
+        if (pieza)
+            ReubicarDianasEnZonaRota(pieza);
+    }
+
+    void AlAcertarDianaDorada(DianaDoradaTenis diana)
+    {
+        if (!_activo || _rondaFinalizada) return;
+        _dianasDoradasAcertadas++;
+        SumarPuntos(puntosDianaDorada, $"+{puntosDianaDorada} pts · ¡DIANA DORADA!");
+        if (_popupsPuntos && diana)
+        {
+            _popupsPuntos.ActualizarCabeza(espacio ? espacio.cabeza : null);
+            _popupsPuntos.Mostrar(diana.transform.position, $"+{puntosDianaDorada}\n¡DORADA!", new Color(1f, 0.86f, 0.16f, 1f), escala: 1.55f, duracion: 1.25f);
+        }
+    }
+
+    void SumarPuntos(int delta, string etiqueta)
+    {
+        _puntos += delta;
+        if (_puntos > _mejorPuntuacion)
+            _mejorPuntuacion = _puntos;
+        _ultimoEventoPuntos = etiqueta;
+        _expiraEventoPuntos = Time.time + 1.8f;
         OnEstadoTenisCambiado?.Invoke();
+    }
+
+    IEnumerator RespawnDianaNormalCoroutine(DianaTenis diana)
+    {
+        float espera = Mathf.Max(0.6f, tiempoRespawnDianaNormal);
+        float t = 0f;
+        while (t < espera)
+        {
+            if (!_activo || _rondaFinalizada) yield break;
+            if (!_enPausa) t += Time.deltaTime;
+            yield return null;
+        }
+
+        if (!_activo || _rondaFinalizada || !diana) yield break;
+        ReubicarDianaNormal(diana);
+    }
+
+    void ReubicarDianasEnZonaRota(PiezaBreakoutMRUK pieza)
+    {
+        if (!pieza) return;
+        float radioAfectado = pieza.RadioCelda + 0.24f;
+        float radio2 = radioAfectado * radioAfectado;
+
+        for (int i = 0; i < _dianas.Count; i++)
+        {
+            var d = _dianas[i];
+            if (!d || !d.gameObject.activeInHierarchy || d.Acertada) continue;
+            if ((d.PosicionSuperficie - pieza.CentroMundo).sqrMagnitude <= radio2)
+                ReubicarDianaNormal(d);
+        }
+    }
+
+    void ReubicarDianaNormal(DianaTenis diana)
+    {
+        if (!diana || !espacio) return;
+
+        espacio.ObtenerPosesDianasSala(PintorMeshMRUK.MaxDianas, separacionMinimaDianas * 0.85f, _posesRespawnTemp);
+        float sep2 = separacionMinimaDianas * separacionMinimaDianas;
+
+        for (int i = 0; i < _posesRespawnTemp.Count; i++)
+        {
+            Pose cand = _posesRespawnTemp[i];
+            if (breakoutEntorno && breakoutEntorno.EstaSuperficieRotaEn(cand.position, 0.22f))
+                continue;
+
+            bool ocupada = false;
+            for (int j = 0; j < _dianas.Count; j++)
+            {
+                var otra = _dianas[j];
+                if (!otra || otra == diana || !otra.gameObject.activeInHierarchy) continue;
+                if ((otra.PosicionSuperficie - cand.position).sqrMagnitude < sep2)
+                {
+                    ocupada = true;
+                    break;
+                }
+            }
+
+            if (!ocupada)
+            {
+                diana.transform.SetPositionAndRotation(cand.position, cand.rotation);
+                diana.Reiniciar();
+                _dianasSucias = true;
+                return;
+            }
+        }
+
+        // Si no queda ninguna superficie intacta libre, limpiarla de la mesh
+        diana.gameObject.SetActive(false);
+        _dianasSucias = true;
+    }
+
+    void FinalizarRonda()
+    {
+        _rondaFinalizada = true;
+        _tiempoRestante = 0f;
+        _ultimoSegundoNotificado = 0;
+        if (_puntos > _mejorPuntuacion)
+            _mejorPuntuacion = _puntos;
+
+        if (_lanzador)
+            _lanzador.EstablecerActivo(false);
+
+        if (AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirFinRondaTenis();
+
+        _ultimoEventoPuntos = $"¡TIEMPO! Puntuación final: {_puntos} pts";
+        OnEstadoTenisCambiado?.Invoke();
+        OnRondaFinalizada?.Invoke(_puntos);
     }
 
     void Update()
     {
         if (!_activo) return;
+
+        if (!_enPausa && !_rondaFinalizada)
+        {
+            _tiempoRestante = Mathf.Max(0f, _tiempoRestante - Time.deltaTime);
+            if (_tiempoRestante <= 0f)
+            {
+                FinalizarRonda();
+            }
+            else
+            {
+                int segActual = Mathf.CeilToInt(_tiempoRestante);
+                if (segActual != _ultimoSegundoNotificado)
+                {
+                    _ultimoSegundoNotificado = segActual;
+                    OnEstadoTenisCambiado?.Invoke();
+                }
+            }
+        }
 
         IHand manoActiva = manoRaqueta == Handedness.Left ? _manoIzq : _manoDer;
         bool sinPoseRaqueta = !_raquetaMano || !_raquetaMano.TienePose;
@@ -492,7 +751,7 @@ public class TenisManager : MonoBehaviour
         }
 
 #if UNITY_EDITOR
-        if (_enPausa) return;
+        if (_enPausa || _rondaFinalizada) return;
         var kb = Keyboard.current;
         if (kb == null) return;
 

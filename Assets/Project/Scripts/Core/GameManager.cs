@@ -83,7 +83,15 @@ public class GameManager : MonoBehaviour
     {
         ResolverReferencias();
 
-        if (modo != ModoJuego.Tenis && tenis) tenis.Desactivar();
+        if (modo != ModoJuego.Tenis)
+        {
+            if (tenis) tenis.Desactivar();
+            else
+            {
+                var breakout = FindFirstObjectByType<BreakoutEntornoMRUK>();
+                if (breakout) breakout.DesactivarBreakout();
+            }
+        }
         if (modo != ModoJuego.Boxeo && boxeo) boxeo.Desactivar();
         if (modo != ModoJuego.PVP && pvp) pvp.Desactivar();
 
@@ -111,7 +119,7 @@ public class GameManager : MonoBehaviour
             case ModoJuego.Tenis:
                 if (tenis)
                 {
-                    tenis.ModoDianasActivo = dianasEnJuegoLibre || ExperienciaActual == TipoExperiencia.ModoHistoria;
+                    tenis.ModoDianasActivo = true;
                     tenis.Activar();
                 }
                 break;
@@ -127,6 +135,11 @@ public class GameManager : MonoBehaviour
     public void DesactivarTodosLosDeportes()
     {
         if (tenis) tenis.Desactivar();
+        else
+        {
+            var breakout = FindFirstObjectByType<BreakoutEntornoMRUK>();
+            if (breakout) breakout.DesactivarBreakout();
+        }
         if (boxeo) boxeo.Desactivar();
         if (pvp) pvp.Desactivar();
         if (partida) partida.EstablecerVisibilidadGolf(false);
@@ -148,7 +161,7 @@ public class GameManager : MonoBehaviour
         switch (activo)
         {
             case ModoJuego.Tenis:
-                if (tenis) tenis.RecolocarDelanteJugador();
+                if (tenis) tenis.RecolocarDelanteJugador(soloLanzador: ExperienciaActual == TipoExperiencia.ModoHistoria);
                 break;
             case ModoJuego.Boxeo:
                 if (boxeo) boxeo.RecolocarDelanteJugador();

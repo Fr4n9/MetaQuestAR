@@ -51,6 +51,7 @@ public static class GeneradorPrefabsProyecto
     const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v6";
     const string RutaMatOclusionMRUK = "Assets/Project/Art/Materials/OclusionMRUK.mat";
     const string RutaMatPintadoMRUK = "Assets/Project/Art/Materials/PintadoMRUK.mat";
+    const string RutaMatFondoBreakout = "Assets/Project/Art/Materials/FondoBreakoutMRUK.mat";
 
     static GeneradorPrefabsProyecto()
     {
@@ -812,6 +813,22 @@ public static class GeneradorPrefabsProyecto
         if (tenis && pintor)
         {
             tenis.pintorMesh = pintor;
+            var matFondo = AssetDatabase.LoadAssetAtPath<Material>(RutaMatFondoBreakout);
+            if (matFondo) tenis.materialFondoBreakout = matFondo;
+
+            var breakout = playSpace ? playSpace.GetComponent<BreakoutEntornoMRUK>() : Object.FindFirstObjectByType<BreakoutEntornoMRUK>();
+            if (!breakout && playSpace) breakout = playSpace.gameObject.AddComponent<BreakoutEntornoMRUK>();
+            if (breakout)
+            {
+                breakout.espacio = playSpace;
+                breakout.effectMesh = effectMesh;
+                breakout.pintorMesh = pintor;
+                breakout.roomColliders = Object.FindFirstObjectByType<RoomColliders>();
+                if (matFondo) breakout.materialFondoExterior = matFondo;
+                tenis.breakoutEntorno = breakout;
+                EditorUtility.SetDirty(breakout);
+            }
+
             EditorUtility.SetDirty(tenis);
             modificada = true;
         }

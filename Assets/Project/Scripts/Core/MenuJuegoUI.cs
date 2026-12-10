@@ -439,7 +439,7 @@ public class MenuJuegoUI : MonoBehaviour
 
         CrearTexto(historiaRt, "LblHistoria", "RUTA DE RETOS", 17, FontStyles.Bold, ColorSeccion, 22f);
         _txtHistoriaRuta = CrearTexto(historiaRt, "RutaHistoria",
-            "1. Golf (≤ 3 golpes)   →   2. Tenis (3 dianas MR)\n3. Boxeo (10 golpes saco)   →   4. Combate PVP (3 enemigos KO)",
+            "1. Golf (≤ 3 golpes)   →   2. Tenis Breakout (2:00)\n3. Boxeo (10 golpes saco)   →   4. Combate PVP (3 enemigos KO)",
             17, FontStyles.Normal, new Color(0.95f, 0.93f, 0.82f, 1f), 84f, TextAlignmentOptions.Center);
 
         // Grupo Juego Libre (4 deportes infinitos)
@@ -459,7 +459,7 @@ public class MenuJuegoUI : MonoBehaviour
         CrearTexto(libreRt, "LblModo", "DEPORTE (INFINITO)", 17, FontStyles.Bold, ColorSeccion, 22f);
         var filaModos1 = CrearFilaHorizontal(libreRt, "FilaModos1", 56f, 10f);
         _btnInfinito = CrearBoton(filaModos1, "BtnGolfInf", "Golf\nInfinito", 17, () => SeleccionarModoLibre(ModoJuego.Infinito));
-        _btnTenis = CrearBoton(filaModos1, "BtnTenisInf", "Tenis\nInfinito", 17, () => SeleccionarModoLibre(ModoJuego.Tenis));
+        _btnTenis = CrearBoton(filaModos1, "BtnTenisInf", "Tenis Breakout\n(2:00 pts)", 17, () => SeleccionarModoLibre(ModoJuego.Tenis));
 
         var filaModos2 = CrearFilaHorizontal(libreRt, "FilaModos2", 56f, 10f);
         _btnBoxeo = CrearBoton(filaModos2, "BtnBoxeoInf", "Boxeo\nInfinito", 17, () => SeleccionarModoLibre(ModoJuego.Boxeo));
@@ -729,8 +729,8 @@ public class MenuJuegoUI : MonoBehaviour
         if (historiaVictoria)
         {
             _txtMenuSubtitulo.text = "¡MODO HISTORIA COMPLETADO!";
-            _txtMenuInfo.text = "¡Enhorabuena! Has superado los 4 retos MR: Golf, Tenis (Dianas), Boxeo y PVP.";
-            _txtHistoriaRuta.text = "✓ 1. Golf   ✓ 2. Tenis (Dianas)   ✓ 3. Boxeo   ✓ 4. PVP";
+            _txtMenuInfo.text = "¡Enhorabuena! Has superado los 4 retos MR: Golf, Tenis Breakout, Boxeo y PVP.";
+            _txtHistoriaRuta.text = "✓ 1. Golf   ✓ 2. Tenis Breakout   ✓ 3. Boxeo   ✓ 4. PVP";
         }
         else if (!string.IsNullOrEmpty(_progresoGesto))
         {
@@ -743,7 +743,7 @@ public class MenuJuegoUI : MonoBehaviour
                 ? "Menú Inicial · Modo Historia (4 Retos)"
                 : "Menú Inicial · Juego Libre (Infinito)";
             _txtMenuInfo.text = "Palma abierta hacia tu cara: abrir/cerrar menú.\nToca los botones con el dedo o usa rayo + pellizco.";
-            _txtHistoriaRuta.text = "1. Golf (≤ 3 golpes)   →   2. Tenis (3 dianas MR)\n3. Boxeo (10 golpes saco)   →   4. Combate PVP (3 enemigos KO)";
+            _txtHistoriaRuta.text = "1. Golf (≤ 3 golpes)   →   2. Tenis Breakout (2:00)\n3. Boxeo (10 golpes saco)   →   4. Combate PVP (3 enemigos KO)";
         }
         else if (historiaActiva)
         {
@@ -755,7 +755,7 @@ public class MenuJuegoUI : MonoBehaviour
         {
             _txtMenuSubtitulo.text = deporteActual switch
             {
-                ModoJuego.Tenis => "Juego Libre · Tenis Infinito",
+                ModoJuego.Tenis => "Juego Libre · Tenis Breakout (2:00)",
                 ModoJuego.Boxeo => "Juego Libre · Boxeo Infinito",
                 ModoJuego.PVP => "Juego Libre · Dummys PVP Infinito",
                 _ => "Juego Libre · Golf Infinito"
@@ -884,7 +884,7 @@ public class MenuJuegoUI : MonoBehaviour
     {
         return deporte switch
         {
-            ModoJuego.Tenis => $"Tenis · Golpeadas: {(tenis ? tenis.Golpeadas : 0)}/{(tenis ? tenis.Lanzadas : 0)} · Racha: {(tenis ? tenis.RachaActual : 0)}",
+            ModoJuego.Tenis => $"Tenis Breakout · Tiempo: {TenisManager.FormatearTiempo(tenis ? tenis.TiempoRestante : 120f)} · Puntos: {(tenis ? tenis.Puntos : 0)} (Récord: {(tenis ? tenis.MejorPuntuacion : 0)})",
             ModoJuego.Boxeo => $"Boxeo · Golpes: {(boxeo ? boxeo.Golpes : 0)} · Fuerza máx: {(boxeo ? boxeo.FuerzaMaxima : 0f):0.0} m/s · Combo: {(boxeo ? boxeo.ComboActual : 0)}",
             ModoJuego.PVP => $"PVP · Eliminados: {(pvp ? pvp.Eliminados : 0)} · Dist: {(pvp ? pvp.DistanciaEnemigo : 0f):0.0} m · Fuerza máx: {(pvp ? pvp.FuerzaMaxima : 0f):0.0} m/s",
             _ => $"Golf Infinito · Hoyo {(partida ? partida.NivelActual : 1)} · Golpes: {(partida ? partida.Golpes : 0)} (Total: {(partida ? partida.GolpesTotales : 0)}) · Dist: {(partida ? partida.DistanciaBolaHoyo : 0f):0.0} m"
@@ -893,7 +893,7 @@ public class MenuJuegoUI : MonoBehaviour
 
     static string ConstruirRutaHistoriaTexto(int retoActual)
     {
-        string[] nombres = { "1. Golf", "2. Tenis (Dianas)", "3. Boxeo", "4. PVP" };
+        string[] nombres = { "1. Golf", "2. Tenis Breakout", "3. Boxeo", "4. PVP" };
         for (int i = 0; i < nombres.Length; i++)
         {
             int n = i + 1;
@@ -929,7 +929,8 @@ public class MenuJuegoUI : MonoBehaviour
             else if (deporte == ModoJuego.Tenis && tenis)
             {
                 string mano = tenis.ManoRaqueta == Handedness.Left ? "Izquierda" : "Derecha";
-                _txtHudPalo.text = $"Mano raqueta: {mano} · {historia.PistaReto}";
+                string detalle = !string.IsNullOrEmpty(tenis.UltimoEventoPuntos) ? tenis.UltimoEventoPuntos : historia.PistaReto;
+                _txtHudPalo.text = $"Mano: {mano} · {detalle}";
             }
             else
             {
@@ -940,7 +941,11 @@ public class MenuJuegoUI : MonoBehaviour
                 ? _progresoGesto
                 : (!string.IsNullOrEmpty(historia.MensajeTransicion)
                     ? historia.MensajeTransicion
-                    : (!string.IsNullOrEmpty(_avisoGesto) ? _avisoGesto : (partida && deporte == ModoJuego.Infinito ? partida.MensajeEstado : "")));
+                    : (!string.IsNullOrEmpty(_avisoGesto)
+                        ? _avisoGesto
+                        : (deporte == ModoJuego.Tenis && tenis && !string.IsNullOrEmpty(tenis.AvisoPuntosActivo)
+                            ? tenis.AvisoPuntosActivo
+                            : (partida && deporte == ModoJuego.Infinito ? partida.MensajeEstado : ""))));
             _txtHudAviso.text = avisoHist ?? "";
             _txtHudAviso.gameObject.SetActive(!string.IsNullOrEmpty(avisoHist));
             return;
@@ -997,23 +1002,32 @@ public class MenuJuegoUI : MonoBehaviour
 
     void RefrescarHudTenis()
     {
-        int golpeadas = tenis ? tenis.Golpeadas : 0;
-        int lanzadas = tenis ? tenis.Lanzadas : 0;
-        int racha = tenis ? tenis.RachaActual : 0;
-        int mejor = tenis ? tenis.MejorRacha : 0;
-        string cadencia = tenis ? tenis.Cadencia.ToString() : "Normal";
-        float vel = tenis ? tenis.UltimaVelocidadGolpe : 0f;
+        string tiempoTxt = TenisManager.FormatearTiempo(tenis ? tenis.TiempoRestante : 120f);
+        int puntos = tenis ? tenis.Puntos : 0;
+        int record = tenis ? tenis.MejorPuntuacion : 0;
+        int bloques = tenis ? tenis.PiezasRotas : 0;
+        int dianas = tenis ? tenis.DianasAcertadas : 0;
+        int doradas = tenis ? tenis.DianasDoradasAcertadas : 0;
+        bool terminada = tenis && tenis.RondaFinalizada;
 
         string manoTxt = tenis && tenis.ManoRaqueta == Handedness.Left ? "Izquierda" : "Derecha";
-        _txtHudTitulo.text = $"JUEGO LIBRE · TENIS INFINITO · Cadencia: {cadencia} · Mano: {manoTxt}";
-        _txtHudDatos.text = $"Golpeadas: {golpeadas} / {lanzadas}   ·   Racha: {racha} (Mejor: {mejor})";
-        _txtHudPalo.text = vel > 0.1f
-            ? $"Último golpe: {vel:0.0} m/s · Raqueta en mano {manoTxt.ToLower()}"
-            : $"Usa tu mano {manoTxt.ToLower()} abierta como raqueta y golpea las pelotas";
+        _txtHudTitulo.text = $"TENIS BREAKOUT · Tiempo: {tiempoTxt} · Mano: {manoTxt}";
+        _txtHudDatos.text = $"Puntos: {puntos} (Récord: {record})   ·   Bloques: {bloques} · Dianas: {dianas} · Doradas: {doradas}";
+        _txtHudPalo.text = tenis && !string.IsNullOrEmpty(tenis.UltimoEventoPuntos)
+            ? tenis.UltimoEventoPuntos
+            : "Rompe paredes y techo para abrir paso a las dianas doradas (+350 pts)";
 
+        string avisoPuntos = tenis ? tenis.AvisoPuntosActivo : null;
+        bool ultimosSegundos = tenis && !terminada && tenis.TiempoRestante > 0f && tenis.TiempoRestante <= 10f;
         string aviso = !string.IsNullOrEmpty(_progresoGesto)
             ? _progresoGesto
-            : (!string.IsNullOrEmpty(_avisoGesto) ? _avisoGesto : "");
+            : (!string.IsNullOrEmpty(_avisoGesto)
+                ? _avisoGesto
+                : (terminada
+                    ? $"¡TIEMPO! Puntuación final: {puntos} pts · Abre el menú para reiniciar"
+                    : (!string.IsNullOrEmpty(avisoPuntos)
+                        ? avisoPuntos
+                        : (ultimosSegundos ? $"¡ÚLTIMOS {Mathf.CeilToInt(tenis.TiempoRestante)} SEGUNDOS!" : ""))));
         _txtHudAviso.text = aviso;
         _txtHudAviso.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
     }
