@@ -19,6 +19,9 @@ public class GameManager : MonoBehaviour
     public ControladorGuantesCombate guantesCombate;
     public ModoHistoriaManager historia;
 
+    [Header("Tenis")]
+    public bool dianasEnJuegoLibre = true;
+
     public TipoExperiencia ExperienciaActual { get; private set; } = TipoExperiencia.JuegoLibre;
     public ModoJuego ModoLibreActual { get; private set; } = ModoJuego.Infinito;
     public bool EnPausa { get; private set; }
@@ -108,7 +111,7 @@ public class GameManager : MonoBehaviour
             case ModoJuego.Tenis:
                 if (tenis)
                 {
-                    tenis.ModoDianasActivo = ExperienciaActual == TipoExperiencia.ModoHistoria;
+                    tenis.ModoDianasActivo = dianasEnJuegoLibre || ExperienciaActual == TipoExperiencia.ModoHistoria;
                     tenis.Activar();
                 }
                 break;

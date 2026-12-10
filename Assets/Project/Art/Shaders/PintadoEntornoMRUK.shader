@@ -1,0 +1,251 @@
+Shader "Project/PintadoEntornoMRUK"
+{
+    Properties
+    {
+        _RutaColor ("Color Flechas Camino", Color) = (0.15, 0.95, 1.0, 0.92)
+        _RutaArrowSpacing ("Distancia Entre Flechas (m)", Range(0.15, 0.8)) = 0.30
+        _RutaSpeed ("Velocidad Flechas (m/s)", Range(0.1, 3.0)) = 0.85
+        _HoyoColorBorde ("Color Borde Hoyo", Color) = (0.90, 0.92, 0.96, 1.0)
+        _HoyoColorCentro ("Color Interior Hoyo", Color) = (0.02, 0.02, 0.03, 1.0)
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "RenderPipeline" = "UniversalPipeline"
+            "RenderType" = "Transparent"
+            "Queue" = "Geometry-1"
+        }
+
+        Pass
+        {
+            Name "PintadoEntornoMRUK"
+            Tags { "LightMode" = "UniversalForward" }
+
+            Blend SrcAlpha OneMinusSrcAlpha
+            Cull Off
+            ZWrite Off
+            ZTest LEqual
+            Offset -1, -1
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _RutaColor;
+                float _RutaArrowSpacing;
+                float _RutaSpeed;
+                half4 _HoyoColorBorde;
+                half4 _HoyoColorCentro;
+            CBUFFER_END
+
+            // Uniforms globales actualizados desde PintorMeshMRUK (compatibles con múltiples mallas de EffectMesh)
+            float _RutaActiva;
+            float _RutaCount;
+            float4 _RutaPuntos[64];
+            float _RutaLargoTotal;
+            float _RutaAncho;
+            float _RutaAlturaY;
+
+            float _HoyoActivo;
+            float4 _HoyoPosRadio;
+
+            float _DianasActivas;
+            float _DianasCount;
+            float4 _DianasPosRadio[24];
+            float4 _DianasNormalEstado[24];
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionHCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            half4 MezclarEncima(half4 baseCol, half4 capa)
+            {
+                half outA = saturate(capa.a + baseCol.a * (1.0h - capa.a));
+                half3 outRGB = outA > 1e-4h
+                    ? (capa.rgb * capa.a + baseCol.rgb * baseCol.a * (1.0h - capa.a)) / outA
+                    : half3(0.0h, 0.0h, 0.0h);
+                return half4(outRGB, outA);
+            }
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+
+                VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
+                output.positionHCS = posInputs.positionCS;
+                output.positionWS = posInputs.positionWS;
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                return output;
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+                float nLenSq = dot(input.normalWS, input.normalWS);
+                float3 nWS = nLenSq > 1e-6 ? input.normalWS * rsqrt(nLenSq) : float3(0.0, 1.0, 0.0);
+
+                half4 outColor = half4(0.0h, 0.0h, 0.0h, 0.0h);
+
+                // 1. Camino de golf sobre el suelo
+                if (_RutaActiva > 0.5 && _RutaCount >= 2.0 &&
+                    abs(nWS.y) > 0.75 && abs(input.positionWS.y - _RutaAlturaY) < 0.08)
+                {
+                    float ancho = _RutaAncho > 0.001 ? _RutaAncho : 0.16;
+                    float medioAncho = max(ancho * 0.5, 0.01);
+                    float medioAnchoSq = medioAncho * medioAncho;
+                    int segCount = min((int)(_RutaCount + 0.5), 64) - 1;
+
+                    float minDistSq = 1e9;
+                    float bestU = 0.0;
+
+                    for (int i = 0; i < 63; i++)
+                    {
+                        if (i >= segCount) break;
+                        float4 p0 = _RutaPuntos[i];
+                        float4 p1 = _RutaPuntos[i + 1];
+                        float2 a = p0.xz;
+                        float2 b = p1.xz;
+                        float2 ab = b - a;
+                        float abLenSq = dot(ab, ab);
+                        float t = abLenSq > 1e-6 ? saturate(dot(input.positionWS.xz - a, ab) / abLenSq) : 0.0;
+                        float2 proj = a + ab * t;
+                        float2 diff = input.positionWS.xz - proj;
+                        float dSq = dot(diff, diff);
+                        if (dSq < minDistSq)
+                        {
+                            minDistSq = dSq;
+                            bestU = lerp(p0.w, p1.w, t);
+                        }
+                    }
+
+                    if (minDistSq < medioAnchoSq)
+                    {
+                        float dist = sqrt(minDistSq);
+                        float lateral = dist / medioAncho;
+                        float spacing = max(_RutaArrowSpacing, 0.05);
+                        float phase = frac((bestU - _Time.y * _RutaSpeed) / spacing + lateral * 0.45);
+
+                        float chevron = smoothstep(0.18, 0.28, phase) * (1.0 - smoothstep(0.50, 0.60, phase));
+                        float edgeFade = 1.0 - smoothstep(0.72, 1.0, lateral);
+                        float arrowMask = chevron * edgeFade;
+
+                        float rail = (1.0 - smoothstep(0.0, 0.28, lateral)) * 0.18;
+                        float tNorm = _RutaLargoTotal > 0.001 ? saturate(bestU / _RutaLargoTotal) : 0.0;
+                        float endFade = smoothstep(0.0, 0.08, tNorm) * (1.0 - smoothstep(0.90, 1.0, tNorm));
+
+                        float intensity = saturate(max(arrowMask, rail)) * endFade;
+                        half3 colRuta = lerp(_RutaColor.rgb, half3(1.0h, 1.0h, 1.0h), (half)(arrowMask * 0.45));
+                        half alphaRuta = (half)intensity * _RutaColor.a;
+                        outColor = MezclarEncima(outColor, half4(colRuta, alphaRuta));
+                    }
+                }
+
+                // 2. Hoyo de golf sobre el suelo
+                if (_HoyoActivo > 0.5 &&
+                    abs(nWS.y) > 0.75 && abs(input.positionWS.y - _HoyoPosRadio.y) < 0.08)
+                {
+                    float radio = max(_HoyoPosRadio.w, 0.02);
+                    float dHoyo = length(input.positionWS.xz - _HoyoPosRadio.xz);
+                    float rNorm = dHoyo / radio;
+
+                    if (rNorm < 1.16)
+                    {
+                        // Gradiente radial oscuro en el centro para simular profundidad + aro exterior claro
+                        float gradCentro = smoothstep(0.20, 0.86, rNorm);
+                        half3 colInterior = lerp(_HoyoColorCentro.rgb, _HoyoColorCentro.rgb + half3(0.09h, 0.10h, 0.12h), (half)gradCentro);
+                        float factorBorde = smoothstep(0.82, 0.90, rNorm) * (1.0 - smoothstep(1.04, 1.14, rNorm));
+                        half3 colHoyo = lerp(colInterior, _HoyoColorBorde.rgb, (half)factorBorde);
+                        half alphaHoyo = (half)(1.0 - smoothstep(1.03, 1.15, rNorm));
+                        outColor = MezclarEncima(outColor, half4(colHoyo, alphaHoyo));
+                    }
+                }
+
+                // 3. Dianas de tenis sobre paredes, techo y muebles
+                if (_DianasActivas > 0.5 && _DianasCount > 0.5)
+                {
+                    int dianasCount = min((int)(_DianasCount + 0.5), 24);
+                    for (int i = 0; i < 24; i++)
+                    {
+                        if (i >= dianasCount) break;
+
+                        float4 normEstado = _DianasNormalEstado[i];
+                        float estado = normEstado.w;
+                        if (abs(estado) < 0.001) continue;
+
+                        float dNormLenSq = dot(normEstado.xyz, normEstado.xyz);
+                        if (dNormLenSq < 1e-6) continue;
+                        float3 dianaNormal = normEstado.xyz * rsqrt(dNormLenSq);
+
+                        float alineacion = abs(dot(nWS, dianaNormal));
+                        if (alineacion <= 0.70) continue;
+
+                        float4 posRadio = _DianasPosRadio[i];
+                        float3 delta = input.positionWS - posRadio.xyz;
+                        float distPlano = dot(delta, dianaNormal);
+                        if (abs(distPlano) >= 0.06) continue;
+
+                        float3 deltaPlano = delta - dianaNormal * distPlano;
+                        float distRadial = length(deltaPlano);
+                        float radioActual = max(posRadio.w, 0.01) * abs(estado);
+
+                        if (distRadial <= radioActual)
+                        {
+                            float r = distRadial / radioActual;
+                            half alphaDiana = (half)(1.0 - smoothstep(0.95, 1.0, r));
+                            half3 colDiana;
+
+                            if (estado < 0.0)
+                            {
+                                // Diana acertada: verde brillante con pulso radial
+                                float pulso = 0.5 + 0.5 * sin(_Time.y * 18.0 - r * 8.0);
+                                half3 verdeBase = half3(0.14h, 0.92h, 0.42h);
+                                half3 verdeBrillo = half3(0.68h, 1.0h, 0.78h);
+                                colDiana = lerp(verdeBase, verdeBrillo, (half)(pulso * 0.55 + (1.0 - r) * 0.35));
+                            }
+                            else
+                            {
+                                // Anillos concéntricos clásicos: marco oscuro / rojo / blanco / rojo / centro amarillo
+                                half3 rojo = half3(0.90h, 0.18h, 0.16h);
+                                half3 blanco = half3(0.96h, 0.96h, 0.98h);
+                                half3 amarillo = half3(1.00h, 0.80h, 0.14h);
+                                half3 marco = half3(0.16h, 0.18h, 0.23h);
+
+                                colDiana = marco;
+                                colDiana = lerp(colDiana, rojo, (half)(1.0 - smoothstep(0.90, 0.935, r)));
+                                colDiana = lerp(colDiana, blanco, (half)(1.0 - smoothstep(0.64, 0.675, r)));
+                                colDiana = lerp(colDiana, rojo, (half)(1.0 - smoothstep(0.38, 0.415, r)));
+                                colDiana = lerp(colDiana, amarillo, (half)(1.0 - smoothstep(0.16, 0.195, r)));
+                            }
+
+                            outColor = MezclarEncima(outColor, half4(colDiana, alphaDiana));
+                        }
+                    }
+                }
+
+                clip(outColor.a - 0.001h);
+                return outColor;
+            }
+            ENDHLSL
+        }
+    }
+}

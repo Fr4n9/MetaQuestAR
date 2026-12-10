@@ -15,6 +15,7 @@
  */
 using System.Collections.Generic;
 using System.IO;
+using Meta.XR.MRUtilityKit;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -45,9 +46,11 @@ public static class GeneradorPrefabsProyecto
 
     const string FbxPelotaTenis = "Assets/Project/Externo/Tennis/fbx/GreenTennisBall.fbx";
 
-    const int VersionPrefabsActual = 5;
+    const int VersionPrefabsActual = 6;
     const string PrefVersionKey = "MetaQuestAR_PrefabsVersion";
-    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v5";
+    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v6";
+    const string RutaMatOclusionMRUK = "Assets/Project/Art/Materials/OclusionMRUK.mat";
+    const string RutaMatPintadoMRUK = "Assets/Project/Art/Materials/PintadoMRUK.mat";
 
     static GeneradorPrefabsProyecto()
     {
@@ -96,11 +99,6 @@ public static class GeneradorPrefabsProyecto
         var matRaquetaMango = GuardarMaterial($"{DirMaterials}/MatRaquetaMango.mat", new Color(0.12f, 0.13f, 0.16f, 1f), 0.20f, 0.05f);
         var matRaquetaCuerdas = GuardarMaterial($"{DirMaterials}/MatRaquetaCuerdas.mat", new Color(0.95f, 0.96f, 0.98f, 1f), 0.35f, 0f);
 
-        var matDianaRojo = GuardarMaterial($"{DirMaterials}/MatDianaRojo.mat", new Color(0.90f, 0.18f, 0.16f, 1f), 0.45f, 0f);
-        var matDianaBlanco = GuardarMaterial($"{DirMaterials}/MatDianaBlanco.mat", new Color(0.96f, 0.96f, 0.98f, 1f), 0.35f, 0f);
-        var matDianaCentro = GuardarMaterial($"{DirMaterials}/MatDianaCentro.mat", new Color(1.00f, 0.80f, 0.14f, 1f), 0.55f, 0f, emision: true);
-        var matDianaAcertada = GuardarMaterial($"{DirMaterials}/MatDianaAcertada.mat", new Color(0.18f, 0.92f, 0.42f, 1f), 0.60f, 0f, emision: true);
-
         var matGuanteRojo = GuardarMaterial($"{DirMaterials}/MatGuanteRojo.mat", new Color(0.84f, 0.12f, 0.14f, 1f), 0.58f, 0f);
         var matGuanteNegro = GuardarMaterial($"{DirMaterials}/MatGuanteNegro.mat", new Color(0.11f, 0.12f, 0.15f, 1f), 0.35f, 0f);
         var matGuanteBlanco = GuardarMaterial($"{DirMaterials}/MatGuanteBlanco.mat", new Color(0.94f, 0.94f, 0.96f, 1f), 0.30f, 0f);
@@ -120,7 +118,7 @@ public static class GeneradorPrefabsProyecto
         var prefabPelotaTenis = CrearPrefabPelotaTenis(physPelotaTenis, matPelotaFallback);
         var prefabLanzapelotas = CrearPrefabLanzapelotas(prefabPelotaTenis, matLanzadorCuerpo, matLanzadorAcento, matLanzadorLed);
         var prefabRaquetaMano = CrearPrefabRaquetaMano(mallaAro, matRaquetaMarco, matRaquetaMango, matRaquetaCuerdas);
-        var prefabDianaTenis = CrearPrefabDianaTenis(matDianaRojo, matDianaBlanco, matDianaCentro, matDianaAcertada, matDummyBase);
+        var prefabDianaTenis = CrearPrefabDianaTenis();
 
         // 5. Prefabs Combate
         var prefabGuante = CrearPrefabGuanteBoxeo(matGuanteRojo, matGuanteNegro, matGuanteBlanco);
@@ -415,55 +413,22 @@ public static class GeneradorPrefabsProyecto
         }
     }
 
-    static GameObject CrearPrefabDianaTenis(
-        Material matRojo,
-        Material matBlanco,
-        Material matCentro,
-        Material matAcertada,
-        Material matSoporte)
+    static GameObject CrearPrefabDianaTenis()
     {
         string ruta = $"{DirPrefabsTenis}/DianaTenis.prefab";
         var root = new GameObject("DianaTenis");
 
         try
         {
-            // Trigger generoso frontal (cara +Z mira hacia la sala / jugador)
+            // Trigger generoso frontal (cara +Z mira hacia la sala / jugador); la visual se pinta en la mesh MRUK
             var col = root.AddComponent<SphereCollider>();
             col.isTrigger = true;
             col.radius = 0.24f;
-            col.center = new Vector3(0f, 0f, 0.02f);
-
-            var discoBase = CrearParte(PrimitiveType.Cylinder, "MarcoTrasero",
-                new Vector3(0f, 0f, -0.014f), Quaternion.Euler(90f, 0f, 0f),
-                new Vector3(0.45f, 0.010f, 0.45f), matSoporte, root.transform, false);
-
-            var anilloExterior = CrearParte(PrimitiveType.Cylinder, "AnilloExterior",
-                new Vector3(0f, 0f, 0.002f), Quaternion.Euler(90f, 0f, 0f),
-                new Vector3(0.42f, 0.009f, 0.42f), matRojo, root.transform, false);
-
-            var anilloMedio = CrearParte(PrimitiveType.Cylinder, "AnilloMedio",
-                new Vector3(0f, 0f, 0.007f), Quaternion.Euler(90f, 0f, 0f),
-                new Vector3(0.30f, 0.009f, 0.30f), matBlanco, root.transform, false);
-
-            var anilloInterior = CrearParte(PrimitiveType.Cylinder, "AnilloInterior",
-                new Vector3(0f, 0f, 0.012f), Quaternion.Euler(90f, 0f, 0f),
-                new Vector3(0.18f, 0.009f, 0.18f), matRojo, root.transform, false);
-
-            var centro = CrearParte(PrimitiveType.Cylinder, "CentroDiana",
-                new Vector3(0f, 0f, 0.017f), Quaternion.Euler(90f, 0f, 0f),
-                new Vector3(0.08f, 0.009f, 0.08f), matCentro, root.transform, false);
+            col.center = new Vector3(0f, 0f, 0.08f);
 
             var diana = root.AddComponent<DianaTenis>();
             diana.triggerCol = col;
-            diana.materialAcertada = matAcertada;
-            diana.renderersAnillos = new[]
-            {
-                discoBase.GetComponent<Renderer>(),
-                anilloExterior.GetComponent<Renderer>(),
-                anilloMedio.GetComponent<Renderer>(),
-                anilloInterior.GetComponent<Renderer>(),
-                centro.GetComponent<Renderer>()
-            };
+            diana.radioVisual = 0.22f;
 
             return PrefabUtility.SaveAsPrefabAsset(root, ruta);
         }
@@ -724,6 +689,11 @@ public static class GeneradorPrefabsProyecto
         {
             if (palo) playSpace.palo = palo.transform;
 
+            var pintor = Object.FindFirstObjectByType<PintorMeshMRUK>();
+            if (!pintor) pintor = playSpace.gameObject.AddComponent<PintorMeshMRUK>();
+            if (CablearPintadoMRUKEnEscena(pintor, playSpace, tenis, partida))
+                modificada = true;
+
             guantesCombate = playSpace.GetComponent<ControladorGuantesCombate>();
             if (!guantesCombate) guantesCombate = playSpace.gameObject.AddComponent<ControladorGuantesCombate>();
             guantesCombate.guantePrefab = guantePrefab;
@@ -765,6 +735,85 @@ public static class GeneradorPrefabsProyecto
             EditorSceneManager.MarkSceneDirty(escena);
             EditorSceneManager.SaveScene(escena);
         }
+    }
+
+    [MenuItem("Proyecto MR/Configurar Pintado MRUK en Escena")]
+    public static void ConfigurarPintadoMRUKMenu()
+    {
+        Scene escena = SceneManager.GetActiveScene();
+        if (!escena.IsValid() || escena.path != RutaEscena)
+        {
+            if (File.Exists(RutaEscena))
+                escena = EditorSceneManager.OpenScene(RutaEscena);
+        }
+
+        var playSpace = Object.FindFirstObjectByType<PlaySpace>();
+        var tenis = Object.FindFirstObjectByType<TenisManager>();
+        var partida = Object.FindFirstObjectByType<Partida>();
+        var pintor = Object.FindFirstObjectByType<PintorMeshMRUK>();
+
+        if (!pintor && playSpace)
+            pintor = playSpace.gameObject.AddComponent<PintorMeshMRUK>();
+
+        if (CablearPintadoMRUKEnEscena(pintor, playSpace, tenis, partida))
+        {
+            EditorSceneManager.MarkSceneDirty(escena);
+            EditorSceneManager.SaveScene(escena);
+            Debug.Log("[GeneradorPrefabsProyecto] PintorMeshMRUK y EffectMesh configurados en Juego.unity.");
+        }
+    }
+
+    static bool CablearPintadoMRUKEnEscena(
+        PintorMeshMRUK pintor,
+        PlaySpace playSpace,
+        TenisManager tenis,
+        Partida partida)
+    {
+        bool modificada = false;
+        var effectMesh = Object.FindFirstObjectByType<EffectMesh>();
+        var matOclusion = AssetDatabase.LoadAssetAtPath<Material>(RutaMatOclusionMRUK);
+        var matPintado = AssetDatabase.LoadAssetAtPath<Material>(RutaMatPintadoMRUK);
+
+        if (effectMesh)
+        {
+            effectMesh.Labels |= MRUKAnchor.SceneLabels.FLOOR | MRUKAnchor.SceneLabels.CEILING;
+            if (matOclusion) effectMesh.MeshMaterial = matOclusion;
+            EditorUtility.SetDirty(effectMesh);
+            modificada = true;
+        }
+
+        if (pintor)
+        {
+            pintor.effectMesh = effectMesh;
+            if (matOclusion) pintor.materialOclusion = matOclusion;
+            if (matPintado) pintor.materialPintado = matPintado;
+            EditorUtility.SetDirty(pintor);
+            modificada = true;
+        }
+
+        var guia = playSpace ? playSpace.GetComponent<GuiaVisual>() : Object.FindFirstObjectByType<GuiaVisual>();
+        if (guia && pintor)
+        {
+            guia.pintorMesh = pintor;
+            EditorUtility.SetDirty(guia);
+            modificada = true;
+        }
+
+        if (partida && pintor)
+        {
+            partida.pintorMesh = pintor;
+            EditorUtility.SetDirty(partida);
+            modificada = true;
+        }
+
+        if (tenis && pintor)
+        {
+            tenis.pintorMesh = pintor;
+            EditorUtility.SetDirty(tenis);
+            modificada = true;
+        }
+
+        return modificada;
     }
 
     static void AsegurarMaterialURP(GameObject go, Material matFallback)

@@ -791,8 +791,9 @@ public class PlaySpace : MonoBehaviour
             IntentarAgregarDiana(techos, ref idxT, sep2, resultado);
         }
 
-        // Respaldo alrededor del jugador si la sala tiene pocas anclas registradas
-        if (resultado.Count < cantidadDeseada && cabeza)
+        // Respaldo alrededor del jugador solo si no hay anclas MRUK (en el aire no hay mesh sobre la que pintar)
+        bool sinAnclasMRUK = _sala == null || _sala.Anchors.Count == 0;
+        if (sinAnclasMRUK && resultado.Count < cantidadDeseada && cabeza)
         {
             int intentos = 0;
             while (resultado.Count < cantidadDeseada && intentos < cantidadDeseada * 3)
@@ -842,9 +843,8 @@ public class PlaySpace : MonoBehaviour
                 if (punto.y < sueloY + 0.85f || punto.y > sueloY + 2.35f) continue;
                 if (EnAberturaPared(punto)) continue;
 
-                // Despegada ligeramente de la pared para evitar oclusión con OclusionMRUK.mat
-                Vector3 pos = punto + normalMundo * 0.05f;
-                salida.Add(new Pose(pos, Quaternion.LookRotation(normalMundo, Vector3.up)));
+                // Exactamente sobre la pared (se pinta directo sobre la mesh MRUK)
+                salida.Add(new Pose(punto, Quaternion.LookRotation(normalMundo, Vector3.up)));
             }
         }
     }
@@ -885,9 +885,8 @@ public class PlaySpace : MonoBehaviour
                 float ly = Mathf.Lerp(rect.yMin + margenBorde, rect.yMax - margenBorde, uy);
                 Vector3 punto = ancla.transform.TransformPoint(new Vector3(lx, ly, 0f));
 
-                // 6 cm bajo el techo mirando hacia abajo
-                Vector3 pos = punto + Vector3.down * 0.06f;
-                salida.Add(new Pose(pos, Quaternion.LookRotation(Vector3.down, arriba)));
+                // Exactamente sobre la cara inferior del techo mirando hacia abajo
+                salida.Add(new Pose(punto, Quaternion.LookRotation(Vector3.down, arriba)));
             }
         }
     }
@@ -896,26 +895,44 @@ public class PlaySpace : MonoBehaviour
     {
         Bounds vol = ancla.VolumeBounds.Value;
         Vector3 centroMundo = ancla.transform.TransformPoint(vol.center);
-        Vector3 arribaMundo = ancla.transform.TransformPoint(vol.center + Vector3.up * (vol.extents.y + 0.24f));
+        Vector3 arribaMundo = ancla.transform.TransformPoint(vol.center + Vector3.up * vol.extents.y);
         Vector3 haciaJugador = Vector3.ProjectOnPlane(refCentro - centroMundo, Vector3.up);
         if (haciaJugador.sqrMagnitude < 0.001f) haciaJugador = Vector3.forward;
         haciaJugador.Normalize();
 
-        // Sobre la superficie superior del mueble mirando al jugador
-        salida.Add(new Pose(arribaMundo, Quaternion.LookRotation(haciaJugador, Vector3.up)));
+        Vector3 normalArriba = ancla.transform.TransformDirection(Vector3.up);
+        if (normalArriba.sqrMagnitude < 0.001f) normalArriba = Vector3.up;
+        normalArriba.Normalize();
 
-        // Y en la cara lateral del mueble orientada al jugador si tiene altura suficiente
+        // Pegada a la cara superior real del mueble (normal hacia arriba)
+        salida.Add(new Pose(arribaMundo, Quaternion.LookRotation(normalArriba, haciaJugador)));
+
+        // Y pegada a la cara lateral del mueble orientada al jugador si tiene altura suficiente
         if (vol.size.y >= 0.65f)
         {
             Vector3 dirLocal = ancla.transform.InverseTransformDirection(haciaJugador);
             Vector3 caraLocal = vol.center;
+            Vector3 normalLocal;
             if (Mathf.Abs(dirLocal.x) > Mathf.Abs(dirLocal.z))
-                caraLocal.x += Mathf.Sign(dirLocal.x) * (vol.extents.x + 0.06f);
+            {
+                float signo = Mathf.Sign(dirLocal.x);
+                caraLocal.x += signo * vol.extents.x;
+                normalLocal = new Vector3(signo, 0f, 0f);
+            }
             else
-                caraLocal.z += Mathf.Sign(dirLocal.z) * (vol.extents.z + 0.06f);
+            {
+                float signo = Mathf.Sign(dirLocal.z);
+                caraLocal.z += signo * vol.extents.z;
+                normalLocal = new Vector3(0f, 0f, signo);
+            }
 
             Vector3 puntoCara = ancla.transform.TransformPoint(caraLocal);
-            salida.Add(new Pose(puntoCara, Quaternion.LookRotation(haciaJugador, Vector3.up)));
+            Vector3 normalCara = ancla.transform.TransformDirection(normalLocal);
+            normalCara.y = 0f;
+            if (normalCara.sqrMagnitude < 0.001f) normalCara = haciaJugador;
+            else normalCara.Normalize();
+
+            salida.Add(new Pose(puntoCara, Quaternion.LookRotation(normalCara, Vector3.up)));
         }
     }
 

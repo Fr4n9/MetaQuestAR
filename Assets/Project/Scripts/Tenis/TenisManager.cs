@@ -16,6 +16,7 @@ public class TenisManager : MonoBehaviour
     [Header("Referencias")]
     public PlaySpace espacio;
     public Partida partida;
+    public PintorMeshMRUK pintorMesh;
     public GameObject raquetaPrefab;
     public GameObject lanzapelotasPrefab;
     public GameObject dianaPrefab;
@@ -39,6 +40,9 @@ public class TenisManager : MonoBehaviour
 
     readonly List<DianaTenis> _dianas = new();
     readonly List<Pose> _posesDianasTemp = new();
+    readonly Vector4[] _bufferPosRadio = new Vector4[PintorMeshMRUK.MaxDianas];
+    readonly Vector4[] _bufferNormalEstado = new Vector4[PintorMeshMRUK.MaxDianas];
+    bool _dianasSucias;
 
     IHand _manoIzq;
     IHand _manoDer;
@@ -81,6 +85,8 @@ public class TenisManager : MonoBehaviour
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
+        if (!pintorMesh) pintorMesh = GetComponent<PintorMeshMRUK>();
+        if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
     }
 
     void OnDestroy()
@@ -375,7 +381,8 @@ public class TenisManager : MonoBehaviour
         }
 
         if (!espacio) return;
-        espacio.ObtenerPosesDianasSala(cantidadDianasSala, separacionMinimaDianas, _posesDianasTemp);
+        int cantidadDeseada = Mathf.Min(cantidadDianasSala, PintorMeshMRUK.MaxDianas);
+        espacio.ObtenerPosesDianasSala(cantidadDeseada, separacionMinimaDianas, _posesDianasTemp);
 
         while (_dianas.Count < _posesDianasTemp.Count)
         {
@@ -384,6 +391,7 @@ public class TenisManager : MonoBehaviour
             var diana = go.GetComponent<DianaTenis>();
             if (!diana) diana = go.AddComponent<DianaTenis>();
             diana.OnDianaAcertada += AlAcertarDiana;
+            diana.OnEstadoVisualCambiado += AlCambiarEstadoVisualDiana;
             _dianas.Add(diana);
         }
 
@@ -399,6 +407,8 @@ public class TenisManager : MonoBehaviour
                 _dianas[i].gameObject.SetActive(false);
             }
         }
+
+        SincronizarDianasEnMesh();
     }
 
     void OcultarDianas()
@@ -407,6 +417,7 @@ public class TenisManager : MonoBehaviour
         {
             if (_dianas[i]) _dianas[i].gameObject.SetActive(false);
         }
+        SincronizarDianasEnMesh();
     }
 
     void LimpiarDianas()
@@ -416,10 +427,49 @@ public class TenisManager : MonoBehaviour
             if (_dianas[i])
             {
                 _dianas[i].OnDianaAcertada -= AlAcertarDiana;
+                _dianas[i].OnEstadoVisualCambiado -= AlCambiarEstadoVisualDiana;
                 Destroy(_dianas[i].gameObject);
             }
         }
         _dianas.Clear();
+        SincronizarDianasEnMesh();
+    }
+
+    void AlCambiarEstadoVisualDiana(DianaTenis _)
+    {
+        _dianasSucias = true;
+    }
+
+    void SincronizarDianasEnMesh()
+    {
+        _dianasSucias = false;
+        if (!pintorMesh) pintorMesh = GetComponent<PintorMeshMRUK>();
+        if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
+        if (!pintorMesh) return;
+
+        if (!_activo || !_modoDianasActivo)
+        {
+            pintorMesh.ActualizarDianasTenis(null, null, 0, false);
+            return;
+        }
+
+        int count = 0;
+        for (int i = 0; i < _dianas.Count && count < PintorMeshMRUK.MaxDianas; i++)
+        {
+            var d = _dianas[i];
+            if (!d || !d.VisibleEnMesh) continue;
+
+            Vector3 pos = d.PosicionSuperficie;
+            Vector3 normal = d.NormalSuperficie;
+            float escala = Mathf.Max(0.01f, d.EscalaAnimacion);
+            float estado = d.Acertada ? -escala : escala;
+
+            _bufferPosRadio[count] = new Vector4(pos.x, pos.y, pos.z, d.Radio);
+            _bufferNormalEstado[count] = new Vector4(normal.x, normal.y, normal.z, estado);
+            count++;
+        }
+
+        pintorMesh.ActualizarDianasTenis(_bufferPosRadio, _bufferNormalEstado, count, count > 0);
     }
 
     void AlAcertarDiana(DianaTenis _)
@@ -453,6 +503,12 @@ public class TenisManager : MonoBehaviour
         else if (kb.spaceKey.wasPressedThisFrame)
             GolpearPelotaCercanaEditor();
 #endif
+    }
+
+    void LateUpdate()
+    {
+        if (_dianasSucias)
+            SincronizarDianasEnMesh();
     }
 
 #if UNITY_EDITOR

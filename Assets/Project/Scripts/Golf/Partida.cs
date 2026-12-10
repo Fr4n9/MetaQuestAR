@@ -37,6 +37,11 @@ public class Partida : MonoBehaviour
     public PlaySpace espacio;
     public CargadorNiveles cargador;
     public SelectorPalo selectorPalo;
+    public PintorMeshMRUK pintorMesh;
+    public float radioHoyoVisual = 0.12f;
+
+    Vector3 _ultimaPosHoyoSuelo;
+    bool _tieneHoyoVisual;
 
     public bool EnTransicion => _enTransicion;
     public bool EnPausa => _enPausa;
@@ -72,6 +77,10 @@ public class Partida : MonoBehaviour
         if (bola) bola.isKinematic = true;
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!selectorPalo) selectorPalo = FindFirstObjectByType<SelectorPalo>();
+        if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
+
+        var mrRaiz = GetComponent<MeshRenderer>();
+        if (mrRaiz) mrRaiz.enabled = false;
     }
 
     public void ConfigurarDesafioHistoria(bool activo, int maxGolpes = 3)
@@ -96,8 +105,14 @@ public class Partida : MonoBehaviour
             CongelarBola();
         }
 
+        var mrRaiz = GetComponent<MeshRenderer>();
         foreach (var mr in GetComponentsInChildren<MeshRenderer>(true))
-            mr.enabled = visible;
+        {
+            if (mr == mrRaiz)
+                mr.enabled = false;
+            else
+                mr.enabled = visible;
+        }
 
         var col = GetComponent<Collider>();
         if (col) col.enabled = visible;
@@ -112,6 +127,17 @@ public class Partida : MonoBehaviour
 
         var guia = espacio ? espacio.GetComponent<GuiaVisual>() : FindFirstObjectByType<GuiaVisual>();
         if (guia) guia.enabled = visible;
+
+        if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
+        if (pintorMesh)
+        {
+            Vector3 posHoyo = _tieneHoyoVisual
+                ? _ultimaPosHoyoSuelo
+                : (espacio && espacio.TieneHoyo
+                    ? espacio.PoseHoyo.position
+                    : transform.position - Vector3.up * 0.02f);
+            pintorMesh.ActualizarHoyoGolf(posHoyo, radioHoyoVisual, visible && _tieneHoyoVisual);
+        }
     }
 
     public bool RecuperarPosicionInicial()
@@ -200,6 +226,12 @@ public class Partida : MonoBehaviour
         _nivel = nivel;
         _golpes = 0;
         transform.SetPositionAndRotation(hoyo.position + Vector3.up * 0.02f, hoyo.rotation);
+        _ultimaPosHoyoSuelo = hoyo.position;
+        _tieneHoyoVisual = true;
+
+        if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
+        if (pintorMesh) pintorMesh.ActualizarHoyoGolf(hoyo.position, radioHoyoVisual, true);
+
         ReiniciarBolaEnSalida();
         Refrescar();
     }

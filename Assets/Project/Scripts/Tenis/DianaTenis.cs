@@ -5,48 +5,41 @@ using UnityEngine;
 public class DianaTenis : MonoBehaviour
 {
     [Header("Referencias Prefab")]
-    public Renderer[] renderersAnillos;
     public Collider triggerCol;
-    public Material materialAcertada;
 
-    Material[] _materialesOriginales;
+    [Header("Visual en Mesh MRUK")]
+    public float radioVisual = 0.22f;
+
     bool _acertada;
     Vector3 _escalaBase = Vector3.one;
+    float _escalaAnimacion = 1f;
 
+    public float Radio => radioVisual * Mathf.Max(_escalaBase.x, 0.01f);
+    public float EscalaAnimacion => _escalaAnimacion;
     public bool Acertada => _acertada;
+    public bool VisibleEnMesh => gameObject.activeInHierarchy && _escalaAnimacion > 0.001f;
+    public Vector3 PosicionSuperficie => transform.position;
+    public Vector3 NormalSuperficie => transform.forward;
 
     public event Action<DianaTenis> OnDianaAcertada;
+    public event Action<DianaTenis> OnEstadoVisualCambiado;
 
     void Awake()
     {
-        _escalaBase = transform.localScale;
+        _escalaBase = transform.localScale.sqrMagnitude > 1e-5f ? transform.localScale : Vector3.one;
         if (!triggerCol) triggerCol = GetComponent<Collider>();
-
-        if (renderersAnillos != null && renderersAnillos.Length > 0)
-        {
-            _materialesOriginales = new Material[renderersAnillos.Length];
-            for (int i = 0; i < renderersAnillos.Length; i++)
-                _materialesOriginales[i] = renderersAnillos[i] ? renderersAnillos[i].sharedMaterial : null;
-        }
     }
 
     public void Reiniciar()
     {
         StopAllCoroutines();
         _acertada = false;
+        _escalaAnimacion = 1f;
         transform.localScale = _escalaBase;
         if (triggerCol) triggerCol.enabled = true;
 
-        if (renderersAnillos != null && _materialesOriginales != null)
-        {
-            for (int i = 0; i < renderersAnillos.Length && i < _materialesOriginales.Length; i++)
-            {
-                if (renderersAnillos[i] && _materialesOriginales[i])
-                    renderersAnillos[i].sharedMaterial = _materialesOriginales[i];
-            }
-        }
-
         gameObject.SetActive(true);
+        OnEstadoVisualCambiado?.Invoke(this);
     }
 
     public void RegistrarAciertoManual()
@@ -70,19 +63,11 @@ public class DianaTenis : MonoBehaviour
         _acertada = true;
         if (triggerCol) triggerCol.enabled = false;
 
-        if (materialAcertada && renderersAnillos != null)
-        {
-            for (int i = 0; i < renderersAnillos.Length; i++)
-            {
-                if (renderersAnillos[i])
-                    renderersAnillos[i].sharedMaterial = materialAcertada;
-            }
-        }
-
         if (AudioJuego.Instancia)
             AudioJuego.Instancia.ReproducirAciertoDiana(transform.position);
 
         OnDianaAcertada?.Invoke(this);
+        OnEstadoVisualCambiado?.Invoke(this);
         StartCoroutine(AnimarAciertoCoroutine());
     }
 
@@ -97,10 +82,14 @@ public class DianaTenis : MonoBehaviour
             float pulso = u < 0.35f
                 ? Mathf.Lerp(1f, 1.24f, u / 0.35f)
                 : Mathf.Lerp(1.24f, 0.05f, (u - 0.35f) / 0.65f);
+            _escalaAnimacion = pulso;
             transform.localScale = _escalaBase * pulso;
+            OnEstadoVisualCambiado?.Invoke(this);
             yield return null;
         }
 
+        _escalaAnimacion = 0f;
+        OnEstadoVisualCambiado?.Invoke(this);
         gameObject.SetActive(false);
     }
 }
