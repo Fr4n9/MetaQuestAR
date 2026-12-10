@@ -377,6 +377,7 @@ public class DronCombate : MonoBehaviour, IGolpeableBoxeo
 
         bool esParedOMueble = _roomColliders == null
             || _roomColliders.EsColliderPared(otro)
+            || _roomColliders.EsColliderTecho(otro)
             || _roomColliders.EsColliderMueble(otro);
 
         _rebotesEntorno++;

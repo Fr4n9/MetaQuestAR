@@ -22,6 +22,8 @@ public class RoomColliders : MonoBehaviour
     readonly HashSet<Collider> _setCollidersSuelo = new();
     readonly List<Collider> _collidersParedes = new();
     readonly HashSet<Collider> _setCollidersParedes = new();
+    readonly List<Collider> _collidersTecho = new();
+    readonly HashSet<Collider> _setCollidersTecho = new();
     readonly List<Collider> _collidersMuebles = new();
     readonly HashSet<Collider> _setCollidersMuebles = new();
 
@@ -60,6 +62,11 @@ public class RoomColliders : MonoBehaviour
         return col && _setCollidersParedes.Contains(col);
     }
 
+    public bool EsColliderTecho(Collider col)
+    {
+        return col && _setCollidersTecho.Contains(col);
+    }
+
     public bool EsColliderMueble(Collider col)
     {
         return col && _setCollidersMuebles.Contains(col);
@@ -74,7 +81,7 @@ public class RoomColliders : MonoBehaviour
 
     public bool EsColliderEntorno(Collider col)
     {
-        return EsColliderPared(col) || EsColliderMueble(col) || EsColliderSuelo(col);
+        return EsColliderPared(col) || EsColliderTecho(col) || EsColliderMueble(col) || EsColliderSuelo(col);
     }
 
     public void EstablecerCollidersParedesActivos(bool activos)
@@ -88,6 +95,15 @@ public class RoomColliders : MonoBehaviour
                 continue;
             }
             _collidersParedes[i].enabled = activos;
+        }
+        for (int i = _collidersTecho.Count - 1; i >= 0; i--)
+        {
+            if (!_collidersTecho[i])
+            {
+                _collidersTecho.RemoveAt(i);
+                continue;
+            }
+            _collidersTecho[i].enabled = activos;
         }
     }
 
@@ -207,6 +223,8 @@ public class RoomColliders : MonoBehaviour
         {
             if (Tiene(ancla, MRUKAnchor.SceneLabels.FLOOR))
                 CrearSuelo(ancla);
+            else if (Tiene(ancla, MRUKAnchor.SceneLabels.CEILING))
+                CrearTecho(ancla);
             else if (Tiene(ancla, MRUKAnchor.SceneLabels.WALL_FACE | MRUKAnchor.SceneLabels.INNER_WALL_FACE))
                 CrearPared(ancla);
             else if (Tiene(ancla, MRUKAnchor.SceneLabels.TABLE)
@@ -249,6 +267,34 @@ public class RoomColliders : MonoBehaviour
             ancho = rect.width,
             alto = rect.height
         });
+    }
+
+    void CrearTecho(MRUKAnchor ancla)
+    {
+        if (!ancla.PlaneRect.HasValue) return;
+
+        var rect = ancla.PlaneRect.Value;
+        Vector3 centroMundo = ancla.transform.TransformPoint(new Vector3(rect.center.x, rect.center.y, 0f));
+
+        Vector3 ejeX = Vector3.ProjectOnPlane(ancla.transform.right, Vector3.up);
+        if (ejeX.sqrMagnitude < 0.001f) ejeX = Vector3.right;
+        else ejeX.Normalize();
+        Vector3 ejeZ = Vector3.Cross(ejeX, Vector3.up).normalized;
+
+        const float grosorTecho = 0.12f;
+        var go = new GameObject("ColliderTecho");
+        go.transform.SetParent(ancla.transform, true);
+        go.transform.SetPositionAndRotation(
+            centroMundo + Vector3.up * (grosorTecho * 0.5f),
+            Quaternion.LookRotation(ejeZ, Vector3.up));
+        go.transform.localScale = Vector3.one;
+
+        var caja = go.AddComponent<BoxCollider>();
+        caja.size = new Vector3(rect.width, grosorTecho, rect.height);
+        caja.material = mueble;
+        caja.enabled = _collidersParedesActivos;
+        _collidersTecho.Add(caja);
+        _setCollidersTecho.Add(caja);
     }
 
     void CrearPared(MRUKAnchor ancla)
