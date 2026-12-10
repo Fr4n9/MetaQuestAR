@@ -827,6 +827,74 @@ public class PlaySpace : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Obtiene poses de lanzamiento sobre paredes (WALL_FACE / INNER_WALL_FACE, excluyendo puertas y ventanas)
+    /// y muebles (TABLE, COUCH, BED, STORAGE, OTHER) para el modo arcade Defensa MR.
+    /// La rotación de cada Pose apunta a lo largo de la normal saliente de la superficie hacia la sala.
+    /// </summary>
+    public void ObtenerPosesOrigenCombateSala(List<Pose> resultado, int cantidadDeseada = 20, float separacionMinima = 0.65f)
+    {
+        resultado.Clear();
+        _sala = ObtenerSalaActualSegura();
+
+        Vector3 refCentro = cabeza ? cabeza.position : Vector3.up * 1.4f;
+        float sueloY = AlturaSueloEn(refCentro);
+
+        var paredes = new List<Pose>();
+        var muebles = new List<Pose>();
+
+        if (_sala != null)
+        {
+            foreach (var ancla in _sala.Anchors)
+            {
+                if (!ancla) continue;
+
+                if (ancla.HasAnyLabel(MRUKAnchor.SceneLabels.WALL_FACE | MRUKAnchor.SceneLabels.INNER_WALL_FACE) &&
+                    ancla.PlaneRect.HasValue)
+                {
+                    MuestrearDianaEnPared(ancla, sueloY, refCentro, paredes);
+                }
+                else if (ancla.HasAnyLabel(Muebles) && ancla.VolumeBounds.HasValue)
+                {
+                    MuestrearDianaEnMueble(ancla, refCentro, muebles);
+                }
+            }
+        }
+
+        BarajarPoses(paredes);
+        BarajarPoses(muebles);
+
+        float sep2 = separacionMinima * separacionMinima;
+        int idxP = 0, idxM = 0;
+
+        // Reparto equilibrado entre paredes y muebles (2 paredes por cada mueble)
+        while (resultado.Count < cantidadDeseada && (idxP < paredes.Count || idxM < muebles.Count))
+        {
+            IntentarAgregarDiana(paredes, ref idxP, sep2, resultado);
+            if (resultado.Count >= cantidadDeseada) break;
+            IntentarAgregarDiana(muebles, ref idxM, sep2, resultado);
+            if (resultado.Count >= cantidadDeseada) break;
+            IntentarAgregarDiana(paredes, ref idxP, sep2, resultado);
+        }
+
+        // Respaldo frente al jugador si la sala no tiene anclas MRUK cargadas
+        if (resultado.Count == 0 && cabeza)
+        {
+            Vector3 frente = FrenteHorizontal();
+            for (int i = 0; i < Mathf.Min(8, cantidadDeseada); i++)
+            {
+                float ang = Mathf.Lerp(-75f, 75f, i / 7f);
+                Vector3 dir = Quaternion.Euler(0f, ang, 0f) * frente;
+                float dist = 2.1f + (i % 2) * 0.45f;
+                float alt = cabeza.position.y - 0.15f + ((i % 3) - 1) * 0.25f;
+                Vector3 pos = cabeza.position + dir * dist;
+                pos.y = alt;
+                Vector3 haciaJugador = (cabeza.position - pos).normalized;
+                resultado.Add(new Pose(pos, Quaternion.LookRotation(haciaJugador, Vector3.up)));
+            }
+        }
+    }
+
     void MuestrearDianaEnPared(MRUKAnchor ancla, float sueloY, Vector3 refCentro, List<Pose> salida)
     {
         var rect = ancla.PlaneRect.Value;

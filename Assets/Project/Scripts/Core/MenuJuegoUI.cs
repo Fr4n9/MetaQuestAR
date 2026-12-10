@@ -439,7 +439,7 @@ public class MenuJuegoUI : MonoBehaviour
 
         CrearTexto(historiaRt, "LblHistoria", "RUTA DE RETOS", 17, FontStyles.Bold, ColorSeccion, 22f);
         _txtHistoriaRuta = CrearTexto(historiaRt, "RutaHistoria",
-            "1. Golf (≤ 3 golpes)   →   2. Tenis Breakout (2:00)\n3. Boxeo (10 golpes saco)   →   4. Combate PVP (3 enemigos KO)",
+            "1. Golf (≤ 3 golpes)   →   2. Tenis Breakout (2:00)\n3. Boxeo (10 golpes saco)   →   4. Defensa MR (10 drones · -1 si te dan)",
             17, FontStyles.Normal, new Color(0.95f, 0.93f, 0.82f, 1f), 84f, TextAlignmentOptions.Center);
 
         // Grupo Juego Libre (4 deportes infinitos)
@@ -463,7 +463,7 @@ public class MenuJuegoUI : MonoBehaviour
 
         var filaModos2 = CrearFilaHorizontal(libreRt, "FilaModos2", 56f, 10f);
         _btnBoxeo = CrearBoton(filaModos2, "BtnBoxeoInf", "Boxeo\nInfinito", 17, () => SeleccionarModoLibre(ModoJuego.Boxeo));
-        _btnPvp = CrearBoton(filaModos2, "BtnPvpInf", "Dummys PVP\nInfinito", 17, () => SeleccionarModoLibre(ModoJuego.PVP));
+        _btnPvp = CrearBoton(filaModos2, "BtnPvpInf", "Defensa MR\nArcade", 17, () => SeleccionarModoLibre(ModoJuego.PVP));
 
         var txtLblPalo = CrearTexto(fondo, "LblPalo", "SELECCIONAR PALO", 17, FontStyles.Bold, ColorSeccion, 22f);
         _lblPalo = txtLblPalo.gameObject;
@@ -729,8 +729,8 @@ public class MenuJuegoUI : MonoBehaviour
         if (historiaVictoria)
         {
             _txtMenuSubtitulo.text = "¡MODO HISTORIA COMPLETADO!";
-            _txtMenuInfo.text = "¡Enhorabuena! Has superado los 4 retos MR: Golf, Tenis Breakout, Boxeo y PVP.";
-            _txtHistoriaRuta.text = "✓ 1. Golf   ✓ 2. Tenis Breakout   ✓ 3. Boxeo   ✓ 4. PVP";
+            _txtMenuInfo.text = "¡Enhorabuena! Has superado los 4 retos MR: Golf, Tenis Breakout, Boxeo y Defensa MR.";
+            _txtHistoriaRuta.text = "✓ 1. Golf   ✓ 2. Tenis Breakout   ✓ 3. Boxeo   ✓ 4. Defensa MR";
         }
         else if (!string.IsNullOrEmpty(_progresoGesto))
         {
@@ -743,7 +743,7 @@ public class MenuJuegoUI : MonoBehaviour
                 ? "Menú Inicial · Modo Historia (4 Retos)"
                 : "Menú Inicial · Juego Libre (Infinito)";
             _txtMenuInfo.text = "Palma abierta hacia tu cara: abrir/cerrar menú.\nToca los botones con el dedo o usa rayo + pellizco.";
-            _txtHistoriaRuta.text = "1. Golf (≤ 3 golpes)   →   2. Tenis Breakout (2:00)\n3. Boxeo (10 golpes saco)   →   4. Combate PVP (3 enemigos KO)";
+            _txtHistoriaRuta.text = "1. Golf (≤ 3 golpes)   →   2. Tenis Breakout (2:00)\n3. Boxeo (10 golpes saco)   →   4. Defensa MR (10 drones · -1 si te dan)";
         }
         else if (historiaActiva)
         {
@@ -757,7 +757,7 @@ public class MenuJuegoUI : MonoBehaviour
             {
                 ModoJuego.Tenis => "Juego Libre · Tenis Breakout (2:00)",
                 ModoJuego.Boxeo => "Juego Libre · Boxeo Infinito",
-                ModoJuego.PVP => "Juego Libre · Dummys PVP Infinito",
+                ModoJuego.PVP => "Juego Libre · Defensa MR Arcade",
                 _ => "Juego Libre · Golf Infinito"
             };
             _txtMenuInfo.text = ObtenerResumenDeporteLibre(deporteActual);
@@ -846,7 +846,7 @@ public class MenuJuegoUI : MonoBehaviour
         {
             ModoJuego.Tenis => "Recolocar lanzapelotas",
             ModoJuego.Boxeo => "Recolocar saco",
-            ModoJuego.PVP => "Recolocar enemigo",
+            ModoJuego.PVP => "Relanzar oleada",
             _ => "Recolocar hoyo aquí"
         };
         _btnRecolocar.interactable = cargador != null || gameManager != null;
@@ -857,7 +857,7 @@ public class MenuJuegoUI : MonoBehaviour
             {
                 ModoJuego.Tenis => "REINICIAR TENIS",
                 ModoJuego.Boxeo => "REINICIAR BOXEO",
-                ModoJuego.PVP => "REINICIAR PVP",
+                ModoJuego.PVP => "REINICIAR DEFENSA",
                 _ => "REINICIAR GOLF"
             });
 
@@ -886,14 +886,14 @@ public class MenuJuegoUI : MonoBehaviour
         {
             ModoJuego.Tenis => $"Tenis Breakout · Tiempo: {TenisManager.FormatearTiempo(tenis ? tenis.TiempoRestante : 120f)} · Puntos: {(tenis ? tenis.Puntos : 0)} (Récord: {(tenis ? tenis.MejorPuntuacion : 0)})",
             ModoJuego.Boxeo => $"Boxeo · Golpes: {(boxeo ? boxeo.Golpes : 0)} · Fuerza máx: {(boxeo ? boxeo.FuerzaMaxima : 0f):0.0} m/s · Combo: {(boxeo ? boxeo.ComboActual : 0)}",
-            ModoJuego.PVP => $"PVP · Eliminados: {(pvp ? pvp.Eliminados : 0)} · Dist: {(pvp ? pvp.DistanciaEnemigo : 0f):0.0} m · Fuerza máx: {(pvp ? pvp.FuerzaMaxima : 0f):0.0} m/s",
+            ModoJuego.PVP => $"Defensa MR · Puntos: {(pvp ? pvp.Puntos : 0)} · Drones: {(pvp ? pvp.Eliminados : 0)} · Impactos sala: {(pvp ? pvp.ImpactosEntorno : 0)} · Racha: {(pvp ? pvp.Racha : 0)}",
             _ => $"Golf Infinito · Hoyo {(partida ? partida.NivelActual : 1)} · Golpes: {(partida ? partida.Golpes : 0)} (Total: {(partida ? partida.GolpesTotales : 0)}) · Dist: {(partida ? partida.DistanciaBolaHoyo : 0f):0.0} m"
         };
     }
 
     static string ConstruirRutaHistoriaTexto(int retoActual)
     {
-        string[] nombres = { "1. Golf", "2. Tenis Breakout", "3. Boxeo", "4. PVP" };
+        string[] nombres = { "1. Golf", "2. Tenis Breakout", "3. Boxeo", "4. Defensa MR" };
         for (int i = 0; i < nombres.Length; i++)
         {
             int n = i + 1;
@@ -1058,15 +1058,17 @@ public class MenuJuegoUI : MonoBehaviour
 
     void RefrescarHudPvp()
     {
+        int pts = pvp ? pvp.Puntos : 0;
         int elim = pvp ? pvp.Eliminados : 0;
-        float dist = pvp ? pvp.DistanciaEnemigo : 0f;
+        int impactos = pvp ? pvp.ImpactosEntorno : 0;
+        int racha = pvp ? pvp.Racha : 0;
         float fuerzaMax = pvp ? pvp.FuerzaMaxima : 0f;
 
-        _txtHudTitulo.text = "JUEGO LIBRE · DUMMYS PVP INFINITO";
-        _txtHudDatos.text = $"Eliminados: {elim}   ·   Objetivo: {dist:0.0} m   ·   Fuerza máx: {fuerzaMax:0.0} m/s";
+        _txtHudTitulo.text = "JUEGO LIBRE · DEFENSA MR ARCADE";
+        _txtHudDatos.text = $"Puntos: {pts}   ·   Drones: {elim}   ·   Sala: {impactos}   ·   Racha: x{racha}   ·   Fuerza: {fuerzaMax:0.0} m/s";
         _txtHudPalo.text = pvp && !string.IsNullOrEmpty(pvp.UltimoMensaje)
             ? pvp.UltimoMensaje
-            : "Acércate al enemigo y elimínalo de un puñetazo";
+            : "Quédate en tu zona segura y devuelve los drones a puñetazos contra la sala";
 
         string aviso = !string.IsNullOrEmpty(_progresoGesto)
             ? _progresoGesto

@@ -1,52 +1,101 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Oculus.Interaction.Input;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
+/// <summary>
+/// Modo arcade "Defensa MR" (mantiene el slot ModoJuego.PVP en GameManager e Historia):
+/// - El jugador permanece en su zona segura mientras paredes y muebles de la sala real lanzan drones.
+/// - El jugador los devuelve a puñetazos con los GuanteBoxeo hacia las paredes y muebles (RoomColliders).
+/// - Cada impacto contra el entorno deja una marca/cráter 3D opaco sobre la EffectMesh (pool limitado),
+///   permite 1-2 rebotes físicos y suma puntos extra + racha.
+/// </summary>
 public class PvpManager : MonoBehaviour
 {
     [Header("Referencias")]
     public PlaySpace espacio;
     public Partida partida;
-    public GameObject dummyPrefab;
+    public RoomColliders roomColliders;
+    public GameObject dronPrefab;
+    public GameObject craterPrefab;
+    public GameObject portalPrefab;
     public GameObject guantePrefab;
     public ControladorGuantesCombate guantesCombate;
+    [HideInInspector] public GameObject dummyPrefab;
 
-    [Header("Aparición en sala")]
-    public float distanciaMinimaSpawn = 1.6f;
-    public float retardoSiguienteEnemigo = 0.45f;
+    [Header("Oleadas y Cadencia")]
+    public int tamanoPoolDrones = 6;
+    public int maxDronesSimultaneos = 2;
+    public float intervaloLanzamientoInicial = 2.1f;
+    public float intervaloLanzamientoMinimo = 1.15f;
+    public float duracionVueloInicial = 1.95f;
+    public float duracionVueloMinima = 1.35f;
+    public float retardoPortalAntesDeSalir = 0.42f;
+    public int maxCrateresSala = 18;
 
-    DummyPvp _dummy;
+    [Header("Puntuación")]
+    public int puntosPorEliminado = 100;
+    public int puntosImpactoParedMueble = 75;
+    public int puntosImpactoSuelo = 25;
+    public int puntosBonusRacha = 25;
+
+    readonly List<DronCombate> _poolDrones = new();
+    readonly List<Pose> _posesOrigen = new();
+
+    GameObject _contenedorDrones;
+    GameObject _contenedorCrateres;
+    GameObject _contenedorPortales;
+    GameObject[] _poolCrateres;
+    GameObject[] _poolPortales;
+    ParticleSystem[] _poolParticulas;
+    Material _matParticula;
+    PopupPuntos3D _popupsPuntos;
+
+    int _indiceCrater;
+    int _indicePortal;
+    int _indiceParticula;
+    int _ultimoIndicePose = -1;
+    int _lanzamientosEnCurso;
+    bool _alternarLadoObjetivo;
 
     bool _activo;
     bool _enPausa;
-    bool _esperandoSpawn;
     int _eliminados;
+    int _impactosEntorno;
+    int _racha;
+    int _mejorRacha;
+    int _puntos;
+    int _mejorPuntuacion;
     float _fuerzaMaxima;
+    float _proximoLanzamiento;
     float _proximoRefrescoHud;
-    Vector3 _ultimaPosDummy;
-    bool _tieneUltimaPos;
     string _ultimoMensaje = "";
+
 #if UNITY_EDITOR
     bool _alternarManoEditor;
 #endif
 
     public bool Activo => _activo;
     public int Eliminados => _eliminados;
+    public int ImpactosEntorno => _impactosEntorno;
+    public int Racha => _racha;
+    public int MejorRacha => _mejorRacha;
+    public int Puntos => _puntos;
+    public int MejorPuntuacion => _mejorPuntuacion;
     public float FuerzaMaxima => _fuerzaMaxima;
     public string UltimoMensaje => _ultimoMensaje;
+
     public float DistanciaEnemigo
     {
         get
         {
-            if (!_dummy || !_dummy.gameObject.activeInHierarchy || !espacio || !espacio.cabeza)
-                return 0f;
-            Vector3 a = _dummy.transform.position;
-            Vector3 b = espacio.cabeza.position;
-            a.y = 0f;
-            b.y = 0f;
-            return Vector3.Distance(a, b);
+            if (!espacio || !espacio.cabeza) return 0f;
+            var cercano = BuscarDronEnVueloMasCercano();
+            if (!cercano) return 0f;
+            return Vector3.Distance(cercano.transform.position, espacio.cabeza.position);
         }
     }
 
@@ -54,38 +103,62 @@ public class PvpManager : MonoBehaviour
 
     void Awake()
     {
+        ResolverReferencias();
+    }
+
+    void ResolverReferencias()
+    {
         if (!espacio) espacio = GetComponent<PlaySpace>();
         if (!espacio) espacio = FindFirstObjectByType<PlaySpace>();
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
+        if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
         if (!guantesCombate) guantesCombate = GetComponent<ControladorGuantesCombate>();
         if (!guantesCombate) guantesCombate = FindFirstObjectByType<ControladorGuantesCombate>();
         if (!guantesCombate) guantesCombate = gameObject.AddComponent<ControladorGuantesCombate>();
+        if (!_popupsPuntos) _popupsPuntos = GetComponent<PopupPuntos3D>();
+        if (!_popupsPuntos) _popupsPuntos = gameObject.AddComponent<PopupPuntos3D>();
+        _popupsPuntos.Inicializar(espacio ? espacio.cabeza : null);
     }
 
     void OnDestroy()
     {
-        if (_dummy)
+        StopAllCoroutines();
+        for (int i = 0; i < _poolDrones.Count; i++)
         {
-            _dummy.OnEliminado -= AlEliminarDummy;
-            Destroy(_dummy.gameObject);
+            var d = _poolDrones[i];
+            if (!d) continue;
+            d.OnGolpeado -= AlGolpearDron;
+            d.OnImpactoEntorno -= AlImpactarEntorno;
+            d.OnExplotado -= AlExplotarDron;
+            d.OnPerdido -= AlPerderDron;
         }
+        _poolDrones.Clear();
+
+        if (_contenedorDrones) Destroy(_contenedorDrones);
+        if (_contenedorCrateres) Destroy(_contenedorCrateres);
+        if (_contenedorPortales) Destroy(_contenedorPortales);
+        if (_matParticula) Destroy(_matParticula);
     }
 
     public void Activar()
     {
+        ResolverReferencias();
         StopAllCoroutines();
         _activo = true;
-        _esperandoSpawn = false;
-        _tieneUltimaPos = false;
-        AsegurarDummy();
+        _lanzamientosEnCurso = 0;
+        _ultimoIndicePose = -1;
+
+        AsegurarPools();
+        LimpiarDronesPortalesYCrateres();
         ReiniciarEstadisticas();
+        RefrescarPosesOrigen();
 
-        SpawnearEnemigo(priorizarFrente: true);
         if (guantesCombate)
-            guantesCombate.ActivarPara(_dummy, guantePrefab, !_enPausa);
+            guantesCombate.ActivarPara(null, guantePrefab, !_enPausa);
 
-        _ultimoMensaje = "Acércate al enemigo y elimínalo de un puñetazo";
+        _proximoLanzamiento = Time.time + 0.55f;
+        _ultimoMensaje = "Quédate en tu zona segura y devuelve los drones a puñetazos";
         OnEstadoPvpCambiado?.Invoke();
     }
 
@@ -93,9 +166,10 @@ public class PvpManager : MonoBehaviour
     {
         StopAllCoroutines();
         _activo = false;
-        _esperandoSpawn = false;
+        _lanzamientosEnCurso = 0;
 
-        if (_dummy) _dummy.gameObject.SetActive(false);
+        LimpiarDronesPortalesYCrateres();
+        if (_popupsPuntos) _popupsPuntos.OcultarTodos();
         if (guantesCombate) guantesCombate.Desactivar();
         OnEstadoPvpCambiado?.Invoke();
     }
@@ -103,7 +177,11 @@ public class PvpManager : MonoBehaviour
     public void EstablecerPausa(bool pausado)
     {
         _enPausa = pausado;
-        if (_dummy) _dummy.EstablecerPausa(pausado);
+        for (int i = 0; i < _poolDrones.Count; i++)
+        {
+            if (_poolDrones[i] && _poolDrones[i].gameObject.activeSelf)
+                _poolDrones[i].EstablecerPausa(pausado);
+        }
         if (_activo && guantesCombate)
             guantesCombate.EstablecerVisible(true, !_enPausa);
         OnEstadoPvpCambiado?.Invoke();
@@ -113,11 +191,16 @@ public class PvpManager : MonoBehaviour
     {
         if (!_activo) return;
         StopAllCoroutines();
-        _esperandoSpawn = false;
-        _tieneUltimaPos = false;
+        _lanzamientosEnCurso = 0;
+        _ultimoIndicePose = -1;
+
+        LimpiarDronesPortalesYCrateres();
+        if (_popupsPuntos) _popupsPuntos.OcultarTodos();
         ReiniciarEstadisticas();
-        SpawnearEnemigo(priorizarFrente: true);
-        _ultimoMensaje = "PVP reiniciado · ¡A por el enemigo!";
+        RefrescarPosesOrigen();
+
+        _proximoLanzamiento = Time.time + 0.45f;
+        _ultimoMensaje = "Defensa MR reiniciada · ¡Devuelve los drones contra la sala!";
         OnEstadoPvpCambiado?.Invoke();
     }
 
@@ -125,99 +208,169 @@ public class PvpManager : MonoBehaviour
     {
         if (!_activo) return;
         StopAllCoroutines();
-        _esperandoSpawn = false;
-        SpawnearEnemigo(priorizarFrente: true);
-        _ultimoMensaje = "Enemigo recolocado delante de ti";
+        _lanzamientosEnCurso = 0;
+
+        LimpiarDronesPortalesYCrateres();
+        RefrescarPosesOrigen();
+        _proximoLanzamiento = Time.time + 0.25f;
+        _ultimoMensaje = "Sala limpia · Nueva oleada entrante";
         OnEstadoPvpCambiado?.Invoke();
     }
 
     void ReiniciarEstadisticas()
     {
         _eliminados = 0;
+        _impactosEntorno = 0;
+        _racha = 0;
+        _mejorRacha = 0;
+        _puntos = 0;
         _fuerzaMaxima = 0f;
     }
 
-    void AsegurarDummy()
+    void AsegurarPools()
     {
-        if (!_dummy)
+        AsegurarPoolParticulas();
+
+        if (!_contenedorDrones)
+            _contenedorDrones = new GameObject("PoolDronesCombate");
+
+        if (_poolDrones.Count == 0)
         {
-            if (dummyPrefab)
+            if (!dronPrefab)
             {
-                var go = Instantiate(dummyPrefab);
-                go.name = "DummyPvp";
-                _dummy = go.GetComponent<DummyPvp>();
-                if (!_dummy) _dummy = go.AddComponent<DummyPvp>();
-                _dummy.OnEliminado += AlEliminarDummy;
+                Debug.LogWarning("[PvpManager] Falta dronPrefab (DronCombate.prefab). Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
             }
             else
             {
-                Debug.LogWarning("[PvpManager] Falta dummyPrefab. Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
+                int total = Mathf.Max(3, tamanoPoolDrones);
+                for (int i = 0; i < total; i++)
+                {
+                    var go = Instantiate(dronPrefab, _contenedorDrones.transform);
+                    go.name = $"DronCombate_{i + 1}";
+                    var dron = go.GetComponent<DronCombate>();
+                    if (!dron) dron = go.AddComponent<DronCombate>();
+                    dron.OnGolpeado += AlGolpearDron;
+                    dron.OnImpactoEntorno += AlImpactarEntorno;
+                    dron.OnExplotado += AlExplotarDron;
+                    dron.OnPerdido += AlPerderDron;
+                    dron.DesactivarInmediato();
+                    _poolDrones.Add(dron);
+                }
+            }
+        }
+
+        if (_poolCrateres == null && craterPrefab)
+        {
+            _contenedorCrateres = new GameObject("PoolCrateresCombate");
+            int n = Mathf.Clamp(maxCrateresSala, 8, 24);
+            _poolCrateres = new GameObject[n];
+            for (int i = 0; i < n; i++)
+            {
+                var go = Instantiate(craterPrefab, _contenedorCrateres.transform);
+                go.name = $"CraterCombate_{i + 1}";
+                go.SetActive(false);
+                _poolCrateres[i] = go;
+            }
+        }
+
+        if (_poolPortales == null && portalPrefab)
+        {
+            _contenedorPortales = new GameObject("PoolPortalesCombate");
+            _poolPortales = new GameObject[4];
+            for (int i = 0; i < _poolPortales.Length; i++)
+            {
+                var go = Instantiate(portalPrefab, _contenedorPortales.transform);
+                go.name = $"PortalCombate_{i + 1}";
+                go.SetActive(false);
+                _poolPortales[i] = go;
             }
         }
     }
 
-    void SpawnearEnemigo(bool priorizarFrente)
+    void AsegurarPoolParticulas()
     {
-        if (!_dummy || !espacio || !espacio.cabeza) return;
-
-        Vector3 referencia = _tieneUltimaPos ? _ultimaPosDummy : espacio.cabeza.position;
-        Pose poseSpawn;
-
-        if (espacio.GetHolePose(distanciaMinimaSpawn, out Pose poseSala, referencia, priorizarFrente))
+        if (!_matParticula)
         {
-            poseSpawn = poseSala;
-        }
-        else
-        {
-            float angulo = priorizarFrente ? 0f : UnityEngine.Random.Range(-135f, 135f);
-            Vector3 frente = Vector3.ProjectOnPlane(espacio.cabeza.forward, Vector3.up);
-            if (frente.sqrMagnitude < 0.001f) frente = Vector3.forward;
-            Vector3 dir = Quaternion.Euler(0f, angulo, 0f) * frente.normalized;
-            Vector3 pos = espacio.ProyectarAlSueloPublico(espacio.cabeza.position + dir * Mathf.Max(1.3f, distanciaMinimaSpawn));
-            if (Mathf.Abs(pos.y - espacio.cabeza.position.y) < 0.05f)
-                pos.y -= 1.4f;
-            poseSpawn = new Pose(pos, Quaternion.LookRotation(-dir, Vector3.up));
+            var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (!sh) sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (!sh) sh = Shader.Find("Sprites/Default");
+            _matParticula = new Material(sh);
+            if (_matParticula.HasProperty("_BaseColor")) _matParticula.SetColor("_BaseColor", Color.white);
+            if (_matParticula.HasProperty("_Color")) _matParticula.SetColor("_Color", Color.white);
         }
 
-        _ultimaPosDummy = poseSpawn.position;
-        _tieneUltimaPos = true;
+        if (_poolParticulas != null) return;
 
-        float techoSobreSuelo = espacio.AlturaTechoPublica() - poseSpawn.position.y;
-        _dummy.Configurar(espacio.cabeza, techoSobreSuelo);
-        _dummy.ReiniciarEn(poseSpawn.position, poseSpawn.rotation);
-        _dummy.EstablecerPausa(_enPausa);
+        _poolParticulas = new ParticleSystem[3];
+        for (int i = 0; i < _poolParticulas.Length; i++)
+        {
+            var go = new GameObject($"ParticulasDefensaMR_{i}");
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 0.45f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.20f, 0.42f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.6f, 4.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.024f, 0.055f);
+            main.gravityModifier = 0.35f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 45;
+
+            var emission = ps.emission;
+            emission.enabled = false;
+
+            var shape = ps.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.07f;
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.shadowCastingMode = ShadowCastingMode.Off;
+            psr.receiveShadows = false;
+            psr.sharedMaterial = _matParticula;
+
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            _poolParticulas[i] = ps;
+        }
     }
 
-    void AlEliminarDummy(DummyPvp _, float velocidad, Handedness lado)
+    void LimpiarDronesPortalesYCrateres()
     {
-        if (!_activo) return;
+        for (int i = 0; i < _poolDrones.Count; i++)
+        {
+            if (_poolDrones[i])
+                _poolDrones[i].DesactivarInmediato();
+        }
 
-        _eliminados++;
-        if (velocidad > _fuerzaMaxima) _fuerzaMaxima = velocidad;
-        string mano = lado == Handedness.Left ? "Mano izquierda" : "Mano derecha";
-        _ultimoMensaje = $"¡KO #{_eliminados}! {mano} ({velocidad:0.0} m/s)";
-        OnEstadoPvpCambiado?.Invoke();
+        if (_poolCrateres != null)
+        {
+            for (int i = 0; i < _poolCrateres.Length; i++)
+            {
+                if (_poolCrateres[i])
+                    _poolCrateres[i].SetActive(false);
+            }
+            _indiceCrater = 0;
+        }
 
-        StartCoroutine(SpawnearSiguienteCoroutine());
+        if (_poolPortales != null)
+        {
+            for (int i = 0; i < _poolPortales.Length; i++)
+            {
+                if (_poolPortales[i])
+                    _poolPortales[i].SetActive(false);
+            }
+            _indicePortal = 0;
+        }
     }
 
-    IEnumerator SpawnearSiguienteCoroutine()
+    void RefrescarPosesOrigen()
     {
-        _esperandoSpawn = true;
-        float restante = retardoSiguienteEnemigo;
-        while (restante > 0f)
-        {
-            if (!_enPausa)
-                restante -= Time.deltaTime;
-            yield return null;
-        }
-
-        _esperandoSpawn = false;
-        if (_activo)
-        {
-            SpawnearEnemigo(priorizarFrente: false);
-            OnEstadoPvpCambiado?.Invoke();
-        }
+        if (espacio)
+            espacio.ObtenerPosesOrigenCombateSala(_posesOrigen, 24, 0.55f);
     }
 
     void Update()
@@ -225,36 +378,377 @@ public class PvpManager : MonoBehaviour
         if (!_activo) return;
 
         if (guantesCombate)
-            guantesCombate.ActualizarManosSiFaltan(_dummy);
+            guantesCombate.ActualizarManosSiFaltan(null);
 
-        if (!_enPausa && Time.time >= _proximoRefrescoHud)
+        if (_enPausa) return;
+
+        // Gestionar oleada/cadencia de drones voladores
+        if (Time.time >= _proximoLanzamiento)
+        {
+            int limiteActivos = _eliminados >= 3 ? Mathf.Max(1, maxDronesSimultaneos) : 1;
+            int enVuelo = ContarDronesEnVuelo() + _lanzamientosEnCurso;
+            if (enVuelo < limiteActivos)
+            {
+                LanzarSiguienteDron();
+                float progreso = Mathf.Clamp01(_eliminados / 12f);
+                float intervalo = Mathf.Lerp(intervaloLanzamientoInicial, intervaloLanzamientoMinimo, progreso);
+                _proximoLanzamiento = Time.time + intervalo;
+            }
+            else
+            {
+                _proximoLanzamiento = Time.time + 0.25f;
+            }
+        }
+
+        if (Time.time >= _proximoRefrescoHud)
         {
             _proximoRefrescoHud = Time.time + 0.25f;
             OnEstadoPvpCambiado?.Invoke();
         }
 
 #if UNITY_EDITOR
-        if (_enPausa || _esperandoSpawn || Keyboard.current == null) return;
-        if (Keyboard.current.spaceKey.wasPressedThisFrame)
+        if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
             SimularGolpeEditor();
 #endif
+    }
+
+    int ContarDronesEnVuelo()
+    {
+        int n = 0;
+        for (int i = 0; i < _poolDrones.Count; i++)
+        {
+            if (_poolDrones[i] && _poolDrones[i].EnVueloHaciaJugador)
+                n++;
+        }
+        return n;
+    }
+
+    DronCombate ObtenerDronLibre()
+    {
+        for (int i = 0; i < _poolDrones.Count; i++)
+        {
+            if (_poolDrones[i] && _poolDrones[i].DisponibleEnPool)
+                return _poolDrones[i];
+        }
+        return null;
+    }
+
+    void LanzarSiguienteDron()
+    {
+        if (_posesOrigen.Count == 0)
+            RefrescarPosesOrigen();
+        if (_posesOrigen.Count == 0) return;
+
+        var dron = ObtenerDronLibre();
+        if (!dron) return;
+
+        Pose origen = ElegirPoseOrigenSegura();
+        StartCoroutine(SecuenciaPortalYLanzamientoCoroutine(dron, origen));
+    }
+
+    Pose ElegirPoseOrigenSegura()
+    {
+        Transform cam = espacio ? espacio.cabeza : null;
+        if (!cam)
+        {
+            int idx = UnityEngine.Random.Range(0, _posesOrigen.Count);
+            _ultimoIndicePose = idx;
+            return _posesOrigen[idx];
+        }
+
+        Vector3 frente = Vector3.ProjectOnPlane(cam.forward, Vector3.up);
+        if (frente.sqrMagnitude < 0.001f) frente = Vector3.forward;
+        frente.Normalize();
+
+        int mejorIdx = -1;
+        float mejorScore = float.NegativeInfinity;
+
+        for (int i = 0; i < _posesOrigen.Count; i++)
+        {
+            Pose p = _posesOrigen[i];
+            Vector3 haciaOrigen = p.position - cam.position;
+            float dist = haciaOrigen.magnitude;
+            if (dist < 0.85f) continue;
+
+            Vector3 dirXZ = new Vector3(haciaOrigen.x, 0f, haciaOrigen.z);
+            float dot = dirXZ.sqrMagnitude > 0.001f ? Vector3.Dot(frente, dirXZ.normalized) : 0f;
+
+            // Priorizar paredes y muebles visibles delante o a los lados del jugador (±105°)
+            float score = dot * 2.2f + UnityEngine.Random.Range(-0.55f, 0.55f);
+            if (dot < -0.25f) score -= 2.5f;
+            if (i == _ultimoIndicePose && _posesOrigen.Count > 1) score -= 1.4f;
+            if (dist >= 1.3f && dist <= 3.6f) score += 0.45f;
+
+            if (score > mejorScore)
+            {
+                mejorScore = score;
+                mejorIdx = i;
+            }
+        }
+
+        if (mejorIdx < 0)
+            mejorIdx = UnityEngine.Random.Range(0, _posesOrigen.Count);
+
+        _ultimoIndicePose = mejorIdx;
+        return _posesOrigen[mejorIdx];
+    }
+
+    IEnumerator SecuenciaPortalYLanzamientoCoroutine(DronCombate dron, Pose origen)
+    {
+        _lanzamientosEnCurso++;
+        Vector3 normal = (origen.rotation * Vector3.forward).normalized;
+        if (normal.sqrMagnitude < 0.001f) normal = Vector3.forward;
+
+        GameObject portal = MostrarPortalEnSuperficie(origen.position, normal);
+
+        if (AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirDisparoTenis(origen.position);
+
+        float t = 0f;
+        float durPortal = Mathf.Max(0.12f, retardoPortalAntesDeSalir);
+        while (t < durPortal)
+        {
+            if (!_activo)
+            {
+                if (portal) portal.SetActive(false);
+                _lanzamientosEnCurso = Mathf.Max(0, _lanzamientosEnCurso - 1);
+                yield break;
+            }
+
+            if (!_enPausa)
+            {
+                t += Time.deltaTime;
+                if (portal)
+                {
+                    float u = Mathf.Clamp01(t / durPortal);
+                    float escala = Mathf.Sin(u * Mathf.PI * 0.5f) * (0.95f + Mathf.Sin(u * 22f) * 0.12f);
+                    portal.transform.localScale = Vector3.one * Mathf.Max(0.05f, escala);
+                }
+            }
+            yield return null;
+        }
+
+        _lanzamientosEnCurso = Mathf.Max(0, _lanzamientosEnCurso - 1);
+        if (!_activo)
+        {
+            if (portal) portal.SetActive(false);
+            yield break;
+        }
+
+        // Alternar izquierda/derecha dentro de la zona segura delante del jugador (pecho-hombros, 0.48-0.62 m)
+        _alternarLadoObjetivo = !_alternarLadoObjetivo;
+        float ladoX = (_alternarLadoObjetivo ? 1f : -1f) * UnityEngine.Random.Range(0.10f, 0.24f);
+        float altoY = UnityEngine.Random.Range(-0.24f, -0.08f);
+        float distZ = UnityEngine.Random.Range(0.48f, 0.62f);
+
+        float progreso = Mathf.Clamp01(_eliminados / 14f);
+        float durVuelo = Mathf.Lerp(duracionVueloInicial, duracionVueloMinima, progreso);
+
+        dron.LanzarDesde(
+            origen.position,
+            normal,
+            espacio ? espacio.cabeza : null,
+            new Vector3(ladoX, altoY, distZ),
+            durVuelo,
+            roomColliders);
+
+        EmitirParticulas(origen.position + normal * 0.08f, new Color(1.0f, 0.35f, 0.14f, 1f), 10);
+
+        // Desvanecer portal tras salir el dron
+        if (portal)
+        {
+            float fade = 0f;
+            while (fade < 0.22f && _activo)
+            {
+                if (!_enPausa)
+                {
+                    fade += Time.deltaTime;
+                    portal.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.01f, fade / 0.22f);
+                }
+                yield return null;
+            }
+            portal.SetActive(false);
+        }
+    }
+
+    GameObject MostrarPortalEnSuperficie(Vector3 punto, Vector3 normal)
+    {
+        if (_poolPortales == null || _poolPortales.Length == 0) return null;
+
+        var portal = _poolPortales[_indicePortal];
+        _indicePortal = (_indicePortal + 1) % _poolPortales.Length;
+        if (!portal) return null;
+
+        Vector3 upRef = Mathf.Abs(Vector3.Dot(normal, Vector3.up)) > 0.92f ? Vector3.forward : Vector3.up;
+        Quaternion rot = Quaternion.LookRotation(normal, upRef);
+        portal.transform.SetPositionAndRotation(punto + normal * 0.008f, rot);
+        portal.transform.localScale = Vector3.one * 0.1f;
+        portal.SetActive(true);
+        return portal;
+    }
+
+    void ColocarCraterEnSuperficie(Vector3 punto, Vector3 normal)
+    {
+        if (_poolCrateres == null || _poolCrateres.Length == 0) return;
+
+        var crater = _poolCrateres[_indiceCrater];
+        _indiceCrater = (_indiceCrater + 1) % _poolCrateres.Length;
+        if (!crater) return;
+
+        Vector3 upRef = Mathf.Abs(Vector3.Dot(normal, Vector3.up)) > 0.92f ? Vector3.forward : Vector3.up;
+        Quaternion rot = Quaternion.LookRotation(normal, upRef) * Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+        crater.transform.SetPositionAndRotation(punto + normal * 0.007f, rot);
+        crater.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.88f, 1.18f);
+        crater.SetActive(true);
+    }
+
+    void EmitirParticulas(Vector3 pos, Color color, int cantidad)
+    {
+        if (_poolParticulas == null || _poolParticulas.Length == 0) return;
+
+        var ps = _poolParticulas[_indiceParticula];
+        _indiceParticula = (_indiceParticula + 1) % _poolParticulas.Length;
+        if (!ps) return;
+
+        ps.transform.position = pos;
+        var main = ps.main;
+        main.startColor = color;
+        ps.Emit(cantidad);
+    }
+
+    void AlGolpearDron(DronCombate dron, float velocidad, Handedness lado)
+    {
+        if (!_activo) return;
+
+        if (velocidad > _fuerzaMaxima) _fuerzaMaxima = velocidad;
+        EmitirParticulas(dron.CentroImpactoMundo, new Color(0.20f, 0.90f, 1.0f, 1f), 14);
+
+        string mano = lado == Handedness.Left ? "Izquierda" : "Derecha";
+        _ultimoMensaje = $"¡Devuelto con {mano}! ({velocidad:0.0} m/s)";
+        OnEstadoPvpCambiado?.Invoke();
+    }
+
+    void AlImpactarEntorno(DronCombate dron, Vector3 punto, Vector3 normal, bool esParedOMueble, int numRebote)
+    {
+        if (!_activo) return;
+
+        _impactosEntorno++;
+        ColocarCraterEnSuperficie(punto, normal);
+        EmitirParticulas(punto + normal * 0.03f, new Color(0.22f, 0.88f, 1.0f, 1f), 16);
+
+        if (AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirRoturaPieza(punto);
+
+        int bonus = esParedOMueble ? puntosImpactoParedMueble : puntosImpactoSuelo;
+        _puntos += bonus;
+        if (_puntos > _mejorPuntuacion) _mejorPuntuacion = _puntos;
+
+        if (_popupsPuntos)
+        {
+            _popupsPuntos.ActualizarCabeza(espacio ? espacio.cabeza : null);
+            string etiqueta = esParedOMueble
+                ? (numRebote > 1 ? $"+{bonus} ¡DOBLE REBOTE!" : $"+{bonus} ¡IMPACTO SALA!")
+                : $"+{bonus} REBOTE";
+            _popupsPuntos.Mostrar(punto + normal * 0.08f, etiqueta, new Color(0.32f, 0.94f, 1.0f), escala: 0.95f, duracion: 0.85f);
+        }
+
+        _ultimoMensaje = esParedOMueble
+            ? $"¡Choque contra la sala! +{bonus} pts"
+            : $"Rebote en suelo +{bonus} pts";
+        OnEstadoPvpCambiado?.Invoke();
+    }
+
+    void AlExplotarDron(DronCombate dron, Vector3 pos, int rebotesTotales, int rebotesParedMueble)
+    {
+        if (!_activo) return;
+
+        _eliminados++;
+        _racha++;
+        if (_racha > _mejorRacha) _mejorRacha = _racha;
+
+        int bonusRacha = puntosBonusRacha * Mathf.Min(_racha - 1, 5);
+        int ganado = puntosPorEliminado + bonusRacha;
+        _puntos += ganado;
+        if (_puntos > _mejorPuntuacion) _mejorPuntuacion = _puntos;
+
+        EmitirParticulas(pos, new Color(1.0f, 0.78f, 0.16f, 1f), 24);
+
+        if (_popupsPuntos)
+        {
+            _popupsPuntos.ActualizarCabeza(espacio ? espacio.cabeza : null);
+            string texto = _racha >= 2 ? $"+{ganado} ¡KO x{_racha}!" : $"+{ganado} ¡KO!";
+            _popupsPuntos.Mostrar(pos + Vector3.up * 0.10f, texto, new Color(1.0f, 0.86f, 0.22f), escala: 1.15f, duracion: 1.0f);
+        }
+
+        _ultimoMensaje = rebotesParedMueble > 0
+            ? $"¡Dron destruido contra la sala! (+{ganado} pts · Racha x{_racha})"
+            : $"¡Dron devuelto #{_eliminados}! (+{ganado} pts · Racha x{_racha})";
+        OnEstadoPvpCambiado?.Invoke();
+    }
+
+    void AlPerderDron(DronCombate dron)
+    {
+        if (!_activo) return;
+
+        int antes = _eliminados;
+        _eliminados = Mathf.Max(0, _eliminados - 1);
+        _racha = 0;
+
+        Vector3 posImpacto = dron ? dron.transform.position : (espacio && espacio.cabeza ? espacio.cabeza.position + espacio.cabeza.forward * 0.5f : Vector3.zero);
+        EmitirParticulas(posImpacto, new Color(1.0f, 0.18f, 0.16f, 1f), 14);
+
+        if (_popupsPuntos)
+        {
+            _popupsPuntos.ActualizarCabeza(espacio ? espacio.cabeza : null);
+            string texto = antes > 0 ? "-1 ¡GOLPE!" : "¡GOLPE!";
+            _popupsPuntos.Mostrar(posImpacto, texto, new Color(1.0f, 0.24f, 0.20f), escala: 1.05f, duracion: 0.9f);
+        }
+
+        if (AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirPenalizacion();
+
+        _ultimoMensaje = antes > 0
+            ? $"¡Te han golpeado! -1 (Llevas {_eliminados}) · Racha a 0"
+            : "¡Te han golpeado! · Racha a 0";
+        OnEstadoPvpCambiado?.Invoke();
+    }
+
+    DronCombate BuscarDronEnVueloMasCercano()
+    {
+        Transform cam = espacio ? espacio.cabeza : null;
+        DronCombate mejor = null;
+        float mejorDist = float.MaxValue;
+
+        for (int i = 0; i < _poolDrones.Count; i++)
+        {
+            var d = _poolDrones[i];
+            if (!d || !d.EnVueloHaciaJugador) continue;
+
+            float dist = cam ? (d.transform.position - cam.position).sqrMagnitude : (1f - d.ProgresoVuelo);
+            if (dist < mejorDist)
+            {
+                mejorDist = dist;
+                mejor = d;
+            }
+        }
+        return mejor;
     }
 
 #if UNITY_EDITOR
     void SimularGolpeEditor()
     {
-        if (!_dummy || !_dummy.gameObject.activeInHierarchy || _dummy.Eliminado || !espacio || !espacio.cabeza)
-            return;
+        var dron = BuscarDronEnVueloMasCercano();
+        if (!dron || !espacio || !espacio.cabeza) return;
 
         _alternarManoEditor = !_alternarManoEditor;
         Handedness mano = _alternarManoEditor ? Handedness.Right : Handedness.Left;
 
-        Vector3 dir = _dummy.transform.position - espacio.cabeza.position;
-        dir.y = 0f;
-        if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+        Vector3 dir = dron.transform.position - espacio.cabeza.position;
+        dir.y = 0.08f;
+        if (dir.sqrMagnitude < 0.01f) dir = espacio.cabeza.forward;
         dir.Normalize();
 
-        _dummy.RecibirGolpe(_dummy.CentroImpactoMundo, dir * 5.2f + Vector3.up * 0.4f, mano);
+        dron.RecibirGolpe(dron.CentroImpactoMundo, dir * 5.8f, mano);
     }
 #endif
 }

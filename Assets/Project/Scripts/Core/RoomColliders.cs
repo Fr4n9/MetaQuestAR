@@ -19,9 +19,11 @@ public class RoomColliders : MonoBehaviour
     }
 
     readonly List<SueloInfo> _suelos = new();
+    readonly HashSet<Collider> _setCollidersSuelo = new();
     readonly List<Collider> _collidersParedes = new();
     readonly HashSet<Collider> _setCollidersParedes = new();
     readonly List<Collider> _collidersMuebles = new();
+    readonly HashSet<Collider> _setCollidersMuebles = new();
 
     bool _collidersParedesActivos = true;
     Collider _colliderIgnorandoMuebles;
@@ -56,6 +58,23 @@ public class RoomColliders : MonoBehaviour
     public bool EsColliderPared(Collider col)
     {
         return col && _setCollidersParedes.Contains(col);
+    }
+
+    public bool EsColliderMueble(Collider col)
+    {
+        return col && _setCollidersMuebles.Contains(col);
+    }
+
+    public bool EsColliderSuelo(Collider col)
+    {
+        if (!col) return false;
+        if (_setCollidersSuelo.Contains(col)) return true;
+        return _contenedorHueco && col.transform.IsChildOf(_contenedorHueco.transform);
+    }
+
+    public bool EsColliderEntorno(Collider col)
+    {
+        return EsColliderPared(col) || EsColliderMueble(col) || EsColliderSuelo(col);
     }
 
     public void EstablecerCollidersParedesActivos(bool activos)
@@ -221,6 +240,7 @@ public class RoomColliders : MonoBehaviour
         var caja = go.AddComponent<BoxCollider>();
         caja.size = new Vector3(rect.width, GrosorSuelo, rect.height);
         caja.material = suelo;
+        _setCollidersSuelo.Add(caja);
 
         _suelos.Add(new SueloInfo
         {
@@ -307,6 +327,7 @@ public class RoomColliders : MonoBehaviour
     {
         if (!col) return;
         _collidersMuebles.Add(col);
+        _setCollidersMuebles.Add(col);
         if (_colliderIgnorandoMuebles)
             Physics.IgnoreCollision(_colliderIgnorandoMuebles, col, true);
     }

@@ -46,13 +46,16 @@ public static class GeneradorPrefabsProyecto
 
     const string FbxPelotaTenis = "Assets/Project/Externo/Tennis/fbx/GreenTennisBall.fbx";
 
-    const int VersionPrefabsActual = 8;
+    const int VersionPrefabsActual = 9;
     const string PrefVersionKey = "MetaQuestAR_PrefabsVersion";
-    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v8";
+    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v9";
     const string RutaMatOclusionMRUK = "Assets/Project/Art/Materials/OclusionMRUK.mat";
     const string RutaMatPintadoMRUK = "Assets/Project/Art/Materials/PintadoMRUK.mat";
     const string RutaPrefabDianaDorada = "Assets/Project/Prefabs/Tenis/DianaDoradaTenis.prefab";
     const string RutaPrefabSalaTenis = "Assets/Project/Prefabs/Tenis/SalaEntrenamientoTenis.prefab";
+    const string RutaPrefabDronCombate = "Assets/Project/Prefabs/Combate/DronCombate.prefab";
+    const string RutaPrefabCraterCombate = "Assets/Project/Prefabs/Combate/CraterCombate.prefab";
+    const string RutaPrefabPortalCombate = "Assets/Project/Prefabs/Combate/PortalCombate.prefab";
 
     static GeneradorPrefabsProyecto()
     {
@@ -78,7 +81,10 @@ public static class GeneradorPrefabsProyecto
                 !File.Exists(RutaPrefabSalaTenis) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "GuanteBoxeo.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "SacoBoxeo.prefab")) ||
-                !File.Exists(Path.Combine(DirPrefabsCombate, "DummyPvp.prefab"));
+                !File.Exists(Path.Combine(DirPrefabsCombate, "DummyPvp.prefab")) ||
+                !File.Exists(RutaPrefabDronCombate) ||
+                !File.Exists(RutaPrefabCraterCombate) ||
+                !File.Exists(RutaPrefabPortalCombate);
 
             if (faltanPrefabs)
                 GenerarTodo();
@@ -92,6 +98,7 @@ public static class GeneradorPrefabsProyecto
 
         // 1. Physics Materials
         var physPelotaTenis = GuardarPhysicsMaterial($"{DirPhysics}/FisicaPelotaTenis.physicMaterial", 0.78f, 0.35f, 0.35f, PhysicsMaterialCombine.Maximum, PhysicsMaterialCombine.Average);
+        var physDronCombate = GuardarPhysicsMaterial($"{DirPhysics}/FisicaDronCombate.physicMaterial", 0.84f, 0.15f, 0.15f, PhysicsMaterialCombine.Maximum, PhysicsMaterialCombine.Minimum);
 
         // 2. Materials
         var matLanzadorCuerpo = GuardarMaterial($"{DirMaterials}/MatLanzadorCuerpo.mat", new Color(0.16f, 0.19f, 0.24f, 1f), 0.35f, 0f);
@@ -127,6 +134,15 @@ public static class GeneradorPrefabsProyecto
         var matSalaCercha = GuardarMaterial($"{DirMaterials}/MatSalaTenisCercha.mat", new Color(0.32f, 0.38f, 0.46f, 1f), 0.45f, 0.55f);
         var matSalaFocoLed = GuardarMaterial($"{DirMaterials}/MatSalaTenisFocoLed.mat", new Color(0.96f, 0.98f, 1.00f, 1f), 0.65f, 0f, emision: true, factorEmision: 1.85f);
 
+        // Materiales Defensa MR (Dron volador, cráteres de impacto y portal de pared/mueble)
+        var matDronNucleo = GuardarMaterial($"{DirMaterials}/MatDronNucleo.mat", new Color(0.96f, 0.18f, 0.14f, 1f), 0.75f, 0.15f, emision: true, factorEmision: 1.45f);
+        var matDronNucleoDevuelto = GuardarMaterial($"{DirMaterials}/MatDronNucleoDevuelto.mat", new Color(0.16f, 0.88f, 1.00f, 1f), 0.85f, 0.10f, emision: true, factorEmision: 1.90f);
+        var matDronAro = GuardarMaterial($"{DirMaterials}/MatDronAro.mat", new Color(0.16f, 0.20f, 0.27f, 1f), 0.62f, 0.72f);
+        var matDronDetalle = GuardarMaterial($"{DirMaterials}/MatDronDetalle.mat", new Color(1.00f, 0.74f, 0.14f, 1f), 0.75f, 0.25f, emision: true, factorEmision: 1.10f);
+        var matCraterCentro = GuardarMaterial($"{DirMaterials}/MatCraterCombateCentro.mat", new Color(0.06f, 0.06f, 0.08f, 1f), 0.15f, 0.05f);
+        var matCraterBorde = GuardarMaterial($"{DirMaterials}/MatCraterCombateBorde.mat", new Color(0.18f, 0.84f, 1.00f, 1f), 0.55f, 0.10f, emision: true, factorEmision: 1.40f);
+        var matPortalCombate = GuardarMaterial($"{DirMaterials}/MatPortalCombate.mat", new Color(1.00f, 0.30f, 0.12f, 1f), 0.65f, 0.05f, emision: true, factorEmision: 1.80f);
+
         // 3. Mesh AroRaqueta
         var mallaAro = GuardarMallaAroRaqueta($"{DirMeshes}/AroRaqueta.asset");
 
@@ -150,6 +166,9 @@ public static class GeneradorPrefabsProyecto
         var prefabGuante = CrearPrefabGuanteBoxeo(matGuanteRojo, matGuanteNegro, matGuanteBlanco);
         var prefabSaco = CrearPrefabSacoBoxeo(matSacoCuero, matGuanteNegro, matSacoMetal);
         var prefabDummy = CrearPrefabDummyPvp(matDummyBase, matDummyCuerpo, matDummyCabeza, matDummyDetalle);
+        var prefabDron = CrearPrefabDronCombate(physDronCombate, matDronNucleo, matDronNucleoDevuelto, matDronAro, matDronDetalle);
+        var prefabCraterCombate = CrearPrefabCraterCombate(matCraterCentro, matCraterBorde);
+        var prefabPortalCombate = CrearPrefabPortalCombate(matPortalCombate, matDronDetalle);
 
         EditorPrefs.SetInt(PrefVersionKey, VersionPrefabsActual);
         AssetDatabase.SaveAssets();
@@ -164,7 +183,10 @@ public static class GeneradorPrefabsProyecto
             prefabSalaTenis,
             prefabSaco,
             prefabGuante,
-            prefabDummy);
+            prefabDummy,
+            prefabDron,
+            prefabCraterCombate,
+            prefabPortalCombate);
 
         Debug.Log("[GeneradorPrefabsProyecto] Prefabs, materiales y escena actualizados correctamente.");
     }
@@ -947,6 +969,140 @@ public static class GeneradorPrefabsProyecto
         }
     }
 
+    static GameObject CrearPrefabDronCombate(
+        PhysicsMaterial physDron,
+        Material matNucleo,
+        Material matNucleoDevuelto,
+        Material matAro,
+        Material matDetalle)
+    {
+        var root = new GameObject("DronCombate");
+
+        try
+        {
+            var col = root.AddComponent<SphereCollider>();
+            col.radius = 0.15f;
+            col.center = Vector3.zero;
+            col.isTrigger = true;
+            col.sharedMaterial = physDron;
+
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = 0.35f;
+            rb.linearDamping = 0.06f;
+            rb.angularDamping = 0.08f;
+            rb.isKinematic = true;
+            rb.useGravity = false;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+
+            var visual = new GameObject("Visual");
+            visual.transform.SetParent(root.transform, false);
+
+            // Núcleo brillante central
+            var nucleo = CrearParteSinSombras(PrimitiveType.Sphere, "Nucleo", Vector3.zero,
+                Quaternion.identity, Vector3.one * 0.175f, matNucleo, visual.transform);
+
+            // Escudo / aros metálicos exteriores giratorios
+            var aro = new GameObject("AroExterior");
+            aro.transform.SetParent(visual.transform, false);
+
+            // 4 placas de escudo orbitando el núcleo
+            const float radioEscudo = 0.125f;
+            for (int i = 0; i < 4; i++)
+            {
+                float ang = i * 90f;
+                Quaternion rot = Quaternion.Euler(0f, ang, 0f);
+                Vector3 pos = rot * (Vector3.forward * radioEscudo);
+                CrearParteSinSombras(PrimitiveType.Cube, $"Escudo_{i}", pos,
+                    rot, new Vector3(0.095f, 0.055f, 0.022f), matAro, aro.transform);
+                CrearParteSinSombras(PrimitiveType.Cube, $"LuzEscudo_{i}", pos + rot * (Vector3.forward * 0.013f),
+                    rot, new Vector3(0.055f, 0.016f, 0.010f), matDetalle, aro.transform);
+            }
+
+            // Aro ecuatorial fino y aletas diagonales para silueta clara al volar
+            CrearParteSinSombras(PrimitiveType.Cylinder, "AnilloEcuatorial", Vector3.zero,
+                Quaternion.identity, new Vector3(0.27f, 0.010f, 0.27f), matAro, aro.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "AletaDiagA", Vector3.zero,
+                Quaternion.Euler(45f, 0f, 45f), new Vector3(0.27f, 0.024f, 0.024f), matDetalle, aro.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "AletaDiagB", Vector3.zero,
+                Quaternion.Euler(-45f, 0f, -45f), new Vector3(0.27f, 0.024f, 0.024f), matDetalle, aro.transform);
+
+            var dron = root.AddComponent<DronCombate>();
+            dron.visualRaiz = visual.transform;
+            dron.aroExterior = aro.transform;
+            dron.rendererNucleo = nucleo.GetComponent<Renderer>();
+            dron.colisionador = col;
+            dron.cuerpo = rb;
+            dron.materialNucleoAlerta = matNucleo;
+            dron.materialNucleoDevuelto = matNucleoDevuelto;
+
+            return PrefabUtility.SaveAsPrefabAsset(root, RutaPrefabDronCombate);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    static GameObject CrearPrefabCraterCombate(Material matCentro, Material matBorde)
+    {
+        var root = new GameObject("CraterCombate");
+
+        try
+        {
+            // Parche 3D opaco orientado con +Z hacia la normal de la superficie EffectMesh
+            CrearParteSinSombras(PrimitiveType.Cylinder, "BordeEnergia", new Vector3(0f, 0f, 0.004f),
+                Quaternion.Euler(90f, 0f, 0f), new Vector3(0.24f, 0.004f, 0.24f), matBorde, root.transform);
+            CrearParteSinSombras(PrimitiveType.Cylinder, "NucleoOscuro", new Vector3(0f, 0f, 0.008f),
+                Quaternion.Euler(90f, 0f, 0f), new Vector3(0.17f, 0.005f, 0.17f), matCentro, root.transform);
+
+            // 5 grietas radiales oscuras + 3 destellos de energía
+            for (int i = 0; i < 5; i++)
+            {
+                float ang = i * 72f + 18f;
+                float rad = ang * Mathf.Deg2Rad;
+                Vector3 pos = new Vector3(Mathf.Cos(rad) * 0.135f, Mathf.Sin(rad) * 0.135f, 0.006f);
+                CrearParteSinSombras(PrimitiveType.Cube, $"Grieta_{i}", pos,
+                    Quaternion.Euler(0f, 0f, ang), new Vector3(0.15f, 0.018f, 0.006f), matCentro, root.transform);
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                float ang = i * 120f + 50f;
+                float rad = ang * Mathf.Deg2Rad;
+                Vector3 pos = new Vector3(Mathf.Cos(rad) * 0.115f, Mathf.Sin(rad) * 0.115f, 0.007f);
+                CrearParteSinSombras(PrimitiveType.Cube, $"FisuraLuz_{i}", pos,
+                    Quaternion.Euler(0f, 0f, ang), new Vector3(0.11f, 0.012f, 0.007f), matBorde, root.transform);
+            }
+
+            return PrefabUtility.SaveAsPrefabAsset(root, RutaPrefabCraterCombate);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    static GameObject CrearPrefabPortalCombate(Material matPortal, Material matAcento)
+    {
+        var root = new GameObject("PortalCombate");
+
+        try
+        {
+            // Destello/portal de salida sobre la superficie de pared o mueble (+Z = normal hacia la sala)
+            CrearParteSinSombras(PrimitiveType.Cylinder, "DiscoPortal", new Vector3(0f, 0f, 0.006f),
+                Quaternion.Euler(90f, 0f, 0f), new Vector3(0.36f, 0.005f, 0.36f), matPortal, root.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "RomboPortal", new Vector3(0f, 0f, 0.012f),
+                Quaternion.Euler(0f, 0f, 45f), new Vector3(0.22f, 0.22f, 0.008f), matAcento, root.transform);
+
+            return PrefabUtility.SaveAsPrefabAsset(root, RutaPrefabPortalCombate);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     static void CablearEscenaSiAbierta(
         GameObject lanzapelotasPrefab,
         GameObject raquetaManoPrefab,
@@ -955,7 +1111,10 @@ public static class GeneradorPrefabsProyecto
         GameObject salaTenisPrefab,
         GameObject sacoPrefab,
         GameObject guantePrefab,
-        GameObject dummyPrefab)
+        GameObject dummyPrefab,
+        GameObject dronCombatePrefab,
+        GameObject craterCombatePrefab,
+        GameObject portalCombatePrefab)
     {
         Scene escena = SceneManager.GetActiveScene();
         if (!escena.IsValid() || escena.path != RutaEscena)
@@ -1028,6 +1187,10 @@ public static class GeneradorPrefabsProyecto
         if (pvp)
         {
             pvp.dummyPrefab = dummyPrefab;
+            if (dronCombatePrefab) pvp.dronPrefab = dronCombatePrefab;
+            if (craterCombatePrefab) pvp.craterPrefab = craterCombatePrefab;
+            if (portalCombatePrefab) pvp.portalPrefab = portalCombatePrefab;
+            pvp.roomColliders = Object.FindFirstObjectByType<RoomColliders>();
             pvp.guantePrefab = guantePrefab;
             if (guantesCombate) pvp.guantesCombate = guantesCombate;
             EditorUtility.SetDirty(pvp);

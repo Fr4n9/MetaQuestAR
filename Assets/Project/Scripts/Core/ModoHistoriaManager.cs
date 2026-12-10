@@ -11,7 +11,7 @@ public class ModoHistoriaManager : MonoBehaviour
     public int objetivoGolfMaxGolpes = 3;
     public int objetivoTenisDianas = 3;
     public int objetivoBoxeoGolpes = 10;
-    public int objetivoPvpEliminados = 3;
+    public int objetivoPvpEliminados = 10;
     public float duracionCelebracion = 2.0f;
 
     [Header("Debug")]
@@ -56,7 +56,7 @@ public class ModoHistoriaManager : MonoBehaviour
         1 => "Golf",
         2 => "Tenis Breakout",
         3 => "Boxeo",
-        4 => "Combate PVP",
+        4 => "Defensa MR",
         _ => "-"
     };
 
@@ -65,7 +65,7 @@ public class ModoHistoriaManager : MonoBehaviour
         1 => $"Mete la bola en ≤ {objetivoGolfMaxGolpes} golpes",
         2 => $"Consigue el máximo de puntos en {TenisManager.FormatearTiempo(tenis ? tenis.duracionRonda : 120f)}",
         3 => $"Da {objetivoBoxeoGolpes} golpes al saco",
-        4 => $"Elimina {objetivoPvpEliminados} enemigos",
+        4 => $"Golpea {objetivoPvpEliminados} drones (-1 si te alcanzan)",
         _ => ""
     };
 
@@ -89,7 +89,9 @@ public class ModoHistoriaManager : MonoBehaviour
                     return $"Golpes al saco: {gBox} / {objetivoBoxeoGolpes}";
                 case 4:
                     int elim = pvp ? pvp.Eliminados : 0;
-                    return $"Dummys KO: {elim} / {objetivoPvpEliminados}";
+                    int ptsDef = pvp ? pvp.Puntos : 0;
+                    int imp = pvp ? pvp.ImpactosEntorno : 0;
+                    return $"Drones: {elim} / {objetivoPvpEliminados} · Puntos: {ptsDef} · Impactos sala: {imp}";
                 default:
                     return "";
             }
@@ -101,7 +103,7 @@ public class ModoHistoriaManager : MonoBehaviour
         1 => "Usa el palo en tu mano y golpea con suavidad hacia el hoyo",
         2 => "Rompe paredes y techo para revelar dianas doradas detrás (+350 pts)",
         3 => "Golpea el saco con jabs, directos o ganchos",
-        4 => "Acércate a cada dummy y elimínalo de un puñetazo",
+        4 => "Devuelve los drones a puñetazos contra la sala · Si te alcanzan, pierdes 1 del contador",
         _ => ""
     };
 
@@ -347,7 +349,7 @@ public class ModoHistoriaManager : MonoBehaviour
         if (!_activo) return;
         OnHistoriaCambiada?.Invoke();
         if (!_enTransicion && _indiceReto == 4 && pvp && pvp.Eliminados >= objetivoPvpEliminados)
-            AvanzarOSuperarHistoria($"¡{objetivoPvpEliminados} enemigos derrotados!");
+            AvanzarOSuperarHistoria($"¡{objetivoPvpEliminados} drones devueltos contra la sala!");
     }
 
     void AvanzarOSuperarHistoria(string detalleLogro)
