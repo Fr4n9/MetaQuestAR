@@ -39,6 +39,9 @@ public class Partida : MonoBehaviour
     public SelectorPalo selectorPalo;
     public PaloMano paloMano;
     public PintorMeshMRUK pintorMesh;
+    public RoomColliders roomColliders;
+    public HoyoSumergidoMRUK hoyoSumergido;
+    public BolaCalienteGolf bolaCaliente;
     public float radioHoyoVisual = 0.12f;
 
     Vector3 _ultimaPosHoyoSuelo;
@@ -47,6 +50,7 @@ public class Partida : MonoBehaviour
     public bool EnTransicion => _enTransicion;
     public bool EnPausa => _enPausa;
     public bool ModoDesafioHistoria => _modoDesafioHistoria;
+    public bool BolaCalienteActiva => bolaCaliente && bolaCaliente.Activa;
     public bool PuedeGolpear => !_enTransicion && !_reset && !_enPausa &&
                                 modoActual == ModoJuego.Infinito &&
                                 (!_modoDesafioHistoria || _golpes < maxGolpesDesafio);
@@ -82,9 +86,75 @@ public class Partida : MonoBehaviour
         if (!paloMano) paloMano = FindFirstObjectByType<PaloMano>();
         if (!paloMano && selectorPalo) paloMano = selectorPalo.gameObject.AddComponent<PaloMano>();
         if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
+        if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
+
+        AsegurarHoyoSumergido();
+        AsegurarBolaCaliente();
 
         var mrRaiz = GetComponent<MeshRenderer>();
         if (mrRaiz) mrRaiz.enabled = false;
+
+        // El trigger de gol vive ahora en el fondo interior de la copa sumergida (HoyoSumergidoMRUK)
+        var colRaiz = GetComponent<Collider>();
+        if (colRaiz) colRaiz.enabled = false;
+    }
+
+    void OnDestroy()
+    {
+        if (hoyoSumergido) hoyoSumergido.OnBolaEnFondoCopa -= AlEntrarEnFondoCopa;
+        if (bolaCaliente)
+        {
+            bolaCaliente.OnEstadoCambiado -= AlCambiarBolaCaliente;
+            bolaCaliente.EstablecerActiva(false, notificar: false);
+            bolaCaliente.LimpiarMarcasPared();
+        }
+        if (roomColliders) roomColliders.RestaurarSueloIntacto();
+    }
+
+    void AsegurarHoyoSumergido()
+    {
+        if (!hoyoSumergido) hoyoSumergido = GetComponent<HoyoSumergidoMRUK>();
+        if (!hoyoSumergido) hoyoSumergido = gameObject.AddComponent<HoyoSumergidoMRUK>();
+        hoyoSumergido.OnBolaEnFondoCopa -= AlEntrarEnFondoCopa;
+        hoyoSumergido.OnBolaEnFondoCopa += AlEntrarEnFondoCopa;
+    }
+
+    void AsegurarBolaCaliente()
+    {
+        if (!bola) return;
+        if (!bolaCaliente) bolaCaliente = bola.GetComponent<BolaCalienteGolf>();
+        if (!bolaCaliente) bolaCaliente = bola.gameObject.AddComponent<BolaCalienteGolf>();
+        if (roomColliders) bolaCaliente.roomColliders = roomColliders;
+        bolaCaliente.OnEstadoCambiado -= AlCambiarBolaCaliente;
+        bolaCaliente.OnEstadoCambiado += AlCambiarBolaCaliente;
+    }
+
+    void AlCambiarBolaCaliente(bool _)
+    {
+        Refrescar();
+    }
+
+    void AlEntrarEnFondoCopa(Collider otro)
+    {
+        OnTriggerEnter(otro);
+    }
+
+    public bool AlternarBolaCaliente()
+    {
+        AsegurarBolaCaliente();
+        if (!bolaCaliente) return false;
+        bool activa = bolaCaliente.Alternar();
+        _mensajeEstado = activa ? "Bola Caliente ACTIVA (atraviesa muebles)" : "Bola Caliente desactivada";
+        Refrescar();
+        return activa;
+    }
+
+    public void DesactivarBolaCaliente(bool limpiarMarcas = false)
+    {
+        if (!bolaCaliente) return;
+        bolaCaliente.EstablecerActiva(false);
+        if (limpiarMarcas)
+            bolaCaliente.LimpiarMarcasPared();
     }
 
     public void ConfigurarDesafioHistoria(bool activo, int maxGolpes = 3)
@@ -121,7 +191,10 @@ public class Partida : MonoBehaviour
         }
 
         var col = GetComponent<Collider>();
-        if (col) col.enabled = visible;
+        if (col) col.enabled = false;
+
+        if (!visible)
+            DesactivarBolaCaliente(limpiarMarcas: true);
 
         if (bola) bola.gameObject.SetActive(visible);
 
@@ -138,16 +211,30 @@ public class Partida : MonoBehaviour
         var guia = espacio ? espacio.GetComponent<GuiaVisual>() : FindFirstObjectByType<GuiaVisual>();
         if (guia) guia.enabled = visible;
 
+        AsegurarHoyoSumergido();
+        if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
         if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
-        if (pintorMesh)
+
+        Vector3 posHoyo = _tieneHoyoVisual
+            ? _ultimaPosHoyoSuelo
+            : (espacio && espacio.TieneHoyo
+                ? espacio.PoseHoyo.position
+                : transform.position - Vector3.up * 0.02f);
+
+        bool mostrarHoyo = visible && _tieneHoyoVisual;
+        if (hoyoSumergido)
+            hoyoSumergido.Configurar(posHoyo, radioHoyoVisual, mostrarHoyo);
+
+        if (roomColliders)
         {
-            Vector3 posHoyo = _tieneHoyoVisual
-                ? _ultimaPosHoyoSuelo
-                : (espacio && espacio.TieneHoyo
-                    ? espacio.PoseHoyo.position
-                    : transform.position - Vector3.up * 0.02f);
-            pintorMesh.ActualizarHoyoGolf(posHoyo, radioHoyoVisual, visible && _tieneHoyoVisual);
+            if (mostrarHoyo)
+                roomColliders.ConfigurarHuecoSuelo(posHoyo, radioHoyoVisual);
+            else
+                roomColliders.RestaurarSueloIntacto();
         }
+
+        if (pintorMesh)
+            pintorMesh.ActualizarHoyoGolf(posHoyo, radioHoyoVisual, mostrarHoyo, recorteSuelo: mostrarHoyo);
     }
 
     public bool RecuperarPosicionInicial()
@@ -190,6 +277,7 @@ public class Partida : MonoBehaviour
         if (!bola) return;
         var sonidoRebote = bola.GetComponent<SonidoReboteBola>();
         if (sonidoRebote) sonidoRebote.SilenciarBrevemente();
+        if (bolaCaliente) bolaCaliente.LimpiarTrail();
         bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
         _reset = true;
         _tiempoLenta = 0f;
@@ -239,8 +327,14 @@ public class Partida : MonoBehaviour
         _ultimaPosHoyoSuelo = hoyo.position;
         _tieneHoyoVisual = true;
 
+        DesactivarBolaCaliente(limpiarMarcas: true);
+        AsegurarHoyoSumergido();
+        if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
         if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
-        if (pintorMesh) pintorMesh.ActualizarHoyoGolf(hoyo.position, radioHoyoVisual, true);
+
+        if (hoyoSumergido) hoyoSumergido.Configurar(hoyo.position, radioHoyoVisual, visible: true);
+        if (roomColliders) roomColliders.ConfigurarHuecoSuelo(hoyo.position, radioHoyoVisual);
+        if (pintorMesh) pintorMesh.ActualizarHoyoGolf(hoyo.position, radioHoyoVisual, true, recorteSuelo: true);
 
         ReiniciarBolaEnSalida();
         Refrescar();
@@ -261,6 +355,8 @@ public class Partida : MonoBehaviour
     {
         if (_enTransicion || _reset) return;
         if (!otro.CompareTag("Ball")) return;
+
+        DesactivarBolaCaliente(limpiarMarcas: false);
 
         if (_modoDesafioHistoria)
         {
@@ -338,7 +434,11 @@ public class Partida : MonoBehaviour
 
         _tiempoDesdeUltimoGolpe += Time.fixedDeltaTime;
 
+        bool enRadioHoyo = _tieneHoyoVisual &&
+                           DistanciaHorizontalXZ(bola.position, _ultimaPosHoyoSuelo) <= radioHoyoVisual + 0.09f;
+
         if (autoRescateFueraDeLimites && espacio && !bola.isKinematic &&
+            !enRadioHoyo &&
             _tiempoDesdeUltimoGolpe >= 0.1f &&
             ((bola.position - _salida).sqrMagnitude > 0.12f || bola.position.y < _salida.y - 0.35f) &&
             !espacio.EstaEnEspacioJugable(bola.position))
@@ -394,5 +494,12 @@ public class Partida : MonoBehaviour
             cartel.text = texto;
         }
         OnEstadoCambiado?.Invoke();
+    }
+
+    static float DistanciaHorizontalXZ(Vector3 a, Vector3 b)
+    {
+        float dx = a.x - b.x;
+        float dz = a.z - b.z;
+        return Mathf.Sqrt(dx * dx + dz * dz);
     }
 }

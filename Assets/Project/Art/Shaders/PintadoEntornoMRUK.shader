@@ -53,6 +53,7 @@ Shader "Project/PintadoEntornoMRUK"
             float _RutaAlturaY;
 
             float _HoyoActivo;
+            float _HoyoRecorteSuelo;
             float4 _HoyoPosRadio;
 
             float _DianasActivas;
@@ -170,13 +171,25 @@ Shader "Project/PintadoEntornoMRUK"
 
                     if (rNorm < 1.16)
                     {
-                        // Gradiente radial oscuro en el centro para simular profundidad + aro exterior claro
-                        float gradCentro = smoothstep(0.20, 0.86, rNorm);
-                        half3 colInterior = lerp(_HoyoColorCentro.rgb, _HoyoColorCentro.rgb + half3(0.09h, 0.10h, 0.12h), (half)gradCentro);
-                        float factorBorde = smoothstep(0.82, 0.90, rNorm) * (1.0 - smoothstep(1.04, 1.14, rNorm));
-                        half3 colHoyo = lerp(colInterior, _HoyoColorBorde.rgb, (half)factorBorde);
-                        half alphaHoyo = (half)(1.0 - smoothstep(1.03, 1.15, rNorm));
-                        outColor = MezclarEncima(outColor, half4(colHoyo, alphaHoyo));
+                        if (_HoyoRecorteSuelo > 0.5)
+                        {
+                            // Hoyo físicamente sumergido: dejar el interior abierto y pintar solo un aro sutil en el borde del suelo
+                            if (rNorm >= 0.95)
+                            {
+                                float factorAro = smoothstep(0.95, 1.01, rNorm) * (1.0 - smoothstep(1.06, 1.15, rNorm));
+                                outColor = MezclarEncima(outColor, half4(_HoyoColorBorde.rgb, (half)(factorAro * 0.85)));
+                            }
+                        }
+                        else
+                        {
+                            // Gradiente radial oscuro en el centro para simular profundidad + aro exterior claro
+                            float gradCentro = smoothstep(0.20, 0.86, rNorm);
+                            half3 colInterior = lerp(_HoyoColorCentro.rgb, _HoyoColorCentro.rgb + half3(0.09h, 0.10h, 0.12h), (half)gradCentro);
+                            float factorBorde = smoothstep(0.82, 0.90, rNorm) * (1.0 - smoothstep(1.04, 1.14, rNorm));
+                            half3 colHoyo = lerp(colInterior, _HoyoColorBorde.rgb, (half)factorBorde);
+                            half alphaHoyo = (half)(1.0 - smoothstep(1.03, 1.15, rNorm));
+                            outColor = MezclarEncima(outColor, half4(colHoyo, alphaHoyo));
+                        }
                     }
                 }
 

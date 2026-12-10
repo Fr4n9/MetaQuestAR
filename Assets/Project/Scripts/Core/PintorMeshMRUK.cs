@@ -24,6 +24,7 @@ public class PintorMeshMRUK : MonoBehaviour
     static readonly int IdRutaAlturaY = Shader.PropertyToID("_RutaAlturaY");
 
     static readonly int IdHoyoActivo = Shader.PropertyToID("_HoyoActivo");
+    static readonly int IdHoyoRecorteSuelo = Shader.PropertyToID("_HoyoRecorteSuelo");
     static readonly int IdHoyoPosRadio = Shader.PropertyToID("_HoyoPosRadio");
 
     static readonly int IdDianasActivas = Shader.PropertyToID("_DianasActivas");
@@ -218,9 +219,10 @@ public class PintorMeshMRUK : MonoBehaviour
         Shader.SetGlobalFloat(IdRutaActiva, 1f);
     }
 
-    public void ActualizarHoyoGolf(Vector3 posicion, float radio, bool visible)
+    public void ActualizarHoyoGolf(Vector3 posicion, float radio, bool visible, bool recorteSuelo = true)
     {
         Shader.SetGlobalFloat(IdHoyoActivo, visible ? 1f : 0f);
+        Shader.SetGlobalFloat(IdHoyoRecorteSuelo, (visible && recorteSuelo) ? 1f : 0f);
         Shader.SetGlobalVector(IdHoyoPosRadio, new Vector4(posicion.x, posicion.y, posicion.z, Mathf.Max(0.02f, radio)));
     }
 
@@ -263,6 +265,7 @@ public class PintorMeshMRUK : MonoBehaviour
         Shader.SetGlobalVectorArray(IdRutaPuntos, _bufferRuta);
 
         Shader.SetGlobalFloat(IdHoyoActivo, 0f);
+        Shader.SetGlobalFloat(IdHoyoRecorteSuelo, 0f);
         Shader.SetGlobalVector(IdHoyoPosRadio, Vector4.zero);
 
         Shader.SetGlobalFloat(IdDianasActivas, 0f);

@@ -924,7 +924,8 @@ public class MenuJuegoUI : MonoBehaviour
             {
                 float dist = partida ? partida.DistanciaBolaHoyo : 0f;
                 var rec = selectorPalo.ObtenerPaloRecomendado(dist);
-                _txtHudPalo.text = $"Palo: {selectorPalo.PaloActual.nombre}  |  Rec ({dist:0.0}m): {(rec != null ? rec.nombre : "-")}";
+                string extraCaliente = partida && partida.BolaCalienteActiva ? "  |  [BOLA CALIENTE]" : "";
+                _txtHudPalo.text = $"Palo: {selectorPalo.PaloActual.nombre}  |  Rec ({dist:0.0}m): {(rec != null ? rec.nombre : "-")}{extraCaliente}";
             }
             else if (deporte == ModoJuego.Tenis && tenis)
             {
@@ -984,13 +985,16 @@ public class MenuJuegoUI : MonoBehaviour
 
         string nombreActual = paloActual != null ? paloActual.nombre : "-";
         string nombreRec = paloRec != null ? paloRec.nombre : "-";
-        _txtHudPalo.text = $"Palo: {nombreActual}   |   Rec: {nombreRec}";
+        string etiquetaCaliente = partida && partida.BolaCalienteActiva ? "   |   [BOLA CALIENTE]" : "";
+        _txtHudPalo.text = $"Palo: {nombreActual}   |   Rec: {nombreRec}{etiquetaCaliente}";
 
         string aviso = "";
         if (!string.IsNullOrEmpty(_progresoGesto))
             aviso = _progresoGesto;
         else if (!string.IsNullOrEmpty(_avisoGesto))
             aviso = _avisoGesto;
+        else if (partida && partida.BolaCalienteActiva)
+            aviso = "BOLA CALIENTE ACTIVA · Atraviesa muebles (3 dedos para desactivar)";
         else if (partida && !string.IsNullOrEmpty(partida.MensajeEstado))
             aviso = partida.MensajeEstado;
         else if (espacio && espacio.JugadorSeHaMovido)

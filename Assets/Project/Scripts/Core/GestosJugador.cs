@@ -10,7 +10,8 @@ public class GestosJugador : MonoBehaviour
         Menu,
         CambiarPalo,
         Ayuda,
-        RecuperarBola
+        RecuperarBola,
+        BolaCaliente
     }
 
     [Header("Referencias")]
@@ -100,8 +101,13 @@ public class GestosJugador : MonoBehaviour
     {
 #if UNITY_EDITOR
         var kb = UnityEngine.InputSystem.Keyboard.current;
-        if (kb != null && kb.hKey.wasPressedThisFrame)
-            EjecutarAyuda();
+        if (kb != null)
+        {
+            if (kb.hKey.wasPressedThisFrame)
+                EjecutarAyuda();
+            else if (kb.fKey.wasPressedThisFrame && partida && partida.ModoActual == ModoJuego.Infinito && !(menuUI && menuUI.MenuAbierto))
+                EjecutarBolaCaliente();
+        }
 #endif
 
         if (_manoIzquierda == null || _manoDerecha == null)
@@ -234,15 +240,19 @@ public class GestosJugador : MonoBehaviour
         bool enGolf = partida && partida.ModoActual == ModoJuego.Infinito;
         if (!enGolf) return TipoGesto.Ninguno;
 
-        // 2. Cambiar palo/skin: señal de 2 dedos (índice + medio extendidos, anular + meñique doblados)
+        // 2. Bola Caliente / Fuerte: 3 dedos extendidos (índice + medio + anular extendidos, meñique doblado)
+        if (!menuAbierto && indiceExt && medioExt && anularExt && meniqueDob && partida)
+            return TipoGesto.BolaCaliente;
+
+        // 3. Cambiar palo/skin: señal de 2 dedos (índice + medio extendidos, anular + meñique doblados)
         if (indiceExt && medioExt && anularDob && meniqueDob)
             return TipoGesto.CambiarPalo;
 
-        // 3. Ayuda: solo índice extendido (1 dedo) con menú cerrado para no chocar con Poke
+        // 4. Ayuda: solo índice extendido (1 dedo) con menú cerrado para no chocar con Poke
         if (!menuAbierto && indiceExt && medioDob && anularDob && meniqueDob)
             return TipoGesto.Ayuda;
 
-        // 4. Recuperar bola (+2 golpes): puño cerrado mantenido con menú cerrado y al menos 1 golpe previo
+        // 5. Recuperar bola (+2 golpes): puño cerrado mantenido con menú cerrado y al menos 1 golpe previo
         if (!menuAbierto && indiceDob && medioDob && anularDob && meniqueDob &&
             partida && partida.PuedeGolpear && partida.Golpes > 0)
         {
@@ -331,6 +341,22 @@ public class GestosJugador : MonoBehaviour
                     if (menuUI) menuUI.MostrarAvisoGesto("Bola recuperada por gesto (+2 golpes)");
                 }
                 break;
+
+            case TipoGesto.BolaCaliente:
+                EjecutarBolaCaliente();
+                break;
+        }
+    }
+
+    void EjecutarBolaCaliente()
+    {
+        if (!partida) return;
+        bool activa = partida.AlternarBolaCaliente();
+        if (menuUI)
+        {
+            menuUI.MostrarAvisoGesto(
+                activa ? "¡MODO BOLA CALIENTE ACTIVADO! Atraviesa muebles" : "Modo Bola Caliente DESACTIVADO",
+                2.4f);
         }
     }
 
@@ -360,6 +386,7 @@ public class GestosJugador : MonoBehaviour
             TipoGesto.CambiarPalo => $"Gesto Cambiar palo: {pct}%",
             TipoGesto.Ayuda => $"Gesto Ayuda: {pct}%",
             TipoGesto.RecuperarBola => $"Mantén puño para recuperar (+2): {pct}%",
+            TipoGesto.BolaCaliente => $"Gesto Bola Caliente: {pct}%",
             _ => null
         };
     }
