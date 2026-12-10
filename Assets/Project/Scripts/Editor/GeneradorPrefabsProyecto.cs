@@ -46,12 +46,13 @@ public static class GeneradorPrefabsProyecto
 
     const string FbxPelotaTenis = "Assets/Project/Externo/Tennis/fbx/GreenTennisBall.fbx";
 
-    const int VersionPrefabsActual = 6;
+    const int VersionPrefabsActual = 8;
     const string PrefVersionKey = "MetaQuestAR_PrefabsVersion";
-    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v6";
+    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v8";
     const string RutaMatOclusionMRUK = "Assets/Project/Art/Materials/OclusionMRUK.mat";
     const string RutaMatPintadoMRUK = "Assets/Project/Art/Materials/PintadoMRUK.mat";
-    const string RutaMatFondoBreakout = "Assets/Project/Art/Materials/FondoBreakoutMRUK.mat";
+    const string RutaPrefabDianaDorada = "Assets/Project/Prefabs/Tenis/DianaDoradaTenis.prefab";
+    const string RutaPrefabSalaTenis = "Assets/Project/Prefabs/Tenis/SalaEntrenamientoTenis.prefab";
 
     static GeneradorPrefabsProyecto()
     {
@@ -73,6 +74,8 @@ public static class GeneradorPrefabsProyecto
                 !File.Exists(Path.Combine(DirPrefabsTenis, "LanzapelotasTenis.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsTenis, "RaquetaMano.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsTenis, "DianaTenis.prefab")) ||
+                !File.Exists(RutaPrefabDianaDorada) ||
+                !File.Exists(RutaPrefabSalaTenis) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "GuanteBoxeo.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "SacoBoxeo.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "DummyPvp.prefab"));
@@ -112,6 +115,18 @@ public static class GeneradorPrefabsProyecto
         var matDummyCabeza = GuardarMaterial($"{DirMaterials}/MatDummyCabeza.mat", new Color(0.95f, 0.78f, 0.20f, 1f), 0.58f, 0f);
         var matDummyDetalle = GuardarMaterial($"{DirMaterials}/MatDummyDetalle.mat", new Color(0.08f, 0.09f, 0.12f, 1f), 0.45f, 0f);
 
+        // Materiales Tenis Breakout (Diana Dorada + Sala de Entrenamiento Indoor, todos opacos Queue = 2000)
+        var matDianaDoradaOro = GuardarMaterial($"{DirMaterials}/MatDianaDoradaOro.mat", new Color(0.98f, 0.76f, 0.14f, 1f), 0.78f, 0.75f, emision: true, factorEmision: 0.50f);
+        var matDianaDoradaBrillo = GuardarMaterial($"{DirMaterials}/MatDianaDoradaBrillo.mat", new Color(1.00f, 0.94f, 0.48f, 1f), 0.85f, 0.25f, emision: true, factorEmision: 1.25f);
+        var matPistaSuelo = GuardarMaterial($"{DirMaterials}/MatPistaTenisSuelo.mat", new Color(0.13f, 0.38f, 0.66f, 1f), 0.22f, 0f);
+        var matPistaExterior = GuardarMaterial($"{DirMaterials}/MatPistaTenisExterior.mat", new Color(0.11f, 0.36f, 0.27f, 1f), 0.20f, 0f);
+        var matPistaLineas = GuardarMaterial($"{DirMaterials}/MatPistaLineasBlancas.mat", new Color(0.95f, 0.96f, 0.98f, 1f), 0.25f, 0f, emision: true, factorEmision: 0.28f);
+        var matPistaRed = GuardarMaterial($"{DirMaterials}/MatPistaTenisRed.mat", new Color(0.11f, 0.13f, 0.16f, 1f), 0.15f, 0f);
+        var matSalaPared = GuardarMaterial($"{DirMaterials}/MatSalaTenisPared.mat", new Color(0.13f, 0.19f, 0.28f, 1f), 0.26f, 0f);
+        var matSalaTecho = GuardarMaterial($"{DirMaterials}/MatSalaTenisTecho.mat", new Color(0.09f, 0.13f, 0.19f, 1f), 0.20f, 0f);
+        var matSalaCercha = GuardarMaterial($"{DirMaterials}/MatSalaTenisCercha.mat", new Color(0.32f, 0.38f, 0.46f, 1f), 0.45f, 0.55f);
+        var matSalaFocoLed = GuardarMaterial($"{DirMaterials}/MatSalaTenisFocoLed.mat", new Color(0.96f, 0.98f, 1.00f, 1f), 0.65f, 0f, emision: true, factorEmision: 1.85f);
+
         // 3. Mesh AroRaqueta
         var mallaAro = GuardarMallaAroRaqueta($"{DirMeshes}/AroRaqueta.asset");
 
@@ -120,6 +135,16 @@ public static class GeneradorPrefabsProyecto
         var prefabLanzapelotas = CrearPrefabLanzapelotas(prefabPelotaTenis, matLanzadorCuerpo, matLanzadorAcento, matLanzadorLed);
         var prefabRaquetaMano = CrearPrefabRaquetaMano(mallaAro, matRaquetaMarco, matRaquetaMango, matRaquetaCuerdas);
         var prefabDianaTenis = CrearPrefabDianaTenis();
+        var prefabDianaDorada = CrearPrefabDianaDorada(matDianaDoradaOro, matDianaDoradaBrillo);
+        var prefabSalaTenis = CrearPrefabSalaEntrenamientoTenis(
+            matPistaSuelo,
+            matPistaExterior,
+            matPistaLineas,
+            matPistaRed,
+            matSalaPared,
+            matSalaTecho,
+            matSalaCercha,
+            matSalaFocoLed);
 
         // 5. Prefabs Combate
         var prefabGuante = CrearPrefabGuanteBoxeo(matGuanteRojo, matGuanteNegro, matGuanteBlanco);
@@ -135,6 +160,8 @@ public static class GeneradorPrefabsProyecto
             prefabLanzapelotas,
             prefabRaquetaMano,
             prefabDianaTenis,
+            prefabDianaDorada,
+            prefabSalaTenis,
             prefabSaco,
             prefabGuante,
             prefabDummy);
@@ -191,7 +218,7 @@ public static class GeneradorPrefabsProyecto
         return phys;
     }
 
-    static Material GuardarMaterial(string ruta, Color color, float smoothness, float metallic, bool emision = false, Texture2D textura = null)
+    static Material GuardarMaterial(string ruta, Color color, float smoothness, float metallic, bool emision = false, Texture2D textura = null, float factorEmision = 1.4f)
     {
         var shader = Shader.Find("Universal Render Pipeline/Lit");
         if (!shader) shader = Shader.Find("Standard");
@@ -219,8 +246,14 @@ public static class GeneradorPrefabsProyecto
         if (emision)
         {
             mat.EnableKeyword("_EMISSION");
-            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", color * 1.4f);
+            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", color * factorEmision);
         }
+        else
+        {
+            mat.DisableKeyword("_EMISSION");
+            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", Color.black);
+        }
+        mat.renderQueue = 2000;
         EditorUtility.SetDirty(mat);
         return mat;
     }
@@ -436,6 +469,269 @@ public static class GeneradorPrefabsProyecto
         finally
         {
             Object.DestroyImmediate(root);
+        }
+    }
+
+    static GameObject CrearPrefabDianaDorada(Material matOro, Material matBrillo)
+    {
+        var root = new GameObject("DianaDoradaTenis");
+
+        try
+        {
+            var col = root.AddComponent<SphereCollider>();
+            col.isTrigger = true;
+            col.radius = 0.34f;
+            col.center = Vector3.zero;
+
+            var visual = new GameObject("Visual");
+            visual.transform.SetParent(root.transform, false);
+
+            var disco = CrearParte(PrimitiveType.Cylinder, "DiscoExterno", Vector3.zero,
+                Quaternion.Euler(90f, 0f, 0f), new Vector3(0.54f, 0.024f, 0.54f), matOro, visual.transform, false);
+            DesactivarSombras(disco);
+
+            var nucleo = CrearParte(PrimitiveType.Cylinder, "Nucleo", new Vector3(0f, 0f, 0.014f),
+                Quaternion.Euler(90f, 0f, 0f), new Vector3(0.28f, 0.026f, 0.28f), matBrillo, visual.transform, false);
+            DesactivarSombras(nucleo);
+
+            var rombo = CrearParte(PrimitiveType.Cube, "Rombo", Vector3.zero,
+                Quaternion.Euler(0f, 0f, 45f), new Vector3(0.16f, 0.16f, 0.09f), matBrillo, visual.transform, false);
+            DesactivarSombras(rombo);
+
+            var diana = root.AddComponent<DianaDoradaTenis>();
+            diana.visualRaiz = visual.transform;
+            diana.triggerCol = col;
+            diana.radioTrigger = 0.34f;
+
+            return PrefabUtility.SaveAsPrefabAsset(root, RutaPrefabDianaDorada);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    static GameObject CrearPrefabSalaEntrenamientoTenis(
+        Material matPistaSuelo,
+        Material matPistaExterior,
+        Material matLineas,
+        Material matRed,
+        Material matPared,
+        Material matTecho,
+        Material matCercha,
+        Material matFocoLed)
+    {
+        var root = new GameObject("SalaEntrenamientoTenis");
+
+        try
+        {
+            // Recinto cerrado de pabellón indoor de tenis orientado a lo largo de +Z:
+            // - X: [-11, +11] (22 m ancho)
+            // - Z: [-9, +19]  (28 m largo), centro de la pista desplazado a z = +6.2 m
+            //   para que la red quede siempre FUERA de la habitación real (6.2 m por delante del origen).
+            // - Suelo rebajado a ySuelo = -0.06 m para que el FLOOR real (OclusionPassthrough en y = 0)
+            //   siempre gane el Z-test y nunca se clipee ni traspase la pista dentro de la habitación.
+            const float anchoX = 22f;
+            const float zMin = -9f;
+            const float zMax = 19f;
+            const float fondoZ = zMax - zMin;           // 28 m
+            const float zCentroPabellon = (zMin + zMax) * 0.5f; // +5 m
+            const float altoY = 6.5f;
+            const float mitadX = anchoX * 0.5f;         // 11 m
+            const float ySuelo = -0.06f;
+
+            // 1. Suelo exterior + pista hard-court interior (orientada a lo largo de Z, red en z = +6.2 m)
+            var pistaGrupo = new GameObject("Pista");
+            pistaGrupo.transform.SetParent(root.transform, false);
+
+            CrearParteSinSombras(PrimitiveType.Cube, "SueloExterior", new Vector3(0f, ySuelo - 0.04f, zCentroPabellon),
+                Quaternion.identity, new Vector3(anchoX + 0.4f, 0.08f, fondoZ + 0.4f), matPistaExterior, pistaGrupo.transform);
+
+            const float zRed = 6.2f;
+            const float pistaAnchoX = 10.0f;            // Dobles en X: [-5, +5]
+            const float pistaLargoZ = 19.0f;            // Largo en Z: [-3.3, +15.7]
+            CrearParteSinSombras(PrimitiveType.Cube, "SueloPistaInterior", new Vector3(0f, ySuelo + 0.002f, zRed),
+                Quaternion.identity, new Vector3(pistaAnchoX, 0.004f, pistaLargoZ), matPistaSuelo, pistaGrupo.transform);
+
+            // Líneas reglamentarias blancas (y = ySuelo + 0.005 = -0.055 m, siempre bajo el suelo real)
+            float yLin = ySuelo + 0.005f;
+            const float grosorLin = 0.08f;
+            const float altoLin = 0.003f;
+            float halfLargoZ = pistaLargoZ * 0.5f;      // 9.5 m
+            float halfDoblesX = pistaAnchoX * 0.5f;     // 5.0 m
+            float halfIndivX = 3.8f;
+            float distSaqueZ = 5.0f;
+
+            // Líneas de fondo (Sur y Norte)
+            CrearParteSinSombras(PrimitiveType.Cube, "LineaFondoSur", new Vector3(0f, yLin, zRed - halfLargoZ),
+                Quaternion.identity, new Vector3(pistaAnchoX + grosorLin, altoLin, grosorLin), matLineas, pistaGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "LineaFondoNorte", new Vector3(0f, yLin, zRed + halfLargoZ),
+                Quaternion.identity, new Vector3(pistaAnchoX + grosorLin, altoLin, grosorLin), matLineas, pistaGrupo.transform);
+
+            // Laterales de dobles (Oeste y Este)
+            CrearParteSinSombras(PrimitiveType.Cube, "LineaDoblesOeste", new Vector3(-halfDoblesX, yLin, zRed),
+                Quaternion.identity, new Vector3(grosorLin, altoLin, pistaLargoZ + grosorLin), matLineas, pistaGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "LineaDoblesEste", new Vector3(halfDoblesX, yLin, zRed),
+                Quaternion.identity, new Vector3(grosorLin, altoLin, pistaLargoZ + grosorLin), matLineas, pistaGrupo.transform);
+
+            // Laterales individuales (pasillos de dobles)
+            CrearParteSinSombras(PrimitiveType.Cube, "LineaIndivOeste", new Vector3(-halfIndivX, yLin, zRed),
+                Quaternion.identity, new Vector3(grosorLin, altoLin, pistaLargoZ), matLineas, pistaGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "LineaIndivEste", new Vector3(halfIndivX, yLin, zRed),
+                Quaternion.identity, new Vector3(grosorLin, altoLin, pistaLargoZ), matLineas, pistaGrupo.transform);
+
+            // Líneas de saque + línea central de saque + marcas centrales de fondo
+            CrearParteSinSombras(PrimitiveType.Cube, "LineaSaqueSur", new Vector3(0f, yLin, zRed - distSaqueZ),
+                Quaternion.identity, new Vector3(halfIndivX * 2f, altoLin, grosorLin), matLineas, pistaGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "LineaSaqueNorte", new Vector3(0f, yLin, zRed + distSaqueZ),
+                Quaternion.identity, new Vector3(halfIndivX * 2f, altoLin, grosorLin), matLineas, pistaGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "LineaCentralSaque", new Vector3(0f, yLin, zRed),
+                Quaternion.identity, new Vector3(grosorLin, altoLin, distSaqueZ * 2f), matLineas, pistaGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "MarcaCentroSur", new Vector3(0f, yLin, zRed - halfLargoZ + 0.14f),
+                Quaternion.identity, new Vector3(grosorLin, altoLin, 0.28f), matLineas, pistaGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "MarcaCentroNorte", new Vector3(0f, yLin, zRed + halfLargoZ - 0.14f),
+                Quaternion.identity, new Vector3(grosorLin, altoLin, 0.28f), matLineas, pistaGrupo.transform);
+
+            // 2. Red central adelantada (z = +6.2 m, fuera de la habitación real) con cinta blanca y postes
+            var redGrupo = new GameObject("RedCentral");
+            redGrupo.transform.SetParent(root.transform, false);
+            const float anchoRed = pistaAnchoX + 0.8f;
+
+            CrearParteSinSombras(PrimitiveType.Cube, "MallaRed", new Vector3(0f, ySuelo + 0.45f, zRed),
+                Quaternion.identity, new Vector3(anchoRed, 0.84f, 0.035f), matRed, redGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "CintaSuperiorRed", new Vector3(0f, ySuelo + 0.90f, zRed),
+                Quaternion.identity, new Vector3(anchoRed + 0.04f, 0.08f, 0.055f), matLineas, redGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cube, "CorreaCentroRed", new Vector3(0f, ySuelo + 0.46f, zRed),
+                Quaternion.identity, new Vector3(0.06f, 0.90f, 0.06f), matLineas, redGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cylinder, "PosteRedOeste", new Vector3(-anchoRed * 0.5f - 0.06f, ySuelo + 0.52f, zRed),
+                Quaternion.identity, new Vector3(0.11f, 0.52f, 0.11f), matCercha, redGrupo.transform);
+            CrearParteSinSombras(PrimitiveType.Cylinder, "PosteRedEste", new Vector3(anchoRed * 0.5f + 0.06f, ySuelo + 0.52f, zRed),
+                Quaternion.identity, new Vector3(0.11f, 0.52f, 0.11f), matCercha, redGrupo.transform);
+
+            // 3. Paredes perimetrales cerradas (arrancando en ySuelo para cerrar sin rendijas)
+            var paredesGrupo = new GameObject("ParedesPabellon");
+            paredesGrupo.transform.SetParent(root.transform, false);
+            const float grosorPared = 0.25f;
+            float altoMuro = altoY - ySuelo;
+
+            // Norte (+Z = +19 m) y Sur (-Z = -9 m)
+            CrearParedClub(paredesGrupo.transform, "ParedNorte", new Vector3(0f, ySuelo, zMax), Quaternion.identity, anchoX + 0.4f, altoMuro, grosorPared,
+                -1f, matPared, matPistaExterior, matPistaSuelo, matLineas, matCercha, columnas: 6);
+            CrearParedClub(paredesGrupo.transform, "ParedSur", new Vector3(0f, ySuelo, zMin), Quaternion.identity, anchoX + 0.4f, altoMuro, grosorPared,
+                1f, matPared, matPistaExterior, matPistaSuelo, matLineas, matCercha, columnas: 6);
+
+            // Este (+X = +11 m) y Oeste (-X = -11 m)
+            CrearParedClub(paredesGrupo.transform, "ParedEste", new Vector3(mitadX, ySuelo, zCentroPabellon), Quaternion.Euler(0f, 90f, 0f), fondoZ + 0.4f, altoMuro, grosorPared,
+                -1f, matPared, matPistaExterior, matPistaSuelo, matLineas, matCercha, columnas: 7);
+            CrearParedClub(paredesGrupo.transform, "ParedOeste", new Vector3(-mitadX, ySuelo, zCentroPabellon), Quaternion.Euler(0f, 90f, 0f), fondoZ + 0.4f, altoMuro, grosorPared,
+                1f, matPared, matPistaExterior, matPistaSuelo, matLineas, matCercha, columnas: 7);
+
+            // 4. Techo cerrado de pabellón (y = 6.5 m) + cerchas metálicas + filas de focos LED emisivos
+            var techoGrupo = new GameObject("TechoPabellon");
+            techoGrupo.transform.SetParent(root.transform, false);
+
+            CrearParteSinSombras(PrimitiveType.Cube, "CubiertaSuperior", new Vector3(0f, altoY + 0.12f, zCentroPabellon),
+                Quaternion.identity, new Vector3(anchoX + 0.6f, 0.24f, fondoZ + 0.6f), matTecho, techoGrupo.transform);
+
+            // Cerchas metálicas transversales a lo largo de Z (7 cerchas cubriendo desde atrás del jugador hasta el fondo)
+            float[] zCerchas = { -6.0f, -2.0f, 2.0f, 6.0f, 10.0f, 14.0f, 17.5f };
+            for (int i = 0; i < zCerchas.Length; i++)
+            {
+                CrearParteSinSombras(PrimitiveType.Cube, $"CerchaTransversal_{i}", new Vector3(0f, altoY - 0.22f, zCerchas[i]),
+                    Quaternion.identity, new Vector3(anchoX, 0.36f, 0.26f), matCercha, techoGrupo.transform);
+            }
+
+            // Correas metálicas longitudinales a lo largo de X (3)
+            float[] xCorreas = { -5.5f, 0f, 5.5f };
+            for (int j = 0; j < xCorreas.Length; j++)
+            {
+                CrearParteSinSombras(PrimitiveType.Cube, $"CorreaLongitudinal_{j}", new Vector3(xCorreas[j], altoY - 0.08f, zCentroPabellon),
+                    Quaternion.identity, new Vector3(0.18f, 0.16f, fondoZ), matCercha, techoGrupo.transform);
+            }
+
+            // Filas de focos LED emisivos mirando hacia abajo (7 x 3 = 21 luminarias)
+            for (int i = 0; i < zCerchas.Length; i++)
+            {
+                float z = zCerchas[i];
+                for (int j = 0; j < xCorreas.Length; j++)
+                {
+                    float x = xCorreas[j];
+                    CrearParteSinSombras(PrimitiveType.Cube, $"CarcasaFoco_{i}_{j}", new Vector3(x, altoY - 0.44f, z),
+                        Quaternion.identity, new Vector3(0.42f, 0.08f, 1.15f), matCercha, techoGrupo.transform);
+                    CrearParteSinSombras(PrimitiveType.Cube, $"PanelLed_{i}_{j}", new Vector3(x, altoY - 0.49f, z),
+                        Quaternion.identity, new Vector3(0.32f, 0.04f, 1.02f), matFocoLed, techoGrupo.transform);
+                }
+            }
+
+            return PrefabUtility.SaveAsPrefabAsset(root, RutaPrefabSalaTenis);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    static void CrearParedClub(
+        Transform padre,
+        string nombre,
+        Vector3 posBase,
+        Quaternion rot,
+        float ancho,
+        float alto,
+        float grosor,
+        float ladoInteriorZ,
+        Material matPared,
+        Material matZocalo,
+        Material matBanda,
+        Material matLinea,
+        Material matColumna,
+        int columnas)
+    {
+        var grupo = new GameObject(nombre);
+        grupo.transform.SetParent(padre, false);
+        grupo.transform.localPosition = posBase;
+        grupo.transform.localRotation = rot;
+
+        // Muro principal opaco cerrado
+        CrearParteSinSombras(PrimitiveType.Cube, "Muro", new Vector3(0f, alto * 0.5f, 0f),
+            Quaternion.identity, new Vector3(ancho, alto, grosor), matPared, grupo.transform);
+
+        float zInt = ladoInteriorZ * (grosor * 0.5f + 0.02f);
+
+        // Zócalo deportivo inferior (verde club) + ribete blanco + banda azul superior
+        CrearParteSinSombras(PrimitiveType.Cube, "Zocalo", new Vector3(0f, 0.72f, zInt),
+            Quaternion.identity, new Vector3(ancho - 0.2f, 1.44f, 0.04f), matZocalo, grupo.transform);
+        CrearParteSinSombras(PrimitiveType.Cube, "RibeteZocalo", new Vector3(0f, 1.48f, zInt + ladoInteriorZ * 0.01f),
+            Quaternion.identity, new Vector3(ancho - 0.2f, 0.08f, 0.05f), matLinea, grupo.transform);
+        CrearParteSinSombras(PrimitiveType.Cube, "BandaClubSuperior", new Vector3(0f, 4.45f, zInt),
+            Quaternion.identity, new Vector3(ancho - 0.2f, 0.55f, 0.04f), matBanda, grupo.transform);
+
+        // Pilares estructurales verticales para paralaje claro al mover la cabeza
+        float zCol = ladoInteriorZ * (grosor * 0.5f + 0.14f);
+        for (int i = 0; i < columnas; i++)
+        {
+            float u = columnas == 1 ? 0.5f : (float)i / (columnas - 1);
+            float x = Mathf.Lerp(-ancho * 0.44f, ancho * 0.44f, u);
+            CrearParteSinSombras(PrimitiveType.Cube, $"Pilar_{i}", new Vector3(x, alto * 0.5f, zCol),
+                Quaternion.identity, new Vector3(0.28f, alto, 0.28f), matColumna, grupo.transform);
+        }
+    }
+
+    static GameObject CrearParteSinSombras(PrimitiveType tipo, string nombre, Vector3 pos, Quaternion rot, Vector3 escala, Material mat, Transform padre)
+    {
+        var go = CrearParte(tipo, nombre, pos, rot, escala, mat, padre, conCollider: false);
+        DesactivarSombras(go);
+        return go;
+    }
+
+    static void DesactivarSombras(GameObject go)
+    {
+        if (!go) return;
+        var mr = go.GetComponent<MeshRenderer>();
+        if (mr)
+        {
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
         }
     }
 
@@ -655,6 +951,8 @@ public static class GeneradorPrefabsProyecto
         GameObject lanzapelotasPrefab,
         GameObject raquetaManoPrefab,
         GameObject dianaTenisPrefab,
+        GameObject dianaDoradaPrefab,
+        GameObject salaTenisPrefab,
         GameObject sacoPrefab,
         GameObject guantePrefab,
         GameObject dummyPrefab)
@@ -671,6 +969,8 @@ public static class GeneradorPrefabsProyecto
             tenis.lanzapelotasPrefab = lanzapelotasPrefab;
             tenis.raquetaPrefab = raquetaManoPrefab;
             tenis.dianaPrefab = dianaTenisPrefab;
+            if (dianaDoradaPrefab) tenis.dianaDoradaPrefab = dianaDoradaPrefab;
+            if (salaTenisPrefab) tenis.escenarioExteriorPersonalizado = salaTenisPrefab;
             EditorUtility.SetDirty(tenis);
             modificada = true;
         }
@@ -813,8 +1113,10 @@ public static class GeneradorPrefabsProyecto
         if (tenis && pintor)
         {
             tenis.pintorMesh = pintor;
-            var matFondo = AssetDatabase.LoadAssetAtPath<Material>(RutaMatFondoBreakout);
-            if (matFondo) tenis.materialFondoBreakout = matFondo;
+            var prefabDianaDorada = AssetDatabase.LoadAssetAtPath<GameObject>(RutaPrefabDianaDorada);
+            var prefabSalaTenis = AssetDatabase.LoadAssetAtPath<GameObject>(RutaPrefabSalaTenis);
+            if (prefabDianaDorada) tenis.dianaDoradaPrefab = prefabDianaDorada;
+            if (prefabSalaTenis) tenis.escenarioExteriorPersonalizado = prefabSalaTenis;
 
             var breakout = playSpace ? playSpace.GetComponent<BreakoutEntornoMRUK>() : Object.FindFirstObjectByType<BreakoutEntornoMRUK>();
             if (!breakout && playSpace) breakout = playSpace.gameObject.AddComponent<BreakoutEntornoMRUK>();
@@ -824,7 +1126,8 @@ public static class GeneradorPrefabsProyecto
                 breakout.effectMesh = effectMesh;
                 breakout.pintorMesh = pintor;
                 breakout.roomColliders = Object.FindFirstObjectByType<RoomColliders>();
-                if (matFondo) breakout.materialFondoExterior = matFondo;
+                if (prefabDianaDorada) breakout.dianaDoradaPrefab = prefabDianaDorada;
+                if (prefabSalaTenis) breakout.escenarioExteriorPersonalizado = prefabSalaTenis;
                 tenis.breakoutEntorno = breakout;
                 EditorUtility.SetDirty(breakout);
             }

@@ -9,6 +9,11 @@ using UnityEngine;
 /// </summary>
 public class DianaDoradaTenis : MonoBehaviour
 {
+    [Header("Referencias Prefab")]
+    public Transform visualRaiz;
+    public SphereCollider triggerCol;
+
+    [Header("Animación")]
     public float radioTrigger = 0.34f;
     public float amplitudFlotacion = 0.045f;
     public float velocidadRotacion = 55f;
@@ -17,6 +22,7 @@ public class DianaDoradaTenis : MonoBehaviour
     Transform _visualRaiz;
     Vector3 _posBase;
     float _fase;
+    bool _faseInicializada;
     bool _acertada;
     bool _disponible;
 
@@ -24,15 +30,34 @@ public class DianaDoradaTenis : MonoBehaviour
 
     public event Action<DianaDoradaTenis> OnDianaDoradaAcertada;
 
-    public void Inicializar(Transform visualRaiz, SphereCollider triggerCol)
+    void Awake()
     {
-        _visualRaiz = visualRaiz;
-        _trigger = triggerCol;
-        _fase = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+        AsegurarReferencias();
+    }
+
+    void AsegurarReferencias()
+    {
+        if (!_visualRaiz) _visualRaiz = visualRaiz ? visualRaiz : transform.Find("Visual");
+        if (!_trigger) _trigger = triggerCol ? triggerCol : GetComponent<SphereCollider>();
+        if (!_faseInicializada)
+        {
+            _fase = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            _faseInicializada = true;
+        }
+    }
+
+    public void Inicializar(Transform visual, SphereCollider trigger)
+    {
+        visualRaiz = visual;
+        triggerCol = trigger;
+        _visualRaiz = visual;
+        _trigger = trigger;
+        AsegurarReferencias();
     }
 
     public void ColocarYActivar(Pose pose)
     {
+        AsegurarReferencias();
         StopAllCoroutines();
         _posBase = pose.position;
         transform.SetPositionAndRotation(pose.position, pose.rotation);
@@ -47,6 +72,7 @@ public class DianaDoradaTenis : MonoBehaviour
 
     public void Ocultar()
     {
+        AsegurarReferencias();
         StopAllCoroutines();
         _disponible = false;
         _acertada = false;

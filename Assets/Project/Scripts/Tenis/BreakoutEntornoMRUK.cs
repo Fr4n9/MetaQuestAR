@@ -20,22 +20,21 @@ public class BreakoutEntornoMRUK : MonoBehaviour
     public EffectMesh effectMesh;
     public PintorMeshMRUK pintorMesh;
     public RoomColliders roomColliders;
-    public Material materialFondoExterior;
 
     [Header("Segmentación de Paredes y Techo")]
     public float tamanoCeldaPared = 0.38f;
     public float tamanoCeldaTecho = 0.45f;
 
     [Header("Dianas Doradas Tras Muros y Techo")]
+    public GameObject dianaDoradaPrefab;
     public int cantidadDianasDoradas = 8;
     public float distanciaMinDetrasSuperficie = 0.70f;
     public float distanciaMaxDetrasSuperficie = 1.35f;
     public float tiempoRespawnDianaDorada = 4.5f;
 
     [Header("Escenario Virtual Exterior")]
-    [Tooltip("Opcional: asigna un Prefab o un GameObject de la escena para usarlo como escenario detrás de paredes/techo. Si se deja vacío, se usa el escenario espacial procedural.")]
+    [Tooltip("Prefab SalaEntrenamientoTenis.prefab (o un GameObject ya colocado en la escena) usado como escenario detrás de paredes y techo.")]
     public GameObject escenarioExteriorPersonalizado;
-    public float radioCupulaFondo = 16f;
 
     const MRUKAnchor.SceneLabels EtiquetasPared =
         MRUKAnchor.SceneLabels.WALL_FACE | MRUKAnchor.SceneLabels.INNER_WALL_FACE;
@@ -60,11 +59,6 @@ public class BreakoutEntornoMRUK : MonoBehaviour
     int _indiceParticulas;
 
     Mesh _mallaQuadCompartida;
-    Material _matFondoRuntime;
-    Material _matOroPrincipal;
-    Material _matOroBrillo;
-    Material _matEstructuraExterior;
-    Material _matAcentoExterior;
     Material _matParticula;
 
     MRUKRoom _salaSegmentada;
@@ -89,11 +83,6 @@ public class BreakoutEntornoMRUK : MonoBehaviour
         LimpiarGeometriaConstruida();
 
         if (_mallaQuadCompartida) Destroy(_mallaQuadCompartida);
-        if (_matFondoRuntime) Destroy(_matFondoRuntime);
-        if (_matOroPrincipal) Destroy(_matOroPrincipal);
-        if (_matOroBrillo) Destroy(_matOroBrillo);
-        if (_matEstructuraExterior) Destroy(_matEstructuraExterior);
-        if (_matAcentoExterior) Destroy(_matAcentoExterior);
         if (_matParticula) Destroy(_matParticula);
     }
 
@@ -261,7 +250,7 @@ public class BreakoutEntornoMRUK : MonoBehaviour
         PhysicsMaterial physPared = roomColliders ? roomColliders.mueble : null;
 
         Vector3 centroSala = CalcularCentroSala(sala);
-        float sueloY = espacio ? espacio.AlturaSueloEn(centroSala) : (centroSala.y - 1.2f);
+        float sueloY = CalcularSueloMinimoSala(sala, centroSala);
 
         foreach (var ancla in sala.Anchors)
         {
@@ -278,7 +267,7 @@ public class BreakoutEntornoMRUK : MonoBehaviour
         }
 
         RecolectarRenderersEffectMeshAOcultar();
-        ConstruirFondoExterior(centroSala);
+        ConstruirFondoExterior(centroSala, sueloY);
         ConstruirPoolDianasDoradas();
 
         _construido = true;
@@ -504,94 +493,51 @@ public class BreakoutEntornoMRUK : MonoBehaviour
         return espacio && espacio.cabeza ? espacio.cabeza.position : Vector3.up * 1.2f;
     }
 
-    void ConstruirFondoExterior(Vector3 centroSala)
+    float CalcularSueloMinimoSala(MRUKRoom sala, Vector3 centroSala)
     {
-        if (escenarioExteriorPersonalizado)
+        float sueloY = espacio ? espacio.AlturaSueloEn(centroSala) : (centroSala.y - 1.2f);
+        if (sala != null && sala.FloorAnchors != null)
         {
-            if (escenarioExteriorPersonalizado.scene.IsValid())
+            for (int i = 0; i < sala.FloorAnchors.Count; i++)
             {
-                // Ya es un GameObject colocado a mano en la escena
-                _contenedorFondo = escenarioExteriorPersonalizado;
-                _fondoEsObjetoDeEscena = true;
+                var f = sala.FloorAnchors[i];
+                if (f) sueloY = Mathf.Min(sueloY, f.transform.position.y);
             }
-            else
-            {
-                // Es un Prefab del proyecto: instanciarlo centrado en la sala
-                _contenedorFondo = Instantiate(escenarioExteriorPersonalizado, centroSala, Quaternion.identity);
-                _contenedorFondo.name = $"EscenarioExterior_{escenarioExteriorPersonalizado.name}";
-                _fondoEsObjetoDeEscena = false;
-            }
+        }
+        return sueloY;
+    }
 
-            _contenedorFondo.SetActive(false);
+    void ConstruirFondoExterior(Vector3 centroSala, float sueloY)
+    {
+        if (!escenarioExteriorPersonalizado)
+        {
+            Debug.LogWarning("[BreakoutEntornoMRUK] Falta asignar 'escenarioExteriorPersonalizado' (SalaEntrenamientoTenis.prefab). Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
             return;
         }
 
-        _fondoEsObjetoDeEscena = false;
-        _contenedorFondo = new GameObject("EscenarioVirtualBreakout");
-        _contenedorFondo.transform.position = centroSala;
-        _contenedorFondo.transform.rotation = Quaternion.identity;
-
-        // 1. Cúpula espacial/celeste opaca rodeando toda la sala (Queue = Geometry 2000)
-        var cupula = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        cupula.name = "CupulaEspacialBreakout";
-        cupula.transform.SetParent(_contenedorFondo.transform, false);
-        cupula.transform.localPosition = Vector3.zero;
-        cupula.transform.localScale = Vector3.one * (radioCupulaFondo * 2f);
-        var colCupula = cupula.GetComponent<Collider>();
-        if (colCupula) Destroy(colCupula);
-
-        var mrCupula = cupula.GetComponent<MeshRenderer>();
-        mrCupula.shadowCastingMode = ShadowCastingMode.Off;
-        mrCupula.receiveShadows = false;
-        mrCupula.sharedMaterial = ResolverMaterialFondo();
-
-        // 2. Elementos 3D distantes alrededor y arriba para potenciar el paralaje real al mover la cabeza
-        const int pilares = 10;
-        for (int i = 0; i < pilares; i++)
+        if (escenarioExteriorPersonalizado.scene.IsValid())
         {
-            float ang = (i / (float)pilares) * Mathf.PI * 2f;
-            float dist = 7.5f + (i % 3) * 1.6f;
-            float altura = 5.5f + (i % 4) * 1.8f;
-
-            var pilar = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            pilar.name = $"MonolitoExterior_{i}";
-            pilar.transform.SetParent(_contenedorFondo.transform, false);
-            pilar.transform.localPosition = new Vector3(Mathf.Cos(ang) * dist, altura * 0.15f - 1.2f, Mathf.Sin(ang) * dist);
-            pilar.transform.localRotation = Quaternion.Euler(0f, -ang * Mathf.Rad2Deg, 0f);
-            pilar.transform.localScale = new Vector3(0.55f, altura, 0.55f);
-            var col = pilar.GetComponent<Collider>();
-            if (col) Destroy(col);
-            var mr = pilar.GetComponent<MeshRenderer>();
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            mr.sharedMaterial = _matEstructuraExterior;
-
-            // Aro/acento luminoso flotante junto al monolito
-            var acento = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            acento.name = $"AcentoExterior_{i}";
-            acento.transform.SetParent(pilar.transform, false);
-            acento.transform.localPosition = new Vector3(0f, 0.35f, 0f);
-            acento.transform.localScale = new Vector3(1.18f, 0.04f, 1.18f);
-            var colA = acento.GetComponent<Collider>();
-            if (colA) Destroy(colA);
-            var mrA = acento.GetComponent<MeshRenderer>();
-            mrA.shadowCastingMode = ShadowCastingMode.Off;
-            mrA.receiveShadows = false;
-            mrA.sharedMaterial = _matAcentoExterior;
+            // Ya es un GameObject colocado a mano en la escena: respetar su posición y orientación
+            _contenedorFondo = escenarioExteriorPersonalizado;
+            _fondoEsObjetoDeEscena = true;
         }
-
-        // Planeta/anillo flotando en lo alto para cuando el jugador rompe el techo
-        var astro = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        astro.name = "AstroTechoBreakout";
-        astro.transform.SetParent(_contenedorFondo.transform, false);
-        astro.transform.localPosition = new Vector3(1.8f, 8.2f, 2.2f);
-        astro.transform.localScale = Vector3.one * 2.1f;
-        var colAstro = astro.GetComponent<Collider>();
-        if (colAstro) Destroy(colAstro);
-        var mrAstro = astro.GetComponent<MeshRenderer>();
-        mrAstro.shadowCastingMode = ShadowCastingMode.Off;
-        mrAstro.receiveShadows = false;
-        mrAstro.sharedMaterial = _matAcentoExterior;
+        else
+        {
+            // Es un Prefab del proyecto: alinear su origen con el suelo mínimo real y orientar +Z hacia donde mira el jugador
+            // para que la red (colocada adelantada en +Z) quede fuera de la habitación y frente al jugador.
+            Vector3 posSuelo = new Vector3(centroSala.x, sueloY, centroSala.z);
+            Quaternion rotEscenario = Quaternion.identity;
+            if (espacio && espacio.cabeza)
+            {
+                Vector3 fwd = espacio.cabeza.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude > 0.001f)
+                    rotEscenario = Quaternion.LookRotation(fwd.normalized, Vector3.up);
+            }
+            _contenedorFondo = Instantiate(escenarioExteriorPersonalizado, posSuelo, rotEscenario);
+            _contenedorFondo.name = $"EscenarioExterior_{escenarioExteriorPersonalizado.name}";
+            _fondoEsObjetoDeEscena = false;
+        }
 
         _contenedorFondo.SetActive(false);
     }
@@ -599,66 +545,28 @@ public class BreakoutEntornoMRUK : MonoBehaviour
     void ConstruirPoolDianasDoradas()
     {
         _contenedorDianasDoradas = new GameObject("DianasDoradasBreakout");
-        int total = Mathf.Clamp(cantidadDianasDoradas, 1, Mathf.Max(1, _posesDianasDoradas.Count));
 
+        if (!dianaDoradaPrefab)
+        {
+            Debug.LogWarning("[BreakoutEntornoMRUK] Falta asignar 'dianaDoradaPrefab' (DianaDoradaTenis.prefab). Ejecuta 'Proyecto MR / Generar y Actualizar Prefabs'.", this);
+            _contenedorDianasDoradas.SetActive(false);
+            return;
+        }
+
+        int total = Mathf.Clamp(cantidadDianasDoradas, 1, Mathf.Max(1, _posesDianasDoradas.Count));
         for (int i = 0; i < total; i++)
         {
-            var go = new GameObject($"DianaDorada_{i + 1}");
-            go.transform.SetParent(_contenedorDianasDoradas.transform, false);
+            var go = Instantiate(dianaDoradaPrefab, _contenedorDianasDoradas.transform);
+            go.name = $"DianaDorada_{i + 1}";
 
-            var col = go.AddComponent<SphereCollider>();
-            col.isTrigger = true;
-            col.radius = 0.34f;
-            col.center = Vector3.zero;
-
-            var visual = new GameObject("Visual");
-            visual.transform.SetParent(go.transform, false);
-
-            // Disco dorado exterior
-            CrearPiezaDorada(PrimitiveType.Cylinder, "DiscoExterno", Vector3.zero,
-                Quaternion.Euler(90f, 0f, 0f), new Vector3(0.54f, 0.024f, 0.54f), _matOroPrincipal, visual.transform);
-
-            // Núcleo brillante interior
-            CrearPiezaDorada(PrimitiveType.Cylinder, "Nucleo", new Vector3(0f, 0f, 0.014f),
-                Quaternion.Euler(90f, 0f, 0f), new Vector3(0.28f, 0.026f, 0.28f), _matOroBrillo, visual.transform);
-
-            // Estrella/rombo central para lectura inmediata a través de huecos pequeños
-            CrearPiezaDorada(PrimitiveType.Cube, "Rombo", Vector3.zero,
-                Quaternion.Euler(0f, 0f, 45f), new Vector3(0.16f, 0.16f, 0.09f), _matOroBrillo, visual.transform);
-
-            var diana = go.AddComponent<DianaDoradaTenis>();
-            diana.Inicializar(visual.transform, col);
+            var diana = go.GetComponent<DianaDoradaTenis>();
+            if (!diana) diana = go.AddComponent<DianaDoradaTenis>();
             diana.OnDianaDoradaAcertada += AlAcertarDianaDorada;
             diana.Ocultar();
             _dianasDoradas.Add(diana);
         }
 
         _contenedorDianasDoradas.SetActive(false);
-    }
-
-    static void CrearPiezaDorada(
-        PrimitiveType tipo,
-        string nombre,
-        Vector3 pos,
-        Quaternion rot,
-        Vector3 escala,
-        Material mat,
-        Transform padre)
-    {
-        var go = GameObject.CreatePrimitive(tipo);
-        go.name = nombre;
-        go.transform.SetParent(padre, false);
-        go.transform.localPosition = pos;
-        go.transform.localRotation = rot;
-        go.transform.localScale = escala;
-
-        var col = go.GetComponent<Collider>();
-        if (col) Destroy(col);
-
-        var mr = go.GetComponent<MeshRenderer>();
-        mr.shadowCastingMode = ShadowCastingMode.Off;
-        mr.receiveShadows = false;
-        mr.sharedMaterial = mat;
     }
 
     void ColocarDianasDoradas()
@@ -808,14 +716,6 @@ public class BreakoutEntornoMRUK : MonoBehaviour
             _mallaQuadCompartida.RecalculateBounds();
         }
 
-        if (!_matOroPrincipal)
-            _matOroPrincipal = CrearMaterialURP(new Color(0.98f, 0.76f, 0.14f, 1f), metallic: 0.75f, smoothness: 0.78f, emision: new Color(0.55f, 0.36f, 0.04f, 1f));
-        if (!_matOroBrillo)
-            _matOroBrillo = CrearMaterialURP(new Color(1.0f, 0.94f, 0.45f, 1f), metallic: 0.25f, smoothness: 0.85f, emision: new Color(1.25f, 0.95f, 0.20f, 1f));
-        if (!_matEstructuraExterior)
-            _matEstructuraExterior = CrearMaterialURP(new Color(0.11f, 0.17f, 0.30f, 1f), metallic: 0.4f, smoothness: 0.5f, emision: Color.black);
-        if (!_matAcentoExterior)
-            _matAcentoExterior = CrearMaterialURP(new Color(0.20f, 0.85f, 1.0f, 1f), metallic: 0.1f, smoothness: 0.7f, emision: new Color(0.35f, 1.15f, 1.45f, 1f));
         if (!_matParticula)
         {
             var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
@@ -832,37 +732,6 @@ public class BreakoutEntornoMRUK : MonoBehaviour
         if (pintorMesh && pintorMesh.materialOclusion) return pintorMesh.materialOclusion;
         if (effectMesh && effectMesh.MeshMaterial) return effectMesh.MeshMaterial;
         return null;
-    }
-
-    Material ResolverMaterialFondo()
-    {
-        if (materialFondoExterior) return materialFondoExterior;
-        if (!_matFondoRuntime)
-        {
-            var sh = Shader.Find("Project/FondoBreakoutMRUK");
-            if (!sh) sh = Shader.Find("Universal Render Pipeline/Unlit");
-            _matFondoRuntime = new Material(sh);
-            _matFondoRuntime.renderQueue = 2000;
-        }
-        return _matFondoRuntime;
-    }
-
-    static Material CrearMaterialURP(Color color, float metallic, float smoothness, Color emision)
-    {
-        var sh = Shader.Find("Universal Render Pipeline/Lit");
-        if (!sh) sh = Shader.Find("Universal Render Pipeline/Unlit");
-        var mat = new Material(sh);
-        mat.color = color;
-        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-        if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
-        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-        if (emision.maxColorComponent > 0.01f)
-        {
-            mat.EnableKeyword("_EMISSION");
-            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", emision);
-        }
-        mat.renderQueue = 2000;
-        return mat;
     }
 
     void LimpiarGeometriaConstruida()

@@ -1896,6 +1896,7 @@ GameObject:
   - component: {fileID: 2053998795}
   - component: {fileID: 2053998794}
   - component: {fileID: 2053998797}
+  - component: {fileID: 2053998798}
   m_Layer: 0
   m_Name: PlaySpace
   m_TagString: Untagged
@@ -2014,6 +2015,7 @@ MonoBehaviour:
   gameManager: {fileID: 0}
   historia: {fileID: 0}
   selectorPalo: {fileID: 0}
+  paloMano: {fileID: 0}
   guiaVisual: {fileID: 2053998786}
   tenis: {fileID: 2053998789}
   boxeo: {fileID: 2053998792}
@@ -2038,6 +2040,7 @@ MonoBehaviour:
   espacio: {fileID: 2053998784}
   partida: {fileID: 1721968564}
   selectorPalo: {fileID: 0}
+  paloMano: {fileID: 0}
   guiaVisual: {fileID: 2053998786}
   menuUI: {fileID: 2053998787}
   tenis: {fileID: 2053998789}
@@ -2065,15 +2068,20 @@ MonoBehaviour:
   espacio: {fileID: 2053998784}
   partida: {fileID: 1721968564}
   pintorMesh: {fileID: 2053998797}
-  breakoutEntorno: {fileID: 0}
-  materialFondoBreakout: {fileID: 2100000, guid: c7a1d53e8f2b4c969b4e0d81a2f65c29, type: 2}
+  breakoutEntorno: {fileID: 2053998798}
+  escenarioExteriorPersonalizado: {fileID: 6188218289175953253, guid: c5d872f8155fab647ab595810a19a71e, type: 3}
   raquetaPrefab: {fileID: 7008822152853116483, guid: 85180ffe58a190345b9b5150dbd0fc63, type: 3}
   lanzapelotasPrefab: {fileID: 127219786406774038, guid: a4b33f95df55e734890246d18eb50b4e, type: 3}
   dianaPrefab: {fileID: 5590994972521571210, guid: 02d983e1899ccb2438680caf9d07c789, type: 3}
+  dianaDoradaPrefab: {fileID: 5017414445446137177, guid: 29229d99a8ee72f4e8b0ba0b9dbbd64d, type: 3}
   manoRaqueta: 1
   cantidadDianasSala: 20
-  objetivoDianasHistoria: 3
   separacionMinimaDianas: 0.65
+  duracionRonda: 120
+  puntosPorPieza: 25
+  puntosDianaNormal: 100
+  puntosDianaDorada: 350
+  tiempoRespawnDianaNormal: 2.5
   distanciaIdealLanzador: 2.5
   distanciaMinLanzador: 1.4
   distanciaMaxLanzador: 3.6
@@ -2103,6 +2111,9 @@ MonoBehaviour:
   clipGolpeRaqueta: {fileID: 0}
   clipDisparoTenis: {fileID: 0}
   clipAciertoDiana: {fileID: 0}
+  clipAciertoDianaDorada: {fileID: 0}
+  clipRoturaPieza: {fileID: 0}
+  clipFinRonda: {fileID: 0}
   clipGolpeSaco: {fileID: 0}
   clipKnockoutPvp: {fileID: 0}
 --- !u!114 &2053998792
@@ -2218,6 +2229,30 @@ MonoBehaviour:
   materialOclusion: {fileID: 2100000, guid: 7208f0a5e0dc98f4286147ba336db229, type: 2}
   materialPintado: {fileID: 2100000, guid: c8e42d1a5f7b4093a2d61e94c3b75f81, type: 2}
   anchoCaminoDefecto: 0.16
+--- !u!114 &2053998798
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2053998781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2ed4dfde36e4ba5418994312c45fb599, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BreakoutEntornoMRUK
+  espacio: {fileID: 2053998784}
+  effectMesh: {fileID: 494411524}
+  pintorMesh: {fileID: 2053998797}
+  roomColliders: {fileID: 2053998782}
+  tamanoCeldaPared: 0.38
+  tamanoCeldaTecho: 0.45
+  dianaDoradaPrefab: {fileID: 5017414445446137177, guid: 29229d99a8ee72f4e8b0ba0b9dbbd64d, type: 3}
+  cantidadDianasDoradas: 8
+  distanciaMinDetrasSuperficie: 0.7
+  distanciaMaxDetrasSuperficie: 1.35
+  tiempoRespawnDianaDorada: 4.5
+  escenarioExteriorPersonalizado: {fileID: 6188218289175953253, guid: c5d872f8155fab647ab595810a19a71e, type: 3}
 --- !u!1001 &2250554843896931792
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2274,6 +2309,10 @@ PrefabInstance:
       propertyPath: cartel
       value: 
       objectReference: {fileID: 0}
+    - target: {fileID: 1841121937007371036, guid: ebfcbd1ddd1a25748b6a57cc29f12497, type: 3}
+      propertyPath: paloMano
+      value: 
+      objectReference: {fileID: 9189133873675864738}
     - target: {fileID: 1841121937007371036, guid: ebfcbd1ddd1a25748b6a57cc29f12497, type: 3}
       propertyPath: pintorMesh
       value: 
@@ -2428,6 +2467,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8895681982505347813, guid: 6e71335f78a8f6445b8bf41dccf01db4, type: 3}
   m_PrefabInstance: {fileID: 9189133873675864736}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &9189133873675864738 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7744112233445566779, guid: 6e71335f78a8f6445b8bf41dccf01db4, type: 3}
+  m_PrefabInstance: {fileID: 9189133873675864736}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7c3e914b52d4f889e1a6c30d84b52f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PaloMano
 --- !u!114 &9189133873675864739 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7744112233445566778, guid: 6e71335f78a8f6445b8bf41dccf01db4, type: 3}

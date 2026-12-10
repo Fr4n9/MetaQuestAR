@@ -19,12 +19,12 @@ public class TenisManager : MonoBehaviour
     public Partida partida;
     public PintorMeshMRUK pintorMesh;
     public BreakoutEntornoMRUK breakoutEntorno;
-    public Material materialFondoBreakout;
-    [Tooltip("Opcional: asigna aquí (o en BreakoutEntornoMRUK) tu propio Prefab o GameObject de escena para sustituir el escenario exterior por defecto.")]
+    [Tooltip("Prefab SalaEntrenamientoTenis.prefab (o GameObject de escena) usado como escenario detrás de paredes y techo.")]
     public GameObject escenarioExteriorPersonalizado;
     public GameObject raquetaPrefab;
     public GameObject lanzapelotasPrefab;
     public GameObject dianaPrefab;
+    public GameObject dianaDoradaPrefab;
 
     [Header("Mano de la raqueta")]
     public Handedness manoRaqueta = Handedness.Right;
@@ -135,8 +135,8 @@ public class TenisManager : MonoBehaviour
 
         if (breakoutEntorno)
         {
-            if (materialFondoBreakout && !breakoutEntorno.materialFondoExterior)
-                breakoutEntorno.materialFondoExterior = materialFondoBreakout;
+            if (dianaDoradaPrefab && !breakoutEntorno.dianaDoradaPrefab)
+                breakoutEntorno.dianaDoradaPrefab = dianaDoradaPrefab;
             if (escenarioExteriorPersonalizado && !breakoutEntorno.escenarioExteriorPersonalizado)
                 breakoutEntorno.escenarioExteriorPersonalizado = escenarioExteriorPersonalizado;
 
