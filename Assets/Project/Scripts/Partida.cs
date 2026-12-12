@@ -2,62 +2,70 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 
+/// <summary>
+/// Gestiona el estado de la partida actual: golpes, colocación de hoyo/bola,
+/// detección de hoyo, parada de la bola y transición entre niveles.
+/// </summary>
 public class Partida : MonoBehaviour
 {
+    private const string TagBola = "Ball";
+    private const float ElevacionHoyo = 0.02f;
+    private const float VelocidadVerticalMaximaParada = 0.02f;
+    private const float VelocidadLinealCuadradaParada = 0.0009f;
+    private const float VelocidadAngularCuadradaParada = 0.09f;
+    private const float TiempoParaDormirBola = 0.25f;
+
+    [Header("Referencias")]
     public Rigidbody bola;
     public TextMeshPro cartel;
+    public CargadorNiveles cargador;
+
+    [Header("Configuración")]
     public float pausaEntreNiveles = 2.5f;
 
-    Vector3 _salida;
-    int _golpes;
-    int _nivel = 1;
-    bool _reset;
-    bool _enTransicion;
-    float _tiempoLenta;
-
-    public CargadorNiveles cargador;
     public bool EnTransicion => _enTransicion;
 
-    void Awake()
-    {
-        if (bola) bola.isKinematic = true;
-    }
+    private Vector3 _salida;
+    private int _golpes;
+    private int _nivel = 1;
+    private bool _reset;
+    private bool _enTransicion;
+    private float _tiempoLenta;
 
-    public void Colocar(Vector3 salida, Pose hoyo, int nivel)
+    private void Awake()
     {
-        StopAllCoroutines();
-        _enTransicion = false;
-        _salida = salida;
-        _nivel = nivel;
-        _golpes = 0;
-        transform.SetPositionAndRotation(hoyo.position + Vector3.up * 0.02f, hoyo.rotation);
         if (bola)
-            bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
-        _reset = true;
-        _tiempoLenta = 0f;
-        Refrescar();
+            bola.isKinematic = true;
     }
 
-
-    public void SumarGolpe()
+    private void FixedUpdate()
     {
-        if (_enTransicion) return;
-        _golpes++;
-        _tiempoLenta = 0f;
-        Refrescar();
+        if (!bola)
+            return;
+
+        if (_reset)
+        {
+            AplicarResetBola();
+            return;
+        }
+
+        if (bola.isKinematic || bola.IsSleeping())
+            return;
+
+        ComprobarParadaBola();
     }
 
-
-    void OnTriggerEnter(Collider otro)
+    private void OnTriggerEnter(Collider otro)
     {
-        if (_enTransicion || _reset) return;
-        if (!otro.CompareTag("Ball")) return;
+        if (_enTransicion || _reset)
+            return;
+        if (!otro.CompareTag(TagBola))
+            return;
 
         _enTransicion = true;
         if (bola)
         {
-            bola.linearVelocity = Vector3.zero;
-            bola.angularVelocity = Vector3.zero;
+            DetenerVelocidadesBola();
             bola.isKinematic = true;
         }
 
@@ -67,56 +75,92 @@ public class Partida : MonoBehaviour
         StartCoroutine(PasarAlSiguienteNivel());
     }
 
-    IEnumerator PasarAlSiguienteNivel()
+    /// <summary>Coloca el hoyo y la bola para iniciar el nivel indicado.</summary>
+    public void Colocar(Vector3 salida, Pose hoyo, int nivel)
     {
-        yield return new WaitForSeconds(pausaEntreNiveles);
-        if (cargador) cargador.Siguiente();
-        else _enTransicion = false;
+        StopAllCoroutines();
+        _enTransicion = false;
+        _salida = salida;
+        _nivel = nivel;
+        _golpes = 0;
+
+        transform.SetPositionAndRotation(hoyo.position + Vector3.up * ElevacionHoyo, hoyo.rotation);
+        if (bola)
+            bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
+
+        _reset = true;
+        _tiempoLenta = 0f;
+        Refrescar();
     }
 
-    void FixedUpdate()
+    /// <summary>Incrementa el contador de golpes si no hay una transición de nivel en curso.</summary>
+    public void SumarGolpe()
     {
-        if (!bola) return;
+        if (_enTransicion)
+            return;
 
-        if (_reset)
+        _golpes++;
+        _tiempoLenta = 0f;
+        Refrescar();
+    }
+
+    private IEnumerator PasarAlSiguienteNivel()
+    {
+        yield return new WaitForSeconds(pausaEntreNiveles);
+
+        if (cargador)
+            cargador.Siguiente();
+        else
+            _enTransicion = false;
+    }
+
+    private void AplicarResetBola()
+    {
+        _reset = false;
+
+        RigidbodyInterpolation interpolacionPrevia = bola.interpolation;
+        bola.interpolation = RigidbodyInterpolation.None;
+        bola.isKinematic = false;
+        bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
+        bola.position = _salida;
+        bola.rotation = Quaternion.identity;
+        DetenerVelocidadesBola();
+        Physics.SyncTransforms();
+        bola.Sleep();
+        bola.interpolation = interpolacionPrevia;
+    }
+
+    private void ComprobarParadaBola()
+    {
+        Vector3 vel = bola.linearVelocity;
+        bool casiQuieta = Mathf.Abs(vel.y) < VelocidadVerticalMaximaParada
+            && vel.sqrMagnitude < VelocidadLinealCuadradaParada
+            && bola.angularVelocity.sqrMagnitude < VelocidadAngularCuadradaParada;
+
+        if (!casiQuieta)
         {
-            _reset = false;
-            var interp = bola.interpolation;
-            bola.interpolation = RigidbodyInterpolation.None;
-            bola.isKinematic = false;
-            bola.transform.SetPositionAndRotation(_salida, Quaternion.identity);
-            bola.position = _salida;
-            bola.rotation = Quaternion.identity;
-            bola.linearVelocity = Vector3.zero;
-            bola.angularVelocity = Vector3.zero;
-            Physics.SyncTransforms();
-            bola.Sleep();
-            bola.interpolation = interp;
+            _tiempoLenta = 0f;
             return;
         }
 
-        if (bola.isKinematic || bola.IsSleeping()) return;
-
-        Vector3 vel = bola.linearVelocity;
-        if (Mathf.Abs(vel.y) < 0.02f && vel.sqrMagnitude < 0.0009f && bola.angularVelocity.sqrMagnitude < 0.09f)
+        _tiempoLenta += Time.fixedDeltaTime;
+        if (_tiempoLenta >= TiempoParaDormirBola)
         {
-            _tiempoLenta += Time.fixedDeltaTime;
-            if (_tiempoLenta >= 0.25f)
-            {
-                bola.linearVelocity = Vector3.zero;
-                bola.angularVelocity = Vector3.zero;
-                bola.Sleep();
-                _tiempoLenta = 0f;
-            }
-        }
-        else
-        {
+            DetenerVelocidadesBola();
+            bola.Sleep();
             _tiempoLenta = 0f;
         }
     }
 
-    void Refrescar()
+    private void DetenerVelocidadesBola()
     {
-        if (cartel) cartel.text = $"Golpes: {_golpes}\nNivel: {_nivel}";
+        bola.linearVelocity = Vector3.zero;
+        bola.angularVelocity = Vector3.zero;
+    }
+
+    private void Refrescar()
+    {
+        if (cartel)
+            cartel.text = $"Golpes: {_golpes}\nNivel: {_nivel}";
     }
 }

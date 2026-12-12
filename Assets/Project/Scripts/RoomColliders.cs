@@ -1,65 +1,74 @@
 using Meta.XR.MRUtilityKit;
 using UnityEngine;
 
+/// <summary>
+/// Genera colliders físicos para suelos, paredes y muebles detectados por MRUK.
+/// </summary>
 public class RoomColliders : MonoBehaviour
 {
+    private const float GrosorSuelo = 0.04f;
+    private const float GrosorPared = 0.08f;
+    private const float GrosorPlanoMueble = 0.05f;
+    private const float UmbralEjeHorizontalCuadrado = 0.001f;
+
+    private static readonly MRUKAnchor.SceneLabels EtiquetasMuebles =
+        MRUKAnchor.SceneLabels.TABLE | MRUKAnchor.SceneLabels.COUCH |
+        MRUKAnchor.SceneLabels.BED | MRUKAnchor.SceneLabels.STORAGE |
+        MRUKAnchor.SceneLabels.OTHER;
+
+    [Header("Materiales físicos")]
     public PhysicsMaterial suelo;
     public PhysicsMaterial mueble;
 
-    void Start()
+    private void Start()
     {
         MRUK.Instance.RegisterSceneLoadedCallback(AlCargar);
     }
 
-    void AlCargar()
+    private void AlCargar()
     {
-        foreach (var sala in MRUK.Instance.Rooms)
-            Crear(sala);
+        foreach (MRUKRoom sala in MRUK.Instance.Rooms)
+            CrearCollidersSala(sala);
     }
 
-    void Crear(MRUKRoom sala)
+    private void CrearCollidersSala(MRUKRoom sala)
     {
-        foreach (var ancla in sala.Anchors)
+        foreach (MRUKAnchor ancla in sala.Anchors)
         {
-            if (Tiene(ancla, MRUKAnchor.SceneLabels.FLOOR))
+            if (TieneEtiqueta(ancla, MRUKAnchor.SceneLabels.FLOOR))
                 CrearSuelo(ancla);
-            else if (Tiene(ancla, MRUKAnchor.SceneLabels.WALL_FACE))
+            else if (TieneEtiqueta(ancla, MRUKAnchor.SceneLabels.WALL_FACE))
                 CrearPared(ancla);
-            else if (Tiene(ancla, MRUKAnchor.SceneLabels.TABLE)
-                  || Tiene(ancla, MRUKAnchor.SceneLabels.COUCH)
-                  || Tiene(ancla, MRUKAnchor.SceneLabels.BED)
-                  || Tiene(ancla, MRUKAnchor.SceneLabels.STORAGE)
-                  || Tiene(ancla, MRUKAnchor.SceneLabels.OTHER))
+            else if (TieneEtiqueta(ancla, EtiquetasMuebles))
                 CrearCaja(ancla, mueble);
         }
     }
 
-    void CrearSuelo(MRUKAnchor ancla)
+    private void CrearSuelo(MRUKAnchor ancla)
     {
-        if (!ancla.PlaneRect.HasValue) return;
+        if (!ancla.PlaneRect.HasValue)
+            return;
 
-        var rect = ancla.PlaneRect.Value;
+        Rect rect = ancla.PlaneRect.Value;
         Vector3 centroMundo = ancla.transform.TransformPoint(new Vector3(rect.center.x, rect.center.y, 0f));
 
         Vector3 ejeX = Vector3.ProjectOnPlane(ancla.transform.right, Vector3.up);
-        if (ejeX.sqrMagnitude < 0.001f) ejeX = Vector3.right;
-        else ejeX.Normalize();
+        ejeX = ejeX.sqrMagnitude < UmbralEjeHorizontalCuadrado ? Vector3.right : ejeX.normalized;
         Vector3 ejeZ = Vector3.Cross(ejeX, Vector3.up).normalized;
 
-        const float grosor = 0.04f;
         var go = new GameObject("ColliderSuelo");
         go.transform.SetParent(ancla.transform, true);
         go.transform.SetPositionAndRotation(
-            centroMundo - Vector3.up * (grosor * 0.5f),
+            centroMundo - Vector3.up * (GrosorSuelo * 0.5f),
             Quaternion.LookRotation(ejeZ, Vector3.up));
         go.transform.localScale = Vector3.one;
 
-        var caja = go.AddComponent<BoxCollider>();
-        caja.size = new Vector3(rect.width, grosor, rect.height);
+        BoxCollider caja = go.AddComponent<BoxCollider>();
+        caja.size = new Vector3(rect.width, GrosorSuelo, rect.height);
         caja.material = suelo;
     }
 
-    void CrearPared(MRUKAnchor ancla)
+    private void CrearPared(MRUKAnchor ancla)
     {
         if (ancla.VolumeBounds.HasValue)
         {
@@ -67,51 +76,61 @@ public class RoomColliders : MonoBehaviour
             return;
         }
 
-        if (!ancla.PlaneRect.HasValue) return;
+        if (!ancla.PlaneRect.HasValue)
+            return;
 
-        var rect = ancla.PlaneRect.Value;
-        var go = new GameObject("ColliderPared");
-        go.transform.SetParent(ancla.transform, false);
-        go.transform.localPosition = new Vector3(rect.center.x, rect.center.y, 0f);
-
-        var caja = go.AddComponent<BoxCollider>();
-        caja.size = new Vector3(rect.width, rect.height, 0.08f);
-        caja.material = mueble;
+        Rect rect = ancla.PlaneRect.Value;
+        CrearColliderLocal(
+            ancla,
+            "ColliderPared",
+            new Vector3(rect.center.x, rect.center.y, 0f),
+            new Vector3(rect.width, rect.height, GrosorPared),
+            mueble);
     }
 
-    void CrearCaja(MRUKAnchor ancla, PhysicsMaterial material)
+    private void CrearCaja(MRUKAnchor ancla, PhysicsMaterial material)
     {
+        string nombre = "Collider" + ancla.Label;
+
         if (ancla.VolumeBounds.HasValue)
         {
-            var volumen = ancla.VolumeBounds.Value;
-            var go = new GameObject("Collider" + ancla.Label);
-            go.transform.SetParent(ancla.transform, false);
-            go.transform.localPosition = volumen.center;
-            go.transform.localRotation = Quaternion.identity;
-            go.transform.localScale = Vector3.one;
-
-            var caja = go.AddComponent<BoxCollider>();
-            caja.size = volumen.size;
-            caja.material = material;
+            Bounds volumen = ancla.VolumeBounds.Value;
+            CrearColliderLocal(ancla, nombre, volumen.center, volumen.size, material);
             return;
         }
 
-        if (!ancla.PlaneRect.HasValue) return;
+        if (!ancla.PlaneRect.HasValue)
+            return;
 
-        var rect = ancla.PlaneRect.Value;
-        var plano = new GameObject("Collider" + ancla.Label);
-        plano.transform.SetParent(ancla.transform, false);
-        plano.transform.localPosition = new Vector3(rect.center.x, rect.center.y, 0f);
-        plano.transform.localRotation = Quaternion.identity;
-        plano.transform.localScale = Vector3.one;
-
-        var cajaPlano = plano.AddComponent<BoxCollider>();
-        cajaPlano.size = new Vector3(rect.width, rect.height, 0.05f);
-        cajaPlano.material = material;
+        Rect rect = ancla.PlaneRect.Value;
+        CrearColliderLocal(
+            ancla,
+            nombre,
+            new Vector3(rect.center.x, rect.center.y, 0f),
+            new Vector3(rect.width, rect.height, GrosorPlanoMueble),
+            material);
     }
 
-    static bool Tiene(MRUKAnchor ancla, MRUKAnchor.SceneLabels etiqueta)
+    private static void CrearColliderLocal(
+        MRUKAnchor ancla,
+        string nombre,
+        Vector3 posicionLocal,
+        Vector3 tamano,
+        PhysicsMaterial material)
     {
-        return (ancla.Label & etiqueta) != 0;
+        var go = new GameObject(nombre);
+        go.transform.SetParent(ancla.transform, false);
+        go.transform.localPosition = posicionLocal;
+        go.transform.localRotation = Quaternion.identity;
+        go.transform.localScale = Vector3.one;
+
+        BoxCollider caja = go.AddComponent<BoxCollider>();
+        caja.size = tamano;
+        caja.material = material;
+    }
+
+    private static bool TieneEtiqueta(MRUKAnchor ancla, MRUKAnchor.SceneLabels etiquetas)
+    {
+        return (ancla.Label & etiquetas) != 0;
     }
 }
