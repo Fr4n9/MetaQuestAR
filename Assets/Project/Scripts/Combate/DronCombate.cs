@@ -200,7 +200,7 @@ public class DronCombate : MonoBehaviour, IGolpeableBoxeo
         AsegurarReferencias();
         _estado = EstadoDron.Devuelto;
         _tiempoDevuelto = 0f;
-        _proximoImpactoPermitido = Time.time + 0.04f;
+        _proximoImpactoPermitido = 0f;
         _rebotesEntorno = 0;
         _rebotesParedMueble = 0;
 

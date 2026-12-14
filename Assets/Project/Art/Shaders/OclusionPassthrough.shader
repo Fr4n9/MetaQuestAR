@@ -32,10 +32,18 @@ Shader "Project/OclusionPassthrough"
             float _HoyoRecorteSuelo;
             float4 _HoyoPosRadio;
 
+            // Uniforms globales actualizados por ModificadorMeshMRUK para que mallas planas (ej. GLOBAL_MESH sin deformar)
+            // no ocluyan por Z-buffer los cráteres realmente hundidos en WALL_FACE / muebles durante Defensa MR (PvP)
+            float _CrateresActivos;
+            float _CrateresCount;
+            float4 _CrateresPosRadio[24];
+            float4 _CrateresNormal[24];
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -44,6 +52,7 @@ Shader "Project/OclusionPassthrough"
                 float4 positionHCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
+                half4 color : TEXCOORD2;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -56,6 +65,7 @@ Shader "Project/OclusionPassthrough"
                 output.positionHCS = posInputs.positionCS;
                 output.positionWS = posInputs.positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.color = (half4)input.color;
                 return output;
             }
 
@@ -73,6 +83,34 @@ Shader "Project/OclusionPassthrough"
                         float dHoyo = length(input.positionWS.xz - _HoyoPosRadio.xz);
                         if (dHoyo < radio)
                             discard;
+                    }
+                }
+
+                // Si esta malla NO tiene vértices deformados de cráter (color.a == 0, ej. GLOBAL_MESH plano),
+                // descartar los píxeles que caen por delante del disco del cráter para nunca tapar el hundimiento 3D real.
+                if (_CrateresActivos > 0.5 && _CrateresCount > 0.5 && input.color.a < 0.02h)
+                {
+                    int craterCount = min((int)(_CrateresCount + 0.5), 24);
+                    for (int i = 0; i < 24; i++)
+                    {
+                        if (i >= craterCount) break;
+                        float4 posRadio = _CrateresPosRadio[i];
+                        float radio = posRadio.w;
+                        if (radio <= 0.001) continue;
+
+                        float3 cNorm = _CrateresNormal[i].xyz;
+                        float cLenSq = dot(cNorm, cNorm);
+                        if (cLenSq < 1e-6) continue;
+                        cNorm *= rsqrt(cLenSq);
+
+                        float3 delta = input.positionWS - posRadio.xyz;
+                        float distPlano = dot(delta, cNorm);
+                        if (distPlano > -0.04 && distPlano < 0.12)
+                        {
+                            float3 deltaPlano = delta - cNorm * distPlano;
+                            if (dot(deltaPlano, deltaPlano) < radio * radio)
+                                discard;
+                        }
                     }
                 }
 

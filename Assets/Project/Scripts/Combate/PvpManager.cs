@@ -163,6 +163,9 @@ public class PvpManager : MonoBehaviour
         ReiniciarEstadisticas();
         RefrescarPosesOrigen();
 
+        if (roomColliders)
+            roomColliders.EstablecerCollidersParedesActivos(true);
+
         if (guantesCombate)
             guantesCombate.ActivarPara(null, guantePrefab, !_enPausa);
 

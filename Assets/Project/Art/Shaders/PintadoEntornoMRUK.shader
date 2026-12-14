@@ -62,6 +62,9 @@ Shader "Project/PintadoEntornoMRUK"
             float4 _DianasNormalEstado[24];
 
             float _CrateresActivos;
+            float _CrateresCount;
+            float4 _CrateresPosRadio[24];
+            float4 _CrateresNormal[24];
 
             struct Attributes
             {
@@ -260,15 +263,67 @@ Shader "Project/PintadoEntornoMRUK"
                     }
                 }
 
-                // 4. Cráteres/daño grabados directamente en los vértices (mesh.colors32) de la EffectMesh
-                if (_CrateresActivos > 0.5 && input.color.a > 0.001h)
+                // 4. Cráteres/daño grabados directamente en los vértices (deformación 3D + mesh.colors32) de la EffectMesh
+                if (_CrateresActivos > 0.5 && input.color.a > 0.005h)
                 {
-                    // Sombreado direccional por normal deformada para resaltar la concavidad 3D sin apagar el borde cian
+                    // Sombreado direccional con la normal 3D deformada nWS para resaltar el hundimiento cóncavo real
                     float3 luzDir = normalize(float3(0.35, 0.85, 0.40));
-                    half sombreado = (half)(0.75 + 0.35 * saturate(dot(nWS, luzDir) * 0.5 + 0.5));
-                    half3 rgbCrater = saturate(input.color.rgb * sombreado);
-                    half alphaCrater = saturate(input.color.a * 1.15h);
-                    outColor = MezclarEncima(outColor, half4(rgbCrater, alphaCrater));
+                    half sombreado = (half)(0.62 + 0.48 * saturate(dot(nWS, luzDir) * 0.5 + 0.5));
+                    half4 capaCrater = half4(saturate(input.color.rgb * sombreado), saturate(input.color.a));
+
+                    // Refuerzo por píxel sobre la malla ya deformada para obtener bordes nítidos, núcleo oscuro y grietas radiales
+                    if (_CrateresCount > 0.5)
+                    {
+                        int craterCount = min((int)(_CrateresCount + 0.5), 24);
+                        for (int i = 0; i < 24; i++)
+                        {
+                            if (i >= craterCount) break;
+                            float4 posRadio = _CrateresPosRadio[i];
+                            float radio = max(posRadio.w, 0.02);
+
+                            float3 cNorm = _CrateresNormal[i].xyz;
+                            float cLenSq = dot(cNorm, cNorm);
+                            if (cLenSq < 1e-6) continue;
+                            cNorm *= rsqrt(cLenSq);
+
+                            float3 delta = input.positionWS - posRadio.xyz;
+                            float distPlano = dot(delta, cNorm);
+                            if (distPlano < -0.18 || distPlano > 0.12) continue;
+
+                            float3 deltaPlano = delta - cNorm * distPlano;
+                            float distRadial = length(deltaPlano);
+                            if (distRadial > radio) continue;
+
+                            float r = distRadial / radio;
+
+                            // Coordenadas locales en el plano del cráter para patrón determinista de grietas radiales
+                            float3 refUp = abs(cNorm.y) > 0.9 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
+                            float3 tangX = normalize(cross(refUp, cNorm));
+                            float3 tangY = cross(cNorm, tangX);
+                            float ang = atan2(dot(deltaPlano, tangY), dot(deltaPlano, tangX));
+                            float grietas = pow(abs(sin(ang * 7.0 + r * 5.0 + posRadio.x * 11.0)), 6.0);
+                            float mascaraGrieta = grietas * smoothstep(0.18, 0.55, r) * (1.0 - smoothstep(0.78, 0.98, r));
+
+                            // Profundidad real medida en el plano normal para enfatizar el cuenco 3D
+                            float hundimientoNorm = saturate(-distPlano / max(_CrateresNormal[i].w, 0.02));
+                            half3 colNucleo = lerp(half3(0.02h, 0.03h, 0.05h), half3(0.10h, 0.13h, 0.17h), (half)(1.0 - hundimientoNorm * 0.75)) * sombreado;
+                            half3 colAnillo = half3(0.15h, 0.92h, 1.00h);
+                            half3 colChispa = half3(1.00h, 0.58h, 0.14h);
+
+                            float anillo = smoothstep(0.60, 0.76, r) * (1.0 - smoothstep(0.84, 0.98, r));
+                            float nucleo = 1.0 - smoothstep(0.58, 0.78, r);
+
+                            half3 colDet = colNucleo;
+                            colDet = lerp(colDet, colChispa, (half)(mascaraGrieta * 0.55));
+                            colDet = lerp(colDet, colAnillo, (half)saturate(anillo * 1.15));
+
+                            half alphaDet = (half)saturate(max(nucleo * 0.96, max(anillo * 0.95, mascaraGrieta * 0.75)));
+                            alphaDet *= (half)(1.0 - smoothstep(0.90, 1.0, r));
+                            capaCrater = MezclarEncima(capaCrater, half4(colDet, alphaDet));
+                        }
+                    }
+
+                    outColor = MezclarEncima(outColor, capaCrater);
                 }
 
                 clip(outColor.a - 0.001h);

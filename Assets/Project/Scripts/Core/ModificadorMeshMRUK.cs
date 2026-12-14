@@ -50,7 +50,12 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
     public event Action<MRUKAnchor, bool, Vector3, Vector3> OnImpactoPelotaEnMalla;
 
+    public const int MaxCrateresShader = 24;
+
     static readonly int IdCrateresActivos = Shader.PropertyToID("_CrateresActivos");
+    static readonly int IdCrateresCount = Shader.PropertyToID("_CrateresCount");
+    static readonly int IdCrateresPosRadio = Shader.PropertyToID("_CrateresPosRadio");
+    static readonly int IdCrateresNormal = Shader.PropertyToID("_CrateresNormal");
 
     class EntradaMallaEditable
     {
@@ -101,6 +106,10 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
     bool _breakoutCollidersActivos;
     bool _hayCrateresActivos;
+    int _crateresCount;
+    int _crateresCursor;
+    readonly Vector4[] _bufferCrateresPosRadio = new Vector4[MaxCrateresShader];
+    readonly Vector4[] _bufferCrateresNormal = new Vector4[MaxCrateresShader];
     bool _hoyoSueloActivo;
     Vector3 _centroHoyoSuelo;
     float _radioHoyoSuelo;
@@ -111,14 +120,12 @@ public class ModificadorMeshMRUK : MonoBehaviour
     void Awake()
     {
         ResolverReferencias();
-        _hayCrateresActivos = false;
-        Shader.SetGlobalFloat(IdCrateresActivos, 0f);
+        LimpiarUniformsCrateres();
     }
 
     void OnDisable()
     {
-        _hayCrateresActivos = false;
-        Shader.SetGlobalFloat(IdCrateresActivos, 0f);
+        LimpiarUniformsCrateres();
     }
 
     void Start()
@@ -140,8 +147,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
     void OnDestroy()
     {
-        _hayCrateresActivos = false;
-        Shader.SetGlobalFloat(IdCrateresActivos, 0f);
+        LimpiarUniformsCrateres();
         DesuscribirEventosSala();
         foreach (var kvp in _entradas)
         {
@@ -428,7 +434,6 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
         Vector3 normal = normalMundo.sqrMagnitude > 1e-5f ? normalMundo.normalized : Vector3.up;
         float radio = Mathf.Max(0.14f, radioMundo);
-        float radioSq = radio * radio;
         float radioZonaRefino = radio * 1.45f;
         float maxDistPlano = Mathf.Max(0.24f, radio * 0.85f);
         float prof = Mathf.Clamp(profundidadMundo, 0.01f, 0.14f);
@@ -436,6 +441,8 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
         int totalVerticesAfectados = 0;
         bool deformoSemantica = false;
+        Vector3 puntoSuperficieFinal = puntoMundo;
+        bool tienePuntoSuperficie = false;
 
         // 1. Primero procesar mallas semánticas (paredes, techo, suelo, muebles) con refinamiento local 3D
         foreach (var kvp in _entradas)
@@ -446,17 +453,17 @@ public class ModificadorMeshMRUK : MonoBehaviour
             if (e.meshRenderer)
             {
                 Bounds b = e.meshRenderer.bounds;
-                b.Expand(radioZonaRefino + 0.15f);
+                b.Expand(radioZonaRefino + 0.25f);
                 if (!b.Contains(puntoMundo)) continue;
             }
 
             Transform tr = e.effectMeshGO.transform;
-            if (!MallaCercaDeImpacto(tr, e, puntoMundo, normal, radioZonaRefino, maxDistPlano))
+            if (!MallaCercaDeImpacto(tr, e, puntoMundo, normal, radioZonaRefino, maxDistPlano, out Vector3 puntoProyectado))
                 continue;
 
             AsegurarBuffersCrater(e);
 
-            // Refinar localmente solo alrededor del impacto para un cuenco 3D real y bien definido
+            // Refinar localmente solo alrededor del impacto proyectado sobre la malla real
             SubdividirLocalmenteEnEsfera3D(
                 tr,
                 e.craterVertsBase,
@@ -465,13 +472,13 @@ public class ModificadorMeshMRUK : MonoBehaviour
                 e.craterUvs,
                 e.craterColors,
                 e.craterTris,
-                puntoMundo,
+                puntoProyectado,
                 radioZonaRefino,
                 maxAristaLocal: 0.085f,
-                maxPasadas: 3,
+                maxPasadas: 4,
                 maxTriangulosTotales: e.triangulosBaseCount + 900);
 
-            int afectadosAqui = DeformarYPintarListaCrater(tr, e, puntoMundo, normal, radio, maxDistPlano, prof, maxProfAcum);
+            int afectadosAqui = DeformarYPintarListaCrater(tr, e, puntoProyectado, normal, radio, maxDistPlano, prof, maxProfAcum);
             if (afectadosAqui <= 0) continue;
 
             e.meshEditable.Clear();
@@ -489,6 +496,11 @@ public class ModificadorMeshMRUK : MonoBehaviour
             e.topologiaPersonalizada = true;
             deformoSemantica = true;
             totalVerticesAfectados += afectadosAqui;
+            if (!tienePuntoSuperficie)
+            {
+                puntoSuperficieFinal = puntoProyectado;
+                tienePuntoSuperficie = true;
+            }
         }
 
         // 2. Gestionar GLOBAL_MESH para que su OclusionPassthrough no tape el cuenco hundido
@@ -500,7 +512,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
             if (e.meshRenderer)
             {
                 Bounds b = e.meshRenderer.bounds;
-                b.Expand(radioZonaRefino + 0.15f);
+                b.Expand(radioZonaRefino + 0.25f);
                 if (!b.Contains(puntoMundo)) continue;
             }
 
@@ -508,7 +520,10 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
             if (deformoSemantica)
             {
-                // Abrir ventana en GLOBAL_MESH justo sobre el cráter para que el Z-buffer no ocluya el hundimiento real
+                if (e.topologiaPersonalizada) continue;
+
+                // Abrir ventana en GLOBAL_MESH sobre triángulos pequeños dentro del cráter
+                // (los triángulos grandes de GLOBAL_MESH quedan descartados por píxel en OclusionPassthrough.shader)
                 float radioCorteSq = (radio * 1.12f) * (radio * 1.12f);
                 int numTris = e.triangulosBaseCount;
                 int eliminadosAqui = 0;
@@ -517,7 +532,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
                 {
                     if (!e.triActivo[t]) continue;
                     Vector3 cMundo = tr.TransformPoint(e.centroidesTriLocal[t]);
-                    Vector3 delta = cMundo - puntoMundo;
+                    Vector3 delta = cMundo - puntoSuperficieFinal;
                     float distPlano = Mathf.Abs(Vector3.Dot(delta, normal));
                     if (distPlano > maxDistPlano) continue;
 
@@ -538,46 +553,91 @@ public class ModificadorMeshMRUK : MonoBehaviour
             }
             else
             {
-                // Sin superficie semántica en esta zona: deformar y pintar directamente GLOBAL_MESH
-                int vCount = e.verticesBase.Length;
-                int afectadosAqui = 0;
-                for (int v = 0; v < vCount; v++)
-                {
-                    Vector3 posBaseMundo = tr.TransformPoint(e.verticesBase[v]);
-                    Vector3 delta = posBaseMundo - puntoMundo;
-                    float distPlano = Mathf.Abs(Vector3.Dot(delta, normal));
-                    if (distPlano > maxDistPlano) continue;
+                // Sin superficie semántica en esta zona: refinar localmente y deformar GLOBAL_MESH directamente
+                if (!MallaCercaDeImpacto(tr, e, puntoMundo, normal, radioZonaRefino, maxDistPlano, out Vector3 puntoProyectado))
+                    continue;
 
-                    Vector3 deltaPlano = delta - normal * Vector3.Dot(delta, normal);
-                    float distSq = deltaPlano.sqrMagnitude;
-                    if (distSq > radioSq) continue;
+                AsegurarBuffersCrater(e);
 
-                    float u = Mathf.Sqrt(distSq) / radio;
-                    AplicarDeformacionYColorEnArrays(tr, e.verticesBase, e.verticesTrabajo, e.colorsTrabajo, v, u, normal, prof, maxProfAcum);
-                    afectadosAqui++;
-                }
+                SubdividirLocalmenteEnEsfera3D(
+                    tr,
+                    e.craterVertsBase,
+                    e.craterVerts,
+                    e.craterNorms,
+                    e.craterUvs,
+                    e.craterColors,
+                    e.craterTris,
+                    puntoProyectado,
+                    radioZonaRefino,
+                    maxAristaLocal: 0.095f,
+                    maxPasadas: 3,
+                    maxTriangulosTotales: e.triangulosBaseCount + 900);
 
+                int afectadosAqui = DeformarYPintarListaCrater(tr, e, puntoProyectado, normal, radio, maxDistPlano, prof, maxProfAcum);
                 if (afectadosAqui > 0)
                 {
-                    e.meshEditable.SetVertices(e.verticesTrabajo);
-                    e.meshEditable.SetColors(e.colorsTrabajo);
+                    e.meshEditable.Clear();
+                    if (e.craterVerts.Count > 65535)
+                        e.meshEditable.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                    e.meshEditable.SetVertices(e.craterVerts);
+                    e.meshEditable.SetNormals(e.craterNorms);
+                    e.meshEditable.SetUVs(0, e.craterUvs);
+                    e.meshEditable.SetColors(e.craterColors);
+                    e.meshEditable.SetTriangles(e.craterTris, 0, calculateBounds: true);
                     e.meshEditable.RecalculateNormals();
+
                     e.modificada = true;
                     e.tieneCrater = true;
+                    e.topologiaPersonalizada = true;
                     totalVerticesAfectados += afectadosAqui;
+                    if (!tienePuntoSuperficie)
+                    {
+                        puntoSuperficieFinal = puntoProyectado;
+                        tienePuntoSuperficie = true;
+                    }
                 }
             }
         }
 
         if (totalVerticesAfectados > 0)
         {
-            _hayCrateresActivos = true;
-            Shader.SetGlobalFloat(IdCrateresActivos, 1f);
+            RegistrarCraterEnShader(puntoSuperficieFinal, normal, radio, prof);
             if (pintorMesh) pintorMesh.SincronizarMaterialesEnMallas();
             return true;
         }
 
         return false;
+    }
+
+    void RegistrarCraterEnShader(Vector3 puntoSuperficie, Vector3 normal, float radio, float profundidad)
+    {
+        int idx = _crateresCursor % MaxCrateresShader;
+        _bufferCrateresPosRadio[idx] = new Vector4(puntoSuperficie.x, puntoSuperficie.y, puntoSuperficie.z, radio);
+        _bufferCrateresNormal[idx] = new Vector4(normal.x, normal.y, normal.z, profundidad);
+        _crateresCursor++;
+        _crateresCount = Mathf.Min(_crateresCount + 1, MaxCrateresShader);
+        _hayCrateresActivos = true;
+
+        Shader.SetGlobalVectorArray(IdCrateresPosRadio, _bufferCrateresPosRadio);
+        Shader.SetGlobalVectorArray(IdCrateresNormal, _bufferCrateresNormal);
+        Shader.SetGlobalFloat(IdCrateresCount, _crateresCount);
+        Shader.SetGlobalFloat(IdCrateresActivos, 1f);
+    }
+
+    void LimpiarUniformsCrateres()
+    {
+        _hayCrateresActivos = false;
+        _crateresCount = 0;
+        _crateresCursor = 0;
+        for (int i = 0; i < MaxCrateresShader; i++)
+        {
+            _bufferCrateresPosRadio[i] = Vector4.zero;
+            _bufferCrateresNormal[i] = Vector4.zero;
+        }
+        Shader.SetGlobalFloat(IdCrateresActivos, 0f);
+        Shader.SetGlobalFloat(IdCrateresCount, 0f);
+        Shader.SetGlobalVectorArray(IdCrateresPosRadio, _bufferCrateresPosRadio);
+        Shader.SetGlobalVectorArray(IdCrateresNormal, _bufferCrateresNormal);
     }
 
     static bool MallaCercaDeImpacto(
@@ -586,38 +646,110 @@ public class ModificadorMeshMRUK : MonoBehaviour
         Vector3 puntoMundo,
         Vector3 normal,
         float radioZona,
-        float maxDistPlano)
+        float maxDistPlano,
+        out Vector3 puntoProyectado)
     {
+        puntoProyectado = puntoMundo;
         float radioZonaSq = radioZona * radioZona;
-        var verts = e.craterVertsBase;
-        if (verts != null && verts.Count > 0)
+        bool encontrada = false;
+        float mejorDistSq = float.MaxValue;
+        float mejorOffsetPlano = 0f;
+
+        var vertsLista = e.craterVertsBase;
+        if (vertsLista != null && vertsLista.Count > 0)
         {
-            for (int i = 0; i < verts.Count; i++)
+            for (int i = 0; i < vertsLista.Count; i++)
             {
-                Vector3 delta = tr.TransformPoint(verts[i]) - puntoMundo;
-                if (Mathf.Abs(Vector3.Dot(delta, normal)) > maxDistPlano) continue;
-                Vector3 deltaPlano = delta - normal * Vector3.Dot(delta, normal);
-                if (deltaPlano.sqrMagnitude <= radioZonaSq) return true;
+                Vector3 vMundo = tr.TransformPoint(vertsLista[i]);
+                Vector3 delta = vMundo - puntoMundo;
+                float offPlano = Vector3.Dot(delta, normal);
+                if (Mathf.Abs(offPlano) > maxDistPlano) continue;
+
+                Vector3 deltaPlano = delta - normal * offPlano;
+                float dSq = deltaPlano.sqrMagnitude;
+                if (dSq < mejorDistSq)
+                {
+                    mejorDistSq = dSq;
+                    mejorOffsetPlano = offPlano;
+                }
+                if (dSq <= radioZonaSq * 1.4f)
+                    encontrada = true;
             }
-            return false;
+        }
+        else
+        {
+            for (int i = 0; i < e.verticesBase.Length; i++)
+            {
+                Vector3 vMundo = tr.TransformPoint(e.verticesBase[i]);
+                Vector3 delta = vMundo - puntoMundo;
+                float offPlano = Vector3.Dot(delta, normal);
+                if (Mathf.Abs(offPlano) > maxDistPlano) continue;
+
+                Vector3 deltaPlano = delta - normal * offPlano;
+                float dSq = deltaPlano.sqrMagnitude;
+                if (dSq < mejorDistSq)
+                {
+                    mejorDistSq = dSq;
+                    mejorOffsetPlano = offPlano;
+                }
+                if (dSq <= radioZonaSq * 1.5f)
+                    encontrada = true;
+            }
+
+            if (!encontrada)
+            {
+                for (int t = 0; t < e.centroidesTriLocal.Length; t++)
+                {
+                    Vector3 cMundo = tr.TransformPoint(e.centroidesTriLocal[t]);
+                    Vector3 delta = cMundo - puntoMundo;
+                    float offPlano = Vector3.Dot(delta, normal);
+                    if (Mathf.Abs(offPlano) > maxDistPlano) continue;
+
+                    Vector3 deltaPlano = delta - normal * offPlano;
+                    float dSq = deltaPlano.sqrMagnitude;
+                    if (dSq < mejorDistSq)
+                    {
+                        mejorDistSq = dSq;
+                        mejorOffsetPlano = offPlano;
+                    }
+                    if (dSq <= radioZonaSq * 2.2f)
+                        encontrada = true;
+                }
+            }
         }
 
-        // Comprobar vértices y centroides base (cubre triángulos grandes cuyo centro o arista pasa por el punto)
-        for (int i = 0; i < e.verticesBase.Length; i++)
+        // Fallback para triángulos grandes: comprobar si alguna arista pasa cerca del punto de impacto
+        if (!encontrada)
         {
-            Vector3 delta = tr.TransformPoint(e.verticesBase[i]) - puntoMundo;
-            if (Mathf.Abs(Vector3.Dot(delta, normal)) > maxDistPlano) continue;
-            Vector3 deltaPlano = delta - normal * Vector3.Dot(delta, normal);
-            if (deltaPlano.sqrMagnitude <= radioZonaSq * 1.4f) return true;
+            int[] trisArr = e.trianglesBase;
+            Vector3[] vertsArr = e.verticesBase;
+            for (int i = 0; i + 2 < trisArr.Length; i += 3)
+            {
+                Vector3 wa = tr.TransformPoint(vertsArr[trisArr[i]]);
+                Vector3 wb = tr.TransformPoint(vertsArr[trisArr[i + 1]]);
+                Vector3 wc = tr.TransformPoint(vertsArr[trisArr[i + 2]]);
+
+                float offA = Vector3.Dot(wa - puntoMundo, normal);
+                float offB = Vector3.Dot(wb - puntoMundo, normal);
+                float offC = Vector3.Dot(wc - puntoMundo, normal);
+                if (Mathf.Abs(offA) > maxDistPlano && Mathf.Abs(offB) > maxDistPlano && Mathf.Abs(offC) > maxDistPlano)
+                    continue;
+
+                if (DistanciaPuntoASegmentoSq(puntoMundo, wa, wb) <= radioZonaSq * 1.5f ||
+                    DistanciaPuntoASegmentoSq(puntoMundo, wb, wc) <= radioZonaSq * 1.5f ||
+                    DistanciaPuntoASegmentoSq(puntoMundo, wc, wa) <= radioZonaSq * 1.5f)
+                {
+                    encontrada = true;
+                    mejorOffsetPlano = (offA + offB + offC) * (1f / 3f);
+                    break;
+                }
+            }
         }
-        for (int t = 0; t < e.centroidesTriLocal.Length; t++)
-        {
-            Vector3 delta = tr.TransformPoint(e.centroidesTriLocal[t]) - puntoMundo;
-            if (Mathf.Abs(Vector3.Dot(delta, normal)) > maxDistPlano) continue;
-            Vector3 deltaPlano = delta - normal * Vector3.Dot(delta, normal);
-            if (deltaPlano.sqrMagnitude <= radioZonaSq * 1.4f) return true;
-        }
-        return false;
+
+        if (encontrada)
+            puntoProyectado = puntoMundo + normal * mejorOffsetPlano;
+
+        return encontrada;
     }
 
     static void AsegurarBuffersCrater(EntradaMallaEditable e)
@@ -698,13 +830,14 @@ public class ModificadorMeshMRUK : MonoBehaviour
             desplazamiento = profundidad * 0.22f * kRim;
         }
 
-        // Alto contraste para leerse nítido sobre passthrough real: núcleo carbón + anillo cian brillante
+        // Alto contraste para leerse nítido sobre passthrough real: núcleo carbón + anillo cian brillante.
+        // Mantener alpha > 0.08 dentro de u <= 0.96 para marcar los triángulos deformados en ambos shaders.
         Color colCentro = new Color(0.03f, 0.04f, 0.06f, 0.98f);
         Color colBorde = new Color(0.16f, 0.90f, 1.00f, 0.96f);
-        float factorBorde = Mathf.SmoothStep(0.36f, 0.74f, u);
+        float factorBorde = Mathf.SmoothStep(0.38f, 0.76f, u);
         nuevoCol = Color.Lerp(colCentro, colBorde, factorBorde);
-        float fadeExterior = 1f - Mathf.SmoothStep(0.80f, 1.0f, u);
-        nuevoCol.a *= fadeExterior;
+        float fadeExterior = 1f - Mathf.SmoothStep(0.84f, 1.0f, u);
+        nuevoCol.a = Mathf.Max(nuevoCol.a * fadeExterior, u < 0.96f ? 0.12f : 0f);
     }
 
     static void AplicarDeformacionYColorEnListas(
@@ -712,39 +845,6 @@ public class ModificadorMeshMRUK : MonoBehaviour
         List<Vector3> vertsBase,
         List<Vector3> vertsTrabajo,
         List<Color32> colorsTrabajo,
-        int idx,
-        float u,
-        Vector3 normalMundo,
-        float profundidad,
-        float maxProfundidadAcum)
-    {
-        CalcularDesplazamientoYColorCrater(u, profundidad, out float desplazamiento, out Color nuevoCol);
-
-        Vector3 offsetLocal = tr.InverseTransformVector(normalMundo * desplazamiento);
-        Vector3 candidato = vertsTrabajo[idx] + offsetLocal;
-        Vector3 desdeBase = candidato - vertsBase[idx];
-        float maxDistLocal = tr.InverseTransformVector(normalMundo * maxProfundidadAcum).magnitude;
-        if (maxDistLocal > 1e-5f && desdeBase.magnitude > maxDistLocal)
-            candidato = vertsBase[idx] + desdeBase.normalized * maxDistLocal;
-        vertsTrabajo[idx] = candidato;
-
-        Color32 actual = colorsTrabajo[idx];
-        byte nuevaA = (byte)Mathf.Clamp(Mathf.RoundToInt(nuevoCol.a * 255f), 0, 255);
-        if (nuevaA >= actual.a)
-        {
-            colorsTrabajo[idx] = new Color32(
-                (byte)Mathf.Clamp(Mathf.RoundToInt(nuevoCol.r * 255f), 0, 255),
-                (byte)Mathf.Clamp(Mathf.RoundToInt(nuevoCol.g * 255f), 0, 255),
-                (byte)Mathf.Clamp(Mathf.RoundToInt(nuevoCol.b * 255f), 0, 255),
-                nuevaA);
-        }
-    }
-
-    static void AplicarDeformacionYColorEnArrays(
-        Transform tr,
-        Vector3[] vertsBase,
-        Vector3[] vertsTrabajo,
-        Color32[] colorsTrabajo,
         int idx,
         float u,
         Vector3 normalMundo,
@@ -891,10 +991,17 @@ public class ModificadorMeshMRUK : MonoBehaviour
     static bool AristaCercaDeEsfera3DYGrande(Vector3 p0, Vector3 p1, Vector3 centro, float radioZonaSq, float maxAristaSq)
     {
         if ((p1 - p0).sqrMagnitude <= maxAristaSq) return false;
-        Vector3 mid = (p0 + p1) * 0.5f;
-        return (mid - centro).sqrMagnitude <= radioZonaSq ||
-               (p0 - centro).sqrMagnitude <= radioZonaSq ||
-               (p1 - centro).sqrMagnitude <= radioZonaSq;
+        return DistanciaPuntoASegmentoSq(centro, p0, p1) <= radioZonaSq;
+    }
+
+    static float DistanciaPuntoASegmentoSq(Vector3 p, Vector3 a, Vector3 b)
+    {
+        Vector3 ab = b - a;
+        float lenSq = ab.sqrMagnitude;
+        if (lenSq < 1e-8f) return (p - a).sqrMagnitude;
+        float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / lenSq);
+        Vector3 proj = a + ab * t;
+        return (p - proj).sqrMagnitude;
     }
 
     static int ObtenerOCrearPuntoMedioCrater(
@@ -1293,8 +1400,13 @@ public class ModificadorMeshMRUK : MonoBehaviour
                 break;
             }
         }
-        _hayCrateresActivos = quedanCrateres;
-        Shader.SetGlobalFloat(IdCrateresActivos, _hayCrateresActivos ? 1f : 0f);
+        if (!quedanCrateres)
+            LimpiarUniformsCrateres();
+        else
+        {
+            _hayCrateresActivos = true;
+            Shader.SetGlobalFloat(IdCrateresActivos, 1f);
+        }
 
         if (algunaRestaurada && pintorMesh)
             pintorMesh.SincronizarMaterialesEnMallas();
