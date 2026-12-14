@@ -61,10 +61,13 @@ Shader "Project/PintadoEntornoMRUK"
             float4 _DianasPosRadio[24];
             float4 _DianasNormalEstado[24];
 
+            float _CrateresActivos;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -73,6 +76,7 @@ Shader "Project/PintadoEntornoMRUK"
                 float4 positionHCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
+                half4 color : TEXCOORD2;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -95,6 +99,7 @@ Shader "Project/PintadoEntornoMRUK"
                 output.positionHCS = posInputs.positionCS;
                 output.positionWS = posInputs.positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.color = (half4)input.color;
                 return output;
             }
 
@@ -253,6 +258,16 @@ Shader "Project/PintadoEntornoMRUK"
                             outColor = MezclarEncima(outColor, half4(colDiana, alphaDiana));
                         }
                     }
+                }
+
+                // 4. Cráteres/daño grabados directamente en los vértices (mesh.colors32) de la EffectMesh
+                if (_CrateresActivos > 0.5 && input.color.a > 0.001h)
+                {
+                    // Iluminación direccional suave según la normal deformada para reforzar el relieve 3D del hundimiento
+                    float3 luzDir = normalize(float3(0.35, 0.85, 0.40));
+                    half sombreado = (half)(0.68 + 0.32 * saturate(dot(nWS, luzDir) * 0.5 + 0.5));
+                    half4 colCrater = half4(input.color.rgb * sombreado, input.color.a);
+                    outColor = MezclarEncima(outColor, colCrater);
                 }
 
                 clip(outColor.a - 0.001h);

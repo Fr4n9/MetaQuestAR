@@ -39,6 +39,7 @@ public class Partida : MonoBehaviour
     public SelectorPalo selectorPalo;
     public PaloMano paloMano;
     public PintorMeshMRUK pintorMesh;
+    public ModificadorMeshMRUK modificadorMesh;
     public RoomColliders roomColliders;
     public HoyoSumergidoMRUK hoyoSumergido;
     public BolaCalienteGolf bolaCaliente;
@@ -86,6 +87,7 @@ public class Partida : MonoBehaviour
         if (!paloMano) paloMano = FindFirstObjectByType<PaloMano>();
         if (!paloMano && selectorPalo) paloMano = selectorPalo.gameObject.AddComponent<PaloMano>();
         if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
+        if (!modificadorMesh) modificadorMesh = FindFirstObjectByType<ModificadorMeshMRUK>();
         if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
 
         AsegurarHoyoSumergido();
@@ -109,6 +111,7 @@ public class Partida : MonoBehaviour
             bolaCaliente.LimpiarMarcasPared();
         }
         if (roomColliders) roomColliders.RestaurarSueloIntacto();
+        if (modificadorMesh) modificadorMesh.RestaurarHoyoSueloEnMalla();
     }
 
     void AsegurarHoyoSumergido()
@@ -214,6 +217,7 @@ public class Partida : MonoBehaviour
         AsegurarHoyoSumergido();
         if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
         if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
+        if (!modificadorMesh) modificadorMesh = FindFirstObjectByType<ModificadorMeshMRUK>();
 
         Vector3 posHoyo = _tieneHoyoVisual
             ? _ultimaPosHoyoSuelo
@@ -235,6 +239,14 @@ public class Partida : MonoBehaviour
 
         if (pintorMesh)
             pintorMesh.ActualizarHoyoGolf(posHoyo, radioHoyoVisual, mostrarHoyo, recorteSuelo: mostrarHoyo);
+
+        if (modificadorMesh)
+        {
+            if (mostrarHoyo)
+                modificadorMesh.RecortarHoyoSueloEnMalla(posHoyo, radioHoyoVisual);
+            else
+                modificadorMesh.RestaurarHoyoSueloEnMalla();
+        }
     }
 
     public bool RecuperarPosicionInicial()
@@ -331,10 +343,12 @@ public class Partida : MonoBehaviour
         AsegurarHoyoSumergido();
         if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
         if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
+        if (!modificadorMesh) modificadorMesh = FindFirstObjectByType<ModificadorMeshMRUK>();
 
         if (hoyoSumergido) hoyoSumergido.Configurar(hoyo.position, radioHoyoVisual, visible: true);
         if (roomColliders) roomColliders.ConfigurarHuecoSuelo(hoyo.position, radioHoyoVisual);
         if (pintorMesh) pintorMesh.ActualizarHoyoGolf(hoyo.position, radioHoyoVisual, true, recorteSuelo: true);
+        if (modificadorMesh) modificadorMesh.RecortarHoyoSueloEnMalla(hoyo.position, radioHoyoVisual);
 
         ReiniciarBolaEnSalida();
         Refrescar();

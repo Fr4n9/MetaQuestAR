@@ -19,12 +19,19 @@ public class PvpManager : MonoBehaviour
     public PlaySpace espacio;
     public Partida partida;
     public RoomColliders roomColliders;
+    public ModificadorMeshMRUK modificadorMesh;
     public GameObject dronPrefab;
     public GameObject craterPrefab;
     public GameObject portalPrefab;
     public GameObject guantePrefab;
     public ControladorGuantesCombate guantesCombate;
     [HideInInspector] public GameObject dummyPrefab;
+
+    [Header("Cráteres en EffectMesh")]
+    [Tooltip("Deforma vértices y pinta mesh.colors32 directamente sobre EffectMesh en lugar de instanciar prefabs de cráter.")]
+    public bool usarCrateresEnEffectMesh = true;
+    public float radioCraterMesh = 0.34f;
+    public float profundidadCraterMesh = 0.045f;
 
     [Header("Oleadas y Cadencia")]
     public int tamanoPoolDrones = 6;
@@ -113,6 +120,8 @@ public class PvpManager : MonoBehaviour
         if (!partida && espacio) partida = espacio.partida;
         if (!partida) partida = FindFirstObjectByType<Partida>();
         if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
+        if (!modificadorMesh) modificadorMesh = GetComponent<ModificadorMeshMRUK>();
+        if (!modificadorMesh) modificadorMesh = FindFirstObjectByType<ModificadorMeshMRUK>();
         if (!guantesCombate) guantesCombate = GetComponent<ControladorGuantesCombate>();
         if (!guantesCombate) guantesCombate = FindFirstObjectByType<ControladorGuantesCombate>();
         if (!guantesCombate) guantesCombate = gameObject.AddComponent<ControladorGuantesCombate>();
@@ -259,7 +268,7 @@ public class PvpManager : MonoBehaviour
             }
         }
 
-        if (_poolCrateres == null && craterPrefab)
+        if ((!usarCrateresEnEffectMesh || !modificadorMesh) && _poolCrateres == null && craterPrefab)
         {
             _contenedorCrateres = new GameObject("PoolCrateresCombate");
             int n = Mathf.Clamp(maxCrateresSala, 8, 24);
@@ -345,6 +354,9 @@ public class PvpManager : MonoBehaviour
             if (_poolDrones[i])
                 _poolDrones[i].DesactivarInmediato();
         }
+
+        if (modificadorMesh)
+            modificadorMesh.RestaurarTodasLasMallas();
 
         if (_poolCrateres != null)
         {
@@ -589,6 +601,12 @@ public class PvpManager : MonoBehaviour
 
     void ColocarCraterEnSuperficie(Vector3 punto, Vector3 normal)
     {
+        if (usarCrateresEnEffectMesh && modificadorMesh)
+        {
+            if (modificadorMesh.AplicarCraterEnMalla(punto, normal, radioCraterMesh, profundidadCraterMesh))
+                return;
+        }
+
         if (_poolCrateres == null || _poolCrateres.Length == 0) return;
 
         var crater = _poolCrateres[_indiceCrater];
