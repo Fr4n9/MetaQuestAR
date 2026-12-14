@@ -28,13 +28,13 @@ public class BreakoutEntornoMRUK : MonoBehaviour
 
     [Header("Subdivisión y Rotura de EffectMesh")]
     [Tooltip("Tamaño objetivo de arista al subdividir paredes de EffectMesh (m).")]
-    public float tamanoCeldaPared = 0.38f;
+    public float tamanoCeldaPared = 0.52f;
     [Tooltip("Tamaño objetivo de arista al subdividir techo de EffectMesh (m).")]
-    public float tamanoCeldaTecho = 0.45f;
+    public float tamanoCeldaTecho = 0.62f;
     [Tooltip("Radio de recorte de triángulos en pared al impactar una pelota (m).")]
-    public float radioRoturaPared = 0.28f;
+    public float radioRoturaPared = 0.35f;
     [Tooltip("Radio de recorte de triángulos en techo al impactar una pelota (m).")]
-    public float radioRoturaTecho = 0.33f;
+    public float radioRoturaTecho = 0.42f;
 
     [Header("Dianas Doradas Tras Muros y Techo")]
     public GameObject dianaDoradaPrefab;
@@ -449,6 +449,9 @@ public class BreakoutEntornoMRUK : MonoBehaviour
             _contenedorFondo = Instantiate(escenarioExteriorPersonalizado, posSuelo, rotEscenario);
             _contenedorFondo.name = $"EscenarioExterior_{escenarioExteriorPersonalizado.name}";
             _fondoEsObjetoDeEscena = false;
+
+            // Combinar los ~113 primitivos estáticos del escenario exterior por material para ahorrar draw calls en Quest
+            StaticBatchingUtility.Combine(_contenedorFondo);
         }
 
         _contenedorFondo.SetActive(false);

@@ -50,7 +50,7 @@ public class TenisManager : MonoBehaviour
 
     readonly List<DianaTenis> _dianas = new();
     readonly List<Pose> _posesDianasTemp = new();
-    readonly List<Pose> _posesRespawnTemp = new();
+    readonly List<Pose> _posesRespawnCache = new();
     readonly Vector4[] _bufferPosRadio = new Vector4[PintorMeshMRUK.MaxDianas];
     readonly Vector4[] _bufferNormalEstado = new Vector4[PintorMeshMRUK.MaxDianas];
     bool _dianasSucias;
@@ -492,6 +492,8 @@ public class TenisManager : MonoBehaviour
         if (!espacio) return;
         int cantidadDeseada = Mathf.Min(cantidadDianasSala, PintorMeshMRUK.MaxDianas);
         espacio.ObtenerPosesDianasSala(cantidadDeseada, separacionMinimaDianas, _posesDianasTemp);
+        // Precalcular y cachear candidatos de respawn para evitar escanear toda la sala al romper paredes
+        espacio.ObtenerPosesDianasSala(PintorMeshMRUK.MaxDianas, separacionMinimaDianas * 0.85f, _posesRespawnCache);
 
         while (_dianas.Count < _posesDianasTemp.Count)
         {
@@ -570,6 +572,8 @@ public class TenisManager : MonoBehaviour
 
             Vector3 pos = d.PosicionSuperficie;
             Vector3 normal = d.NormalSuperficie;
+            if (normal.sqrMagnitude > 1e-6f) normal.Normalize();
+            else normal = Vector3.forward;
             float escala = Mathf.Max(0.01f, d.EscalaAnimacion);
             float estado = d.Acertada ? -escala : escala;
 
@@ -664,12 +668,22 @@ public class TenisManager : MonoBehaviour
     {
         if (!diana || !espacio) return;
 
-        espacio.ObtenerPosesDianasSala(PintorMeshMRUK.MaxDianas, separacionMinimaDianas * 0.85f, _posesRespawnTemp);
-        float sep2 = separacionMinimaDianas * separacionMinimaDianas;
-
-        for (int i = 0; i < _posesRespawnTemp.Count; i++)
+        if (_posesRespawnCache.Count == 0)
+            espacio.ObtenerPosesDianasSala(PintorMeshMRUK.MaxDianas, separacionMinimaDianas * 0.85f, _posesRespawnCache);
+        if (_posesRespawnCache.Count == 0)
         {
-            Pose cand = _posesRespawnTemp[i];
+            diana.gameObject.SetActive(false);
+            _dianasSucias = true;
+            return;
+        }
+
+        float sep2 = separacionMinimaDianas * separacionMinimaDianas;
+        int totalCand = _posesRespawnCache.Count;
+        int inicio = UnityEngine.Random.Range(0, totalCand);
+
+        for (int k = 0; k < totalCand; k++)
+        {
+            Pose cand = _posesRespawnCache[(inicio + k) % totalCand];
             if (breakoutEntorno && breakoutEntorno.EstaSuperficieRotaEn(cand.position, 0.22f))
                 continue;
 

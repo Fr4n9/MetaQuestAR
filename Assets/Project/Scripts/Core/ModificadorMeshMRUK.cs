@@ -38,13 +38,13 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
     [Header("Subdivisión de EffectMesh")]
     [Tooltip("Longitud máxima aproximada de arista al subdividir paredes (m). Similar al tamaño de celda Breakout.")]
-    public float longitudMaxAristaPared = 0.38f;
+    public float longitudMaxAristaPared = 0.52f;
     [Tooltip("Longitud máxima aproximada de arista al subdividir techo (m).")]
-    public float longitudMaxAristaTecho = 0.45f;
+    public float longitudMaxAristaTecho = 0.62f;
     [Tooltip("Longitud máxima aproximada de arista para suelo y muebles (m).")]
-    public float longitudMaxAristaOtros = 0.34f;
+    public float longitudMaxAristaOtros = 0.46f;
     [Tooltip("Límite de seguridad de triángulos por ancla subdividida para mantener rendimiento en Quest.")]
-    public int maxTriangulosPorAncla = 1600;
+    public int maxTriangulosPorAncla = 500;
     [Tooltip("Si GLOBAL_MESH ya trae al menos esta cantidad de triángulos, no se subdivide más.")]
     public int umbralTriangulosGlobalMesh = 180;
 
@@ -91,6 +91,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
         public bool modificada;
         public bool tieneCrater;
         public bool topologiaPersonalizada;
+        public bool colliderSucio;
         public bool esTecho;
         public bool esPared;
         public bool esGlobalMesh;
@@ -105,6 +106,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
     int _ultimaCantidadMallas = -1;
 
     bool _breakoutCollidersActivos;
+    bool _hayCollidersSucios;
     bool _hayCrateresActivos;
     int _crateresCount;
     int _crateresCursor;
@@ -139,10 +141,40 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!effectMesh || effectMesh.EffectMeshObjects == null) return;
-        int cantidadActual = effectMesh.EffectMeshObjects.Count;
-        if (cantidadActual > 0 && cantidadActual != _ultimaCantidadMallas)
-            SincronizarConEffectMesh();
+        if (effectMesh && effectMesh.EffectMeshObjects != null)
+        {
+            int cantidadActual = effectMesh.EffectMeshObjects.Count;
+            if (cantidadActual > 0 && cantidadActual != _ultimaCantidadMallas)
+                SincronizarConEffectMesh();
+        }
+
+        if (_hayCollidersSucios)
+            ProcesarCollidersSucios();
+    }
+
+    void ProcesarCollidersSucios()
+    {
+        _hayCollidersSucios = false;
+        foreach (var kvp in _entradas)
+        {
+            var e = kvp.Value;
+            if (e == null || !e.colliderSucio) continue;
+            e.colliderSucio = false;
+
+            if (!e.meshCollider || !_breakoutCollidersActivos || !EsAnclaColisionBreakout(e.ancla))
+                continue;
+
+            if (e.trisActivosBuffer.Count >= 3)
+            {
+                e.meshCollider.enabled = true;
+                e.meshCollider.sharedMesh = null;
+                e.meshCollider.sharedMesh = e.meshEditable;
+            }
+            else
+            {
+                e.meshCollider.enabled = false;
+            }
+        }
     }
 
     void OnDestroy()
@@ -338,7 +370,8 @@ public class ModificadorMeshMRUK : MonoBehaviour
         out bool afectoTecho,
         MRUKAnchor anclaPrioritaria = null)
     {
-        SincronizarConEffectMesh();
+        if (_entradas.Count == 0)
+            SincronizarConEffectMesh();
 
         triangulosEliminados = 0;
         afectoTecho = false;
@@ -1388,6 +1421,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
             e.modificada = false;
             e.tieneCrater = false;
+            e.colliderSucio = false;
             algunaRestaurada = true;
         }
 
@@ -1432,16 +1466,9 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
         if (e.meshCollider && _breakoutCollidersActivos && EsAnclaColisionBreakout(e.ancla))
         {
-            if (buffer.Count >= 3)
-            {
-                e.meshCollider.enabled = true;
-                e.meshCollider.sharedMesh = null;
-                e.meshCollider.sharedMesh = e.meshEditable;
-            }
-            else
-            {
-                e.meshCollider.enabled = false;
-            }
+            // Agrupar re-cooking de PhysX a 1 sola actualización por ancla y frame en LateUpdate
+            e.colliderSucio = true;
+            _hayCollidersSucios = true;
         }
     }
 
@@ -1455,6 +1482,8 @@ public class ModificadorMeshMRUK : MonoBehaviour
             if (!e.meshCollider)
                 e.meshCollider = e.effectMeshGO.AddComponent<MeshCollider>();
             e.meshCollider.convex = false;
+            // La malla subdividida conforme ya es limpia: desactivar mesh cleaning/welding acelera el cooking en Quest
+            e.meshCollider.cookingOptions = MeshColliderCookingOptions.UseFastMidphase;
         }
 
         if (_materialFisicoBreakout)

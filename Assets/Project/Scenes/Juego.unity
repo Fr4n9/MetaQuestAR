@@ -2267,10 +2267,10 @@ MonoBehaviour:
   pintorMesh: {fileID: 2053998797}
   modificadorMesh: {fileID: 2053998799}
   roomColliders: {fileID: 2053998782}
-  tamanoCeldaPared: 0.38
-  tamanoCeldaTecho: 0.45
-  radioRoturaPared: 0.28
-  radioRoturaTecho: 0.33
+  tamanoCeldaPared: 0.52
+  tamanoCeldaTecho: 0.62
+  radioRoturaPared: 0.35
+  radioRoturaTecho: 0.42
   dianaDoradaPrefab: {fileID: 5017414445446137177, guid: 29229d99a8ee72f4e8b0ba0b9dbbd64d, type: 3}
   cantidadDianasDoradas: 8
   distanciaMinDetrasSuperficie: 0.7
@@ -2292,10 +2292,10 @@ MonoBehaviour:
   effectMesh: {fileID: 494411524}
   pintorMesh: {fileID: 2053998797}
   espacio: {fileID: 2053998784}
-  longitudMaxAristaPared: 0.38
-  longitudMaxAristaTecho: 0.45
-  longitudMaxAristaOtros: 0.34
-  maxTriangulosPorAncla: 1600
+  longitudMaxAristaPared: 0.52
+  longitudMaxAristaTecho: 0.62
+  longitudMaxAristaOtros: 0.46
+  maxTriangulosPorAncla: 500
   umbralTriangulosGlobalMesh: 180
 --- !u!1001 &2250554843896931792
 PrefabInstance:

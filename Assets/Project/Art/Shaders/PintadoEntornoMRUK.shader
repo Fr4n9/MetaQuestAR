@@ -213,25 +213,23 @@ Shader "Project/PintadoEntornoMRUK"
                         float estado = normEstado.w;
                         if (abs(estado) < 0.001) continue;
 
-                        float dNormLenSq = dot(normEstado.xyz, normEstado.xyz);
-                        if (dNormLenSq < 1e-6) continue;
-                        float3 dianaNormal = normEstado.xyz * rsqrt(dNormLenSq);
-
-                        float alineacion = abs(dot(nWS, dianaNormal));
-                        if (alineacion <= 0.70) continue;
-
+                        // Descarte rápido por distancia al plano y radio al cuadrado antes de usar sqrt
+                        float3 dianaNormal = normEstado.xyz;
                         float4 posRadio = _DianasPosRadio[i];
                         float3 delta = input.positionWS - posRadio.xyz;
                         float distPlano = dot(delta, dianaNormal);
                         if (abs(distPlano) >= 0.06) continue;
 
-                        float3 deltaPlano = delta - dianaNormal * distPlano;
-                        float distRadial = length(deltaPlano);
-                        float radioActual = max(posRadio.w, 0.01) * abs(estado);
+                        float alineacion = abs(dot(nWS, dianaNormal));
+                        if (alineacion <= 0.70) continue;
 
-                        if (distRadial <= radioActual)
+                        float radioActual = max(posRadio.w, 0.01) * abs(estado);
+                        float3 deltaPlano = delta - dianaNormal * distPlano;
+                        float distRadialSq = dot(deltaPlano, deltaPlano);
+                        if (distRadialSq > radioActual * radioActual) continue;
+
                         {
-                            float r = distRadial / radioActual;
+                            float r = sqrt(distRadialSq) / radioActual;
                             half alphaDiana = (half)(1.0 - smoothstep(0.95, 1.0, r));
                             half3 colDiana;
 
@@ -291,10 +289,10 @@ Shader "Project/PintadoEntornoMRUK"
                             if (distPlano < -0.18 || distPlano > 0.12) continue;
 
                             float3 deltaPlano = delta - cNorm * distPlano;
-                            float distRadial = length(deltaPlano);
-                            if (distRadial > radio) continue;
+                            float distRadialSq = dot(deltaPlano, deltaPlano);
+                            if (distRadialSq > radio * radio) continue;
 
-                            float r = distRadial / radio;
+                            float r = sqrt(distRadialSq) / radio;
 
                             // Coordenadas locales en el plano del cráter para patrón determinista de grietas radiales
                             float3 refUp = abs(cNorm.y) > 0.9 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
