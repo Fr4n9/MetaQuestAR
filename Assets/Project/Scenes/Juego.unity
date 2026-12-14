@@ -789,7 +789,7 @@ MonoBehaviour:
   requestBodyTrackingPermissionOnStartup: 0
   requestFaceTrackingPermissionOnStartup: 0
   requestEyeTrackingPermissionOnStartup: 0
-  requestScenePermissionOnStartup: 0
+  requestScenePermissionOnStartup: 1
   requestRecordAudioPermissionOnStartup: 0
   requestPassthroughCameraAccessPermissionOnStartup: 0
   _localDimming: 1
@@ -2220,6 +2220,8 @@ MonoBehaviour:
   historia: {fileID: 2053998794}
   modificadorMesh: {fileID: 2053998799}
   pintorMesh: {fileID: 2053998797}
+  roomColliders: {fileID: 0}
+  effectMesh: {fileID: 0}
   dianasEnJuegoLibre: 1
 --- !u!114 &2053998796
 MonoBehaviour:
