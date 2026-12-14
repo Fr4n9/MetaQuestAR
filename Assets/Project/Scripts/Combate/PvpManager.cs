@@ -30,8 +30,8 @@ public class PvpManager : MonoBehaviour
     [Header("Cráteres en EffectMesh")]
     [Tooltip("Deforma vértices y pinta mesh.colors32 directamente sobre EffectMesh en lugar de instanciar prefabs de cráter.")]
     public bool usarCrateresEnEffectMesh = true;
-    public float radioCraterMesh = 0.34f;
-    public float profundidadCraterMesh = 0.045f;
+    public float radioCraterMesh = 0.36f;
+    public float profundidadCraterMesh = 0.06f;
 
     [Header("Oleadas y Cadencia")]
     public int tamanoPoolDrones = 6;

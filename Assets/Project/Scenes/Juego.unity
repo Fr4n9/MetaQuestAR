@@ -2161,8 +2161,8 @@ MonoBehaviour:
   guantesCombate: {fileID: 2053998796}
   dummyPrefab: {fileID: 803454199741392059, guid: 4410d7961f7404e4dad24ed07be613af, type: 3}
   usarCrateresEnEffectMesh: 1
-  radioCraterMesh: 0.34
-  profundidadCraterMesh: 0.045
+  radioCraterMesh: 0.36
+  profundidadCraterMesh: 0.06
   tamanoPoolDrones: 6
   maxDronesSimultaneos: 2
   intervaloLanzamientoInicial: 2.1

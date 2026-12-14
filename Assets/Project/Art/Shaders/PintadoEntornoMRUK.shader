@@ -263,11 +263,12 @@ Shader "Project/PintadoEntornoMRUK"
                 // 4. Cráteres/daño grabados directamente en los vértices (mesh.colors32) de la EffectMesh
                 if (_CrateresActivos > 0.5 && input.color.a > 0.001h)
                 {
-                    // Iluminación direccional suave según la normal deformada para reforzar el relieve 3D del hundimiento
+                    // Sombreado direccional por normal deformada para resaltar la concavidad 3D sin apagar el borde cian
                     float3 luzDir = normalize(float3(0.35, 0.85, 0.40));
-                    half sombreado = (half)(0.68 + 0.32 * saturate(dot(nWS, luzDir) * 0.5 + 0.5));
-                    half4 colCrater = half4(input.color.rgb * sombreado, input.color.a);
-                    outColor = MezclarEncima(outColor, colCrater);
+                    half sombreado = (half)(0.75 + 0.35 * saturate(dot(nWS, luzDir) * 0.5 + 0.5));
+                    half3 rgbCrater = saturate(input.color.rgb * sombreado);
+                    half alphaCrater = saturate(input.color.a * 1.15h);
+                    outColor = MezclarEncima(outColor, half4(rgbCrater, alphaCrater));
                 }
 
                 clip(outColor.a - 0.001h);
