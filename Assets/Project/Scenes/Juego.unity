@@ -2153,12 +2153,16 @@ MonoBehaviour:
   espacio: {fileID: 2053998784}
   partida: {fileID: 1721968564}
   roomColliders: {fileID: 2053998782}
+  modificadorMesh: {fileID: 2053998799}
   dronPrefab: {fileID: 1136755961084138594, guid: 5573b9d09fdbbee45b60d9dbf159d769, type: 3}
   craterPrefab: {fileID: 5442362726952715571, guid: 5c18a973e8ee75f4fabbe3dc5d1fc528, type: 3}
   portalPrefab: {fileID: 9155683642687071647, guid: aabbab5c855137843abec1e4bd9a4514, type: 3}
   guantePrefab: {fileID: 4571244161796398321, guid: 205c3c83ee9ad99479abcc4971080961, type: 3}
   guantesCombate: {fileID: 2053998796}
   dummyPrefab: {fileID: 803454199741392059, guid: 4410d7961f7404e4dad24ed07be613af, type: 3}
+  usarCrateresEnEffectMesh: 1
+  radioCraterMesh: 0.34
+  profundidadCraterMesh: 0.045
   tamanoPoolDrones: 6
   maxDronesSimultaneos: 2
   intervaloLanzamientoInicial: 2.1

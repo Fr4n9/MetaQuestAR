@@ -1191,6 +1191,7 @@ public static class GeneradorPrefabsProyecto
             if (craterCombatePrefab) pvp.craterPrefab = craterCombatePrefab;
             if (portalCombatePrefab) pvp.portalPrefab = portalCombatePrefab;
             pvp.roomColliders = Object.FindFirstObjectByType<RoomColliders>();
+            pvp.modificadorMesh = Object.FindFirstObjectByType<ModificadorMeshMRUK>();
             pvp.guantePrefab = guantePrefab;
             if (guantesCombate) pvp.guantesCombate = guantesCombate;
             EditorUtility.SetDirty(pvp);

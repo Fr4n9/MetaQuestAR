@@ -50,6 +50,8 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
     public event Action<MRUKAnchor, bool, Vector3, Vector3> OnImpactoPelotaEnMalla;
 
+    static readonly int IdCrateresActivos = Shader.PropertyToID("_CrateresActivos");
+
     class EntradaMallaEditable
     {
         public MRUKAnchor ancla;
@@ -75,6 +77,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
         public readonly List<int> trisActivosBuffer = new();
 
         public bool modificada;
+        public bool tieneCrater;
         public bool esTecho;
         public bool esPared;
         public bool esGlobalMesh;
@@ -89,6 +92,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
     int _ultimaCantidadMallas = -1;
 
     bool _breakoutCollidersActivos;
+    bool _hayCrateresActivos;
     PhysicsMaterial _materialFisicoBreakout;
 
     public int CantidadMallasRegistradas => _entradas.Count;
@@ -96,6 +100,14 @@ public class ModificadorMeshMRUK : MonoBehaviour
     void Awake()
     {
         ResolverReferencias();
+        _hayCrateresActivos = false;
+        Shader.SetGlobalFloat(IdCrateresActivos, 0f);
+    }
+
+    void OnDisable()
+    {
+        _hayCrateresActivos = false;
+        Shader.SetGlobalFloat(IdCrateresActivos, 0f);
     }
 
     void Start()
@@ -117,6 +129,8 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
     void OnDestroy()
     {
+        _hayCrateresActivos = false;
+        Shader.SetGlobalFloat(IdCrateresActivos, 0f);
         DesuscribirEventosSala();
         foreach (var kvp in _entradas)
         {
@@ -380,6 +394,152 @@ public class ModificadorMeshMRUK : MonoBehaviour
         return triangulosEliminados > 0;
     }
 
+    /// <summary>
+    /// Deforma realmente los vértices (hundimiento cóncavo + reborde sutil) y pinta mesh.colors32
+    /// directamente sobre las mallas de EffectMesh afectadas por un impacto (Defensa MR / PvP).
+    /// </summary>
+    public bool AplicarCraterEnMalla(
+        Vector3 puntoMundo,
+        Vector3 normalMundo,
+        float radioMundo = 0.34f,
+        float profundidadMundo = 0.045f)
+    {
+        SincronizarConEffectMesh();
+
+        if (_entradas.Count == 0) return false;
+
+        Vector3 normal = normalMundo.sqrMagnitude > 1e-5f ? normalMundo.normalized : Vector3.up;
+        float radio = Mathf.Max(0.10f, radioMundo);
+        float radioSq = radio * radio;
+        float fallbackRadio = radio * 1.6f;
+        float fallbackSq = fallbackRadio * fallbackRadio;
+        float maxDistPlano = Mathf.Max(0.18f, radio * 0.65f);
+        float prof = Mathf.Clamp(profundidadMundo, 0.005f, 0.12f);
+        float maxProfAcum = prof * 1.45f;
+
+        int totalVerticesAfectados = 0;
+
+        foreach (var kvp in _entradas)
+        {
+            var e = kvp.Value;
+            if (e == null || !e.ancla || !e.meshEditable || !e.effectMeshGO) continue;
+
+            if (e.meshRenderer)
+            {
+                Bounds b = e.meshRenderer.bounds;
+                b.Expand(fallbackRadio + 0.1f);
+                if (!b.Contains(puntoMundo)) continue;
+            }
+
+            Transform tr = e.effectMeshGO.transform;
+            int vCount = e.verticesBase.Length;
+            int afectadosAqui = 0;
+            int mejorFallbackIdx = -1;
+            float mejorFallbackDistSq = fallbackSq;
+
+            for (int v = 0; v < vCount; v++)
+            {
+                Vector3 posBaseMundo = tr.TransformPoint(e.verticesBase[v]);
+                Vector3 delta = posBaseMundo - puntoMundo;
+                float distSq = delta.sqrMagnitude;
+                if (distSq > fallbackSq) continue;
+
+                float distPlano = Mathf.Abs(Vector3.Dot(delta, normal));
+                if (distPlano > maxDistPlano) continue;
+
+                if (distSq <= radioSq)
+                {
+                    float u = Mathf.Sqrt(distSq) / radio;
+                    AplicarDeformacionYColorVertice(tr, e, v, u, normal, prof, maxProfAcum);
+                    afectadosAqui++;
+                }
+                else if (distSq < mejorFallbackDistSq)
+                {
+                    mejorFallbackDistSq = distSq;
+                    mejorFallbackIdx = v;
+                }
+            }
+
+            // Si el impacto cae en el centro de un triángulo grande y ningún vértice cayó dentro de radio,
+            // deformar/pintar al menos el vértice más cercano para garantizar feedback visual sobre la malla.
+            if (afectadosAqui == 0 && mejorFallbackIdx >= 0)
+            {
+                AplicarDeformacionYColorVertice(tr, e, mejorFallbackIdx, 0.25f, normal, prof, maxProfAcum);
+                afectadosAqui = 1;
+            }
+
+            if (afectadosAqui <= 0) continue;
+
+            e.meshEditable.SetVertices(e.verticesTrabajo);
+            e.meshEditable.SetColors(e.colorsTrabajo);
+            e.meshEditable.RecalculateNormals();
+            e.modificada = true;
+            e.tieneCrater = true;
+            totalVerticesAfectados += afectadosAqui;
+        }
+
+        if (totalVerticesAfectados > 0)
+        {
+            _hayCrateresActivos = true;
+            Shader.SetGlobalFloat(IdCrateresActivos, 1f);
+            if (pintorMesh) pintorMesh.SincronizarMaterialesEnMallas();
+            return true;
+        }
+
+        return false;
+    }
+
+    static void AplicarDeformacionYColorVertice(
+        Transform tr,
+        EntradaMallaEditable e,
+        int idx,
+        float u,
+        Vector3 normalMundo,
+        float profundidad,
+        float maxProfundidadAcum)
+    {
+        float desplazamiento;
+        if (u < 0.72f)
+        {
+            // Cuenco interior hundido suavemente hacia dentro de la superficie
+            float k = Mathf.Cos((u / 0.72f) * Mathf.PI * 0.5f);
+            desplazamiento = -profundidad * k;
+        }
+        else
+        {
+            // Reborde sutil levantado en el perímetro del cráter
+            float kRim = Mathf.Sin(((u - 0.72f) / 0.28f) * Mathf.PI);
+            desplazamiento = profundidad * 0.18f * kRim;
+        }
+
+        Vector3 offsetLocal = tr.InverseTransformVector(normalMundo * desplazamiento);
+        Vector3 candidato = e.verticesTrabajo[idx] + offsetLocal;
+        Vector3 desdeBase = candidato - e.verticesBase[idx];
+        float maxDistLocal = tr.InverseTransformVector(normalMundo * maxProfundidadAcum).magnitude;
+        if (maxDistLocal > 1e-5f && desdeBase.magnitude > maxDistLocal)
+            candidato = e.verticesBase[idx] + desdeBase.normalized * maxDistLocal;
+        e.verticesTrabajo[idx] = candidato;
+
+        // Color de cráter: núcleo oscuro carbón + anillo cian eléctrico en el borde quemado
+        Color colCentro = new Color(0.05f, 0.06f, 0.09f, 0.96f);
+        Color colBorde = new Color(0.16f, 0.80f, 0.98f, 0.86f);
+        float factorBorde = Mathf.SmoothStep(0.32f, 0.74f, u);
+        Color nuevoCol = Color.Lerp(colCentro, colBorde, factorBorde);
+        float fadeExterior = 1f - Mathf.SmoothStep(0.76f, 1.0f, u);
+        nuevoCol.a *= fadeExterior;
+
+        Color32 actual = e.colorsTrabajo[idx];
+        byte nuevaA = (byte)Mathf.Clamp(Mathf.RoundToInt(nuevoCol.a * 255f), 0, 255);
+        if (nuevaA >= actual.a)
+        {
+            e.colorsTrabajo[idx] = new Color32(
+                (byte)Mathf.Clamp(Mathf.RoundToInt(nuevoCol.r * 255f), 0, 255),
+                (byte)Mathf.Clamp(Mathf.RoundToInt(nuevoCol.g * 255f), 0, 255),
+                (byte)Mathf.Clamp(Mathf.RoundToInt(nuevoCol.b * 255f), 0, 255),
+                nuevaA);
+        }
+    }
+
     public void RestaurarTodasLasMallas()
     {
         RestaurarEtiquetas((MRUKAnchor.SceneLabels)~0);
@@ -415,8 +575,21 @@ public class ModificadorMeshMRUK : MonoBehaviour
             }
 
             e.modificada = false;
+            e.tieneCrater = false;
             algunaRestaurada = true;
         }
+
+        bool quedanCrateres = false;
+        foreach (var kvp in _entradas)
+        {
+            if (kvp.Value != null && kvp.Value.tieneCrater)
+            {
+                quedanCrateres = true;
+                break;
+            }
+        }
+        _hayCrateresActivos = quedanCrateres;
+        Shader.SetGlobalFloat(IdCrateresActivos, _hayCrateresActivos ? 1f : 0f);
 
         if (algunaRestaurada && pintorMesh)
             pintorMesh.SincronizarMaterialesEnMallas();
@@ -557,7 +730,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
         var colorsBase = new Color32[vCount];
         for (int i = 0; i < vCount; i++)
-            colorsBase[i] = new Color32(255, 255, 255, 0);
+            colorsBase[i] = new Color32(0, 0, 0, 0);
 
         var vertsBase = verts.ToArray();
         var normsBase = norms.ToArray();
