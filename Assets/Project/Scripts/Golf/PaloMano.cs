@@ -16,8 +16,8 @@ public class PaloMano : MonoBehaviour
     [Header("Ajuste de agarre (espacio local del prefab Palo)")]
     public Vector3 puntoGripLocal = new Vector3(-0.322f, 0.855f, -0.563f);
     public Vector3 offsetPosicionMano = Vector3.zero;
-    public Vector3 offsetRotacionDerecha = new Vector3(-90f, 0f, 0f);
-    public Vector3 offsetRotacionIzquierda = new Vector3(-90f, 0f, 0f);
+    public Vector3 offsetRotacionDerecha = new Vector3(90f, 0f, 180f);
+    public Vector3 offsetRotacionIzquierda = new Vector3(90f, 0f, 180f);
 
     [Header("Referencias")]
     public SelectorPalo selectorPalo;

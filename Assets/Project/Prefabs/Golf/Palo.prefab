@@ -294,8 +294,8 @@ MonoBehaviour:
   lado: 1
   puntoGripLocal: {x: -0.322, y: 0.855, z: -0.563}
   offsetPosicionMano: {x: 0, y: 0, z: 0}
-  offsetRotacionDerecha: {x: -90, y: 0, z: 0}
-  offsetRotacionIzquierda: {x: -90, y: 0, z: 0}
+  offsetRotacionDerecha: {x: 90, y: 0, z: 180}
+  offsetRotacionIzquierda: {x: 90, y: 0, z: 180}
   selectorPalo: {fileID: 7744112233445566778}
   golpePalo: {fileID: 4170422567931361078}
   colliderCabeza: {fileID: 2369598734612635954}
