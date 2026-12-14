@@ -53,7 +53,8 @@ MonoBehaviour:
   intervaloDisparo: 2.4
   tiempoAviso: 0.55
   tiempoVuelo: 0.95
-  vidaPelota: 7
+  vidaPelota: 11
+  maxBotesPelota: 4
   maxPelotasActivas: 8
   dispersionLateral: 0.25
 --- !u!1 &2589498443886148087

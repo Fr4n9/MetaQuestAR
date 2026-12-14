@@ -454,7 +454,52 @@ public class BreakoutEntornoMRUK : MonoBehaviour
             StaticBatchingUtility.Combine(_contenedorFondo);
         }
 
+        AsegurarCollidersPistaExterior(_contenedorFondo);
         _contenedorFondo.SetActive(false);
+    }
+
+    void AsegurarCollidersPistaExterior(GameObject raizFondo)
+    {
+        if (!raizFondo) return;
+        if (raizFondo.transform.Find("CollidersPistaExterior") != null) return;
+
+        // Dimensiones exactas de SalaEntrenamientoTenis.prefab:
+        // X: [-11, +11], Z: [-9, +19] (centro Z=+5, fondo=28), ySuelo=-0.06 (6 cm bajo el suelo real), altoY=6.5, red en Z=+6.2
+        var contenedor = new GameObject("CollidersPistaExterior");
+        contenedor.transform.SetParent(raizFondo.transform, false);
+
+        PhysicsMaterial matSuelo = roomColliders ? roomColliders.suelo : null;
+        PhysicsMaterial matPared = roomColliders ? roomColliders.mueble : matSuelo;
+
+        const float anchoX = 22f;
+        const float zMin = -9f;
+        const float zMax = 19f;
+        const float fondoZ = zMax - zMin;
+        const float zCentro = (zMin + zMax) * 0.5f;
+        const float altoY = 6.5f;
+        const float mitadX = anchoX * 0.5f;
+        const float ySuelo = -0.06f;
+
+        CrearBoxColliderExterior(contenedor.transform, "ColliderSueloPista", new Vector3(0f, ySuelo - 0.04f, zCentro), new Vector3(anchoX + 0.4f, 0.08f, fondoZ + 0.4f), matSuelo);
+        CrearBoxColliderExterior(contenedor.transform, "ColliderTechoPista", new Vector3(0f, altoY + 0.05f, zCentro), new Vector3(anchoX + 0.4f, 0.10f, fondoZ + 0.4f), matPared);
+        CrearBoxColliderExterior(contenedor.transform, "ColliderParedNorte", new Vector3(0f, altoY * 0.5f, zMax + 0.05f), new Vector3(anchoX + 0.4f, altoY + 0.4f, 0.10f), matPared);
+        CrearBoxColliderExterior(contenedor.transform, "ColliderParedSur", new Vector3(0f, altoY * 0.5f, zMin - 0.05f), new Vector3(anchoX + 0.4f, altoY + 0.4f, 0.10f), matPared);
+        CrearBoxColliderExterior(contenedor.transform, "ColliderParedOeste", new Vector3(-mitadX - 0.05f, altoY * 0.5f, zCentro), new Vector3(0.10f, altoY + 0.4f, fondoZ + 0.4f), matPared);
+        CrearBoxColliderExterior(contenedor.transform, "ColliderParedEste", new Vector3(mitadX + 0.05f, altoY * 0.5f, zCentro), new Vector3(0.10f, altoY + 0.4f, fondoZ + 0.4f), matPared);
+        CrearBoxColliderExterior(contenedor.transform, "ColliderRedCentral", new Vector3(0f, ySuelo + 0.46f, 6.2f), new Vector3(10.8f, 0.92f, 0.08f), matPared);
+    }
+
+    static void CrearBoxColliderExterior(Transform padre, string nombre, Vector3 centroLocal, Vector3 tamano, PhysicsMaterial material)
+    {
+        var go = new GameObject(nombre);
+        go.transform.SetParent(padre, false);
+        go.transform.localPosition = centroLocal;
+        go.transform.localRotation = Quaternion.identity;
+        go.transform.localScale = Vector3.one;
+
+        var box = go.AddComponent<BoxCollider>();
+        box.size = tamano;
+        if (material) box.material = material;
     }
 
     void ConstruirPoolDianasDoradas()

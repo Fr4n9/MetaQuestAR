@@ -13,7 +13,8 @@ public class LanzapelotasTenis : MonoBehaviour
     public float intervaloDisparo = 2.4f;
     public float tiempoAviso = 0.55f;
     public float tiempoVuelo = 0.95f;
-    public float vidaPelota = 7f;
+    public float vidaPelota = 11f;
+    public int maxBotesPelota = 4;
     public int maxPelotasActivas = 8;
     public float dispersionLateral = 0.25f;
 
@@ -127,7 +128,7 @@ public class LanzapelotasTenis : MonoBehaviour
 
         var pelota = go.GetComponent<PelotaTenis>();
         if (!pelota) pelota = go.AddComponent<PelotaTenis>();
-        pelota.Inicializar(rb, vidaPelota);
+        pelota.Inicializar(rb, vidaPelota, maxBotesPelota);
         pelota.OnExpirada += RetirarPelota;
         _pelotas.Add(pelota);
 
