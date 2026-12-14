@@ -45,9 +45,55 @@ public class GameManager : MonoBehaviour
 
     public event Action OnEstadoJuegoCambiado;
 
+    string _ultimoLogMRUK;
+    bool _logSucio;
+
     void Awake()
     {
         ResolverReferencias();
+    }
+
+    void OnEnable()
+    {
+        Application.logMessageReceived += AlRecibirLogUnity;
+    }
+
+    void OnDisable()
+    {
+        Application.logMessageReceived -= AlRecibirLogUnity;
+    }
+
+    void Update()
+    {
+        if (_logSucio)
+        {
+            _logSucio = false;
+            OnEstadoJuegoCambiado?.Invoke();
+        }
+    }
+
+    void AlRecibirLogUnity(string condicion, string stackTrace, LogType tipo)
+    {
+        if (string.IsNullOrEmpty(condicion)) return;
+        if (tipo != LogType.Error && tipo != LogType.Exception && tipo != LogType.Assert && tipo != LogType.Warning)
+            return;
+
+        bool esRelevante = tipo == LogType.Error || tipo == LogType.Exception || tipo == LogType.Assert ||
+                           condicion.IndexOf("MRUK", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           condicion.IndexOf("OpenXR", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           condicion.IndexOf("OVR", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           condicion.IndexOf("Scene", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           condicion.IndexOf("Discovery", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           condicion.IndexOf("Room", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        if (!esRelevante) return;
+
+        string limpio = condicion.Replace('\n', ' ').Replace('\r', ' ').Trim();
+        if (limpio.Length > 120)
+            limpio = limpio.Substring(0, 117) + "...";
+
+        _ultimoLogMRUK = $"[{tipo}] {limpio}";
+        _logSucio = true;
     }
 
     public void ResolverReferencias()
@@ -231,15 +277,16 @@ public class GameManager : MonoBehaviour
     public string ObtenerResumenDiagnosticoSala()
     {
         if (RecargandoSala && !string.IsNullOrEmpty(EstadoRecargaSala))
-            return EstadoRecargaSala;
+            return FormatearConUltimoLog(EstadoRecargaSala, incluirLogSiempre: false);
 
         var mruk = MRUK.Instance;
         if (!mruk)
-            return "Sala MRUK: componente MRUK no encontrado";
+            return FormatearConUltimoLog("Sala MRUK: componente MRUK no encontrado", incluirLogSiempre: true);
 
+        bool ovrInit = OVRPlugin.initialized;
+        bool permOk = true;
 #if UNITY_ANDROID && !UNITY_EDITOR
-        if (!Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission))
-            return "Sala MRUK: permiso 'Datos espaciales' DENEGADO · Pulsa Recargar sala";
+        permOk = Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission);
 #endif
 
         int numSalas = mruk.Rooms != null ? mruk.Rooms.Count : 0;
@@ -247,14 +294,24 @@ public class GameManager : MonoBehaviour
         int numAnclas = sala != null && sala.Anchors != null ? sala.Anchors.Count : 0;
         int numMallas = effectMesh && effectMesh.EffectMeshObjects != null ? effectMesh.EffectMeshObjects.Count : 0;
 
+        if (!permOk)
+            return FormatearConUltimoLog($"Permiso USE_SCENE=NO · OVRInit={ovrInit} · Pulsa Recargar sala", incluirLogSiempre: true);
+
         if (!string.IsNullOrEmpty(EstadoRecargaSala) && (numSalas == 0 || numMallas == 0))
-            return EstadoRecargaSala;
+            return FormatearConUltimoLog($"{EstadoRecargaSala} (OVRInit={ovrInit} · Perm=OK)", incluirLogSiempre: true);
 
         if (numSalas == 0 || sala == null)
-            return "Sala MRUK: 0 salas cargadas · Pulsa Recargar sala";
+            return FormatearConUltimoLog($"Sala MRUK: 0 salas · OVRInit={ovrInit} · Perm=OK · Pulsa Recargar sala", incluirLogSiempre: true);
 
         string estadoMallas = numMallas > 0 ? $"{numMallas} mallas" : "0 mallas (pulsa Recargar)";
         return $"Sala MRUK: OK · {numSalas} sala(s) · {numAnclas} anclas · {estadoMallas}";
+    }
+
+    string FormatearConUltimoLog(string lineaPrincipal, bool incluirLogSiempre)
+    {
+        if (incluirLogSiempre && !string.IsNullOrEmpty(_ultimoLogMRUK))
+            return $"{lineaPrincipal}\n{_ultimoLogMRUK}";
+        return lineaPrincipal;
     }
 
     IEnumerator RecargarSalaMRUKCoroutine(bool reactivarDeporteActual)
@@ -344,13 +401,26 @@ public class GameManager : MonoBehaviour
         tareaCarga = mruk.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: true, removeMissingRooms: true);
 #endif
 
+        string detalleExcepcion = null;
         if (tareaCarga != null)
         {
             while (!tareaCarga.IsCompleted)
                 yield return null;
 
-            if (!tareaCarga.IsFaulted && !tareaCarga.IsCanceled)
+            if (tareaCarga.IsFaulted)
+            {
+                var ex = tareaCarga.Exception?.GetBaseException();
+                detalleExcepcion = ex != null ? $"{ex.GetType().Name}: {ex.Message}" : "Task faulted";
+                Debug.LogError($"[GameManager] Excepción en LoadSceneFromDevice: {detalleExcepcion}");
+            }
+            else if (tareaCarga.IsCanceled)
+            {
+                detalleExcepcion = "Task canceled";
+            }
+            else
+            {
                 resultado = tareaCarga.Result;
+            }
         }
 
         // Dar 2 frames para que MRUK y EffectMesh creen sus objetos
@@ -405,9 +475,11 @@ public class GameManager : MonoBehaviour
             if (espacio)
                 espacio.RecargarDesdeMRUK(reiniciarCargador: false);
 
-            EstadoRecargaSala = resultado == MRUK.LoadDeviceResult.NoScenePermission
-                ? "Sin permiso 'Datos espaciales' · Actívalo en Ajustes de Quest"
-                : $"No se encontró sala ({resultado}) · Revisa Space Setup";
+            EstadoRecargaSala = !string.IsNullOrEmpty(detalleExcepcion)
+                ? $"Error MRUK: {detalleExcepcion}"
+                : (resultado == MRUK.LoadDeviceResult.NoScenePermission
+                    ? "Sin permiso 'Datos espaciales' · Actívalo en Ajustes de Quest"
+                    : $"No se encontró sala ({resultado})");
         }
 
         RecargandoSala = false;

@@ -418,7 +418,7 @@ public class MenuJuegoUI : MonoBehaviour
     void CrearMenu()
     {
         const float ancho = 780f;
-        const float alto = 980f;
+        const float alto = 1015f;
 
         var go = new GameObject("MenuJuegoCanvas");
         _menuCanvas = go.AddComponent<Canvas>();
@@ -551,7 +551,7 @@ public class MenuJuegoUI : MonoBehaviour
         var filaSalaRt = CrearFilaHorizontal(vistaPrincipalRt, "FilaSalaMRUK", 48f, 12f);
         _filaSala = filaSalaRt.gameObject;
         _btnRecargarSala = CrearBoton(filaSalaRt, "BtnRecargarSala", "RECARGAR SALA MRUK", 18, AlPulsarRecargarSala, out _txtRecargarSala, 0f, ColorBotonGestos);
-        _txtEstadoSala = CrearTexto(vistaPrincipalRt, "EstadoSalaMRUK", "Sala MRUK: comprobando...", 16, FontStyles.Normal, ColorSeccion, 24f, TextAlignmentOptions.Center);
+        _txtEstadoSala = CrearTexto(vistaPrincipalRt, "EstadoSalaMRUK", "Sala MRUK: comprobando...", 14, FontStyles.Normal, ColorSeccion, 54f, TextAlignmentOptions.Center);
 
         CrearVistaGestos(fondo);
     }
