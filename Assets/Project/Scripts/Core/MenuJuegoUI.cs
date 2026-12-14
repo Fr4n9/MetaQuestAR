@@ -38,6 +38,8 @@ public class MenuJuegoUI : MonoBehaviour
     static readonly Color ColorBotonPrimario = new Color(0.14f, 0.62f, 0.38f, 1f);
     static readonly Color ColorBotonHistoria = new Color(0.58f, 0.38f, 0.12f, 1f);
     static readonly Color ColorBotonAviso = new Color(0.74f, 0.42f, 0.12f, 1f);
+    static readonly Color ColorBotonGestos = new Color(0.18f, 0.36f, 0.58f, 1f);
+    static readonly Color ColorTarjetaGesto = new Color(0.12f, 0.17f, 0.25f, 0.95f);
     static readonly Color ColorBotonDeshabilitado = new Color(0.16f, 0.18f, 0.22f, 0.7f);
 
     Canvas _hudCanvas;
@@ -50,6 +52,9 @@ public class MenuJuegoUI : MonoBehaviour
     Canvas _menuCanvas;
     TextMeshProUGUI _txtMenuSubtitulo;
     TextMeshProUGUI _txtMenuInfo;
+    GameObject _vistaPrincipal;
+    GameObject _vistaGestos;
+    TextMeshProUGUI _txtGestosModoActual;
 
     Button _btnExpHistoria;
     Button _btnExpLibre;
@@ -70,6 +75,8 @@ public class MenuJuegoUI : MonoBehaviour
 
     Button _btnPrincipal;
     TextMeshProUGUI _txtPrincipal;
+    Button _btnGestos;
+    TextMeshProUGUI _txtGestos;
     GameObject _filaGolf;
     Button _btnRecuperar;
     Button _btnManoPalo;
@@ -95,6 +102,7 @@ public class MenuJuegoUI : MonoBehaviour
     ModoJuego _modoSeleccionado = ModoJuego.Infinito;
     bool _menuAbierto;
     bool _enMenuInicial;
+    bool _vistaGestosAbierta;
     bool _inicioCompletado;
     bool _suscrito;
     string _progresoGesto;
@@ -278,6 +286,7 @@ public class MenuJuegoUI : MonoBehaviour
     {
         _enMenuInicial = esInicio;
         _menuAbierto = true;
+        _vistaGestosAbierta = false;
         if (!esInicio && gameManager)
         {
             _expSeleccionada = gameManager.ExperienciaActual;
@@ -299,6 +308,7 @@ public class MenuJuegoUI : MonoBehaviour
         }
 
         _menuAbierto = false;
+        _vistaGestosAbierta = false;
         _menuCanvas.gameObject.SetActive(false);
         EstablecerPausaGlobal(false);
         RefrescarTodo();
@@ -314,6 +324,7 @@ public class MenuJuegoUI : MonoBehaviour
     {
         _enMenuInicial = false;
         _menuAbierto = false;
+        _vistaGestosAbierta = false;
         _menuCanvas.gameObject.SetActive(false);
 
         EstablecerPausaGlobal(false);
@@ -416,17 +427,29 @@ public class MenuJuegoUI : MonoBehaviour
 
         CrearTexto(fondo, "Titulo", "DEPORTES MR · QUEST 3", 30, FontStyles.Bold, Color.white, 40f, TextAlignmentOptions.Center);
         _txtMenuSubtitulo = CrearTexto(fondo, "Subtitulo", "Menú Inicial", 20, FontStyles.Normal, ColorSeccion, 28f, TextAlignmentOptions.Center);
-        _txtMenuInfo = CrearTexto(fondo, "Info", "", 18, FontStyles.Normal, new Color(0.88f, 0.92f, 0.97f, 1f), 50f, TextAlignmentOptions.Center);
 
-        CrearTexto(fondo, "LblExperiencia", "TIPO DE PARTIDA", 17, FontStyles.Bold, ColorSeccion, 22f);
-        var filaExp = CrearFilaHorizontal(fondo, "FilaExperiencia", 56f, 12f);
+        var vistaPrincipalGo = new GameObject("VistaPrincipal");
+        var vistaPrincipalRt = vistaPrincipalGo.AddComponent<RectTransform>();
+        vistaPrincipalRt.SetParent(fondo, false);
+        var vpVl = vistaPrincipalGo.AddComponent<VerticalLayoutGroup>();
+        vpVl.spacing = 10f;
+        vpVl.childControlWidth = true;
+        vpVl.childControlHeight = true;
+        vpVl.childForceExpandWidth = true;
+        vpVl.childForceExpandHeight = false;
+        _vistaPrincipal = vistaPrincipalGo;
+
+        _txtMenuInfo = CrearTexto(vistaPrincipalRt, "Info", "", 18, FontStyles.Normal, new Color(0.88f, 0.92f, 0.97f, 1f), 50f, TextAlignmentOptions.Center);
+
+        CrearTexto(vistaPrincipalRt, "LblExperiencia", "TIPO DE PARTIDA", 17, FontStyles.Bold, ColorSeccion, 22f);
+        var filaExp = CrearFilaHorizontal(vistaPrincipalRt, "FilaExperiencia", 56f, 12f);
         _btnExpHistoria = CrearBoton(filaExp, "BtnExpHistoria", "MODO HISTORIA\n(4 Retos encadenados)", 18, () => SeleccionarExperiencia(TipoExperiencia.ModoHistoria));
         _btnExpLibre = CrearBoton(filaExp, "BtnExpLibre", "JUEGO LIBRE\n(4 Deportes infinitos)", 18, () => SeleccionarExperiencia(TipoExperiencia.JuegoLibre));
 
         // Grupo Modo Historia
         var historiaGo = new GameObject("GrupoHistoria");
         var historiaRt = historiaGo.AddComponent<RectTransform>();
-        historiaRt.SetParent(fondo, false);
+        historiaRt.SetParent(vistaPrincipalRt, false);
         var histLe = historiaGo.AddComponent<LayoutElement>();
         histLe.preferredHeight = 115f;
         var histVl = historiaGo.AddComponent<VerticalLayoutGroup>();
@@ -445,7 +468,7 @@ public class MenuJuegoUI : MonoBehaviour
         // Grupo Juego Libre (4 deportes infinitos)
         var libreGo = new GameObject("GrupoJuegoLibre");
         var libreRt = libreGo.AddComponent<RectTransform>();
-        libreRt.SetParent(fondo, false);
+        libreRt.SetParent(vistaPrincipalRt, false);
         var libreLe = libreGo.AddComponent<LayoutElement>();
         libreLe.preferredHeight = 152f;
         var libreVl = libreGo.AddComponent<VerticalLayoutGroup>();
@@ -465,9 +488,9 @@ public class MenuJuegoUI : MonoBehaviour
         _btnBoxeo = CrearBoton(filaModos2, "BtnBoxeoInf", "Boxeo\nInfinito", 17, () => SeleccionarModoLibre(ModoJuego.Boxeo));
         _btnPvp = CrearBoton(filaModos2, "BtnPvpInf", "Defensa MR\nArcade", 17, () => SeleccionarModoLibre(ModoJuego.PVP));
 
-        var txtLblPalo = CrearTexto(fondo, "LblPalo", "SELECCIONAR PALO", 17, FontStyles.Bold, ColorSeccion, 22f);
+        var txtLblPalo = CrearTexto(vistaPrincipalRt, "LblPalo", "SELECCIONAR PALO", 17, FontStyles.Bold, ColorSeccion, 22f);
         _lblPalo = txtLblPalo.gameObject;
-        var filaPalos = CrearFilaHorizontal(fondo, "FilaPalos", 74f, 10f);
+        var filaPalos = CrearFilaHorizontal(vistaPrincipalRt, "FilaPalos", 74f, 10f);
         _filaPalos = filaPalos.gameObject;
         int numPalos = selectorPalo && selectorPalo.CantidadPalos > 0 ? selectorPalo.CantidadPalos : 3;
         _btnsPalos = new Button[numPalos];
@@ -478,29 +501,115 @@ public class MenuJuegoUI : MonoBehaviour
             _btnsPalos[i] = CrearBoton(filaPalos, $"BtnPalo{i}", $"Palo {i + 1}", 17, () => SeleccionarPalo(idx), out _txtsPalos[i]);
         }
 
-        CrearTexto(fondo, "LblAcciones", "ACCIONES", 17, FontStyles.Bold, ColorSeccion, 22f);
-        _btnPrincipal = CrearBoton(fondo, "BtnPrincipal", "EMPEZAR PARTIDA", 24, AlPulsarPrincipal, out _txtPrincipal, 62f, ColorBotonPrimario);
+        CrearTexto(vistaPrincipalRt, "LblAcciones", "ACCIONES", 17, FontStyles.Bold, ColorSeccion, 22f);
+        var filaPrincipalRt = CrearFilaHorizontal(vistaPrincipalRt, "FilaPrincipal", 62f, 12f);
+        _btnPrincipal = CrearBoton(filaPrincipalRt, "BtnPrincipal", "EMPEZAR PARTIDA", 23, AlPulsarPrincipal, out _txtPrincipal, 0f, ColorBotonPrimario);
+        _btnPrincipal.gameObject.AddComponent<LayoutElement>().flexibleWidth = 2.4f;
+        _btnGestos = CrearBoton(filaPrincipalRt, "BtnGestos", "GESTOS", 19, AlPulsarGestos, out _txtGestos, 0f, ColorBotonGestos);
+        _btnGestos.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1.0f;
 
-        var filaGolfRt = CrearFilaHorizontal(fondo, "FilaGolf", 52f, 12f);
+        var filaGolfRt = CrearFilaHorizontal(vistaPrincipalRt, "FilaGolf", 52f, 12f);
         _filaGolf = filaGolfRt.gameObject;
         _btnRecuperar = CrearBoton(filaGolfRt, "BtnRecuperar", "RECUPERAR BOLA (+2)", 18, AlPulsarRecuperar, out _, 0f, ColorBotonAviso);
         _btnManoPalo = CrearBoton(filaGolfRt, "BtnManoPalo", "Mano palo: Derecha", 18, AlPulsarManoPalo, out _txtManoPalo, 0f, ColorBotonNormal);
 
-        var filaTenisRt = CrearFilaHorizontal(fondo, "FilaTenis", 52f, 12f);
+        var filaTenisRt = CrearFilaHorizontal(vistaPrincipalRt, "FilaTenis", 52f, 12f);
         _filaTenis = filaTenisRt.gameObject;
         _btnCadenciaTenis = CrearBoton(filaTenisRt, "BtnCadenciaTenis", "Cadencia: Normal", 18, AlPulsarCadenciaTenis, out _txtCadenciaTenis, 0f, ColorBotonNormal);
         _btnManoTenis = CrearBoton(filaTenisRt, "BtnManoTenis", "Mano raqueta: Derecha", 18, AlPulsarManoTenis, out _txtManoTenis, 0f, ColorBotonNormal);
 
-        var filaUtilRt = CrearFilaHorizontal(fondo, "FilaUtilidades", 52f, 12f);
+        var filaUtilRt = CrearFilaHorizontal(vistaPrincipalRt, "FilaUtilidades", 52f, 12f);
         _filaUtil = filaUtilRt.gameObject;
         _btnRecolocar = CrearBoton(filaUtilRt, "BtnRecolocar", "Recolocar zona", 18, AlPulsarRecolocar, out _txtRecolocar);
         _btnGuia = CrearBoton(filaUtilRt, "BtnGuia", "Guía visual: ON", 18, AlPulsarGuia, out _txtGuia);
         _btnRecalibrarManos = CrearBoton(filaUtilRt, "BtnRecalibrarManos", "Recalibrar manos", 18, AlPulsarRecalibrarManos, out _, 0f, ColorBotonNormal);
 
-        var filaReiniciarRt = CrearFilaHorizontal(fondo, "FilaReiniciarSaltar", 52f, 12f);
+        var filaReiniciarRt = CrearFilaHorizontal(vistaPrincipalRt, "FilaReiniciarSaltar", 52f, 12f);
         _filaReiniciar = filaReiniciarRt.gameObject;
         _btnReiniciar = CrearBoton(filaReiniciarRt, "BtnReiniciar", "REINICIAR", 18, AlPulsarReiniciar, out _txtReiniciar, 0f, ColorBotonNormal);
         _btnSaltarNivel = CrearBoton(filaReiniciarRt, "BtnSaltarNivel", "SALTAR NIVEL", 18, AlPulsarSaltarNivel, out _txtSaltarNivel, 0f, ColorBotonHistoria);
+
+        CrearVistaGestos(fondo);
+    }
+
+    void CrearVistaGestos(RectTransform padre)
+    {
+        var vistaGo = new GameObject("VistaGestos");
+        var vistaRt = vistaGo.AddComponent<RectTransform>();
+        vistaRt.SetParent(padre, false);
+
+        var vl = vistaGo.AddComponent<VerticalLayoutGroup>();
+        vl.spacing = 8f;
+        vl.childControlWidth = true;
+        vl.childControlHeight = true;
+        vl.childForceExpandWidth = true;
+        vl.childForceExpandHeight = false;
+
+        _txtGestosModoActual = CrearTexto(vistaRt, "GestosModoActual", "", 17, FontStyles.Bold, new Color(0.95f, 0.88f, 0.45f, 1f), 44f, TextAlignmentOptions.Center);
+
+        CrearTarjetaGesto(vistaRt, "GestoMenu",
+            "1. Palma hacia la cara  ·  [Todos los modos]  (~0.55 s)",
+            "4 dedos extendidos, palma mirando a tu cabeza, mano quieta  →  Abrir / Cerrar Menú");
+
+        CrearTarjetaGesto(vistaRt, "GestoGuia",
+            "2. 1 dedo (Índice)  ·  [Solo Golf · Menú cerrado]  (~0.55 s)",
+            "Solo índice extendido, resto doblados  →  Alternar Guía Visual");
+
+        CrearTarjetaGesto(vistaRt, "GestoPalo",
+            "3. 2 dedos (Victoria / Paz)  ·  [Solo Golf]  (~0.55 s)",
+            "Índice + medio extendidos, anular y meñique doblados  →  Cambiar Palo");
+
+        CrearTarjetaGesto(vistaRt, "GestoBolaCaliente",
+            "4. 3 dedos  ·  [Solo Golf · Menú cerrado]  (~0.55 s)",
+            "Índice + medio + anular extendidos, meñique doblado  →  Activar / Desactivar Bola Caliente");
+
+        CrearTarjetaGesto(vistaRt, "GestoRecuperar",
+            "5. Puño cerrado  ·  [Solo Golf · Menú cerrado · Golpes > 0]  (~1.1 s)",
+            "Todos los dedos doblados (puño cerrado)  →  Recuperar bola (+2 golpes)");
+
+        CrearTarjetaGesto(vistaRt, "ReglasModos",
+            "REGLAS POR MODO (SIN FALSOS POSITIVOS)",
+            "• Golf: la mano del palo queda bloqueada; haz los gestos con tu mano libre y quieta.\n" +
+            "• Tenis: mano de la raqueta bloqueada; en la mano libre solo está activo el gesto de Menú.\n" +
+            "• Boxeo y Defensa MR: solo gesto de Menú (cero gestos de dedos o puños al boxear).\n" +
+            "• Saltar nivel: disponible únicamente desde el botón del menú.",
+            122f);
+
+        CrearBoton(vistaRt, "BtnVolverDeGestos", "← VOLVER AL MENÚ", 21, AlPulsarGestos, out _, 56f, ColorBotonPrimario);
+
+        _vistaGestos = vistaGo;
+        _vistaGestos.SetActive(false);
+    }
+
+    static void CrearTarjetaGesto(RectTransform padre, string nombre, string titulo, string descripcion, float alto = 74f)
+    {
+        var cardGo = new GameObject(nombre);
+        var cardRt = cardGo.AddComponent<RectTransform>();
+        cardRt.SetParent(padre, false);
+
+        var le = cardGo.AddComponent<LayoutElement>();
+        le.preferredHeight = alto;
+
+        var img = cardGo.AddComponent<Image>();
+        img.color = ColorTarjetaGesto;
+        img.raycastTarget = false;
+
+        var vl = cardGo.AddComponent<VerticalLayoutGroup>();
+        vl.padding = new RectOffset(14, 14, 7, 7);
+        vl.spacing = 2f;
+        vl.childControlWidth = true;
+        vl.childControlHeight = true;
+        vl.childForceExpandWidth = true;
+        vl.childForceExpandHeight = false;
+
+        CrearTexto(cardRt, "Titulo", titulo, 17, FontStyles.Bold, ColorSeccion, 22f);
+        CrearTexto(cardRt, "Desc", descripcion, 15, FontStyles.Normal, new Color(0.92f, 0.95f, 0.99f, 1f), Mathf.Max(26f, alto - 38f));
+    }
+
+    void AlPulsarGestos()
+    {
+        _vistaGestosAbierta = !_vistaGestosAbierta;
+        RefrescarTodo();
     }
 
     void ConfigurarInteraccionXR(GameObject canvasGo, Canvas canvas, float ancho, float alto)
@@ -726,9 +835,16 @@ public class MenuJuegoUI : MonoBehaviour
         ActualizarColorBoton(_btnExpHistoria, mostrarOpcionesHistoria ? ColorBotonHistoria : ColorBotonNormal);
         ActualizarColorBoton(_btnExpLibre, !mostrarOpcionesHistoria ? ColorBotonActivo : ColorBotonNormal);
 
+        if (_vistaPrincipal) _vistaPrincipal.SetActive(!_vistaGestosAbierta);
+        if (_vistaGestos) _vistaGestos.SetActive(_vistaGestosAbierta);
+        if (_txtGestosModoActual) _txtGestosModoActual.text = ObtenerResumenGestosModo(deporteActual);
+        if (_txtGestos) _txtGestos.text = _vistaGestosAbierta ? "VOLVER" : "GESTOS";
+
         if (historiaVictoria)
         {
-            _txtMenuSubtitulo.text = "¡MODO HISTORIA COMPLETADO!";
+            _txtMenuSubtitulo.text = _vistaGestosAbierta
+                ? "Guía de Gestos · Mano Libre y Quieta"
+                : "¡MODO HISTORIA COMPLETADO!";
             _txtMenuInfo.text = "¡Enhorabuena! Has superado los 4 retos MR: Golf, Tenis Breakout, Boxeo y Defensa MR.";
             _txtHistoriaRuta.text = "✓ 1. Golf   ✓ 2. Tenis Breakout   ✓ 3. Boxeo   ✓ 4. Defensa MR";
         }
@@ -736,6 +852,10 @@ public class MenuJuegoUI : MonoBehaviour
         {
             _txtMenuSubtitulo.text = _progresoGesto;
             _txtMenuInfo.text = "Mantén el gesto un instante...";
+        }
+        else if (_vistaGestosAbierta)
+        {
+            _txtMenuSubtitulo.text = "Guía de Gestos · Mano Libre y Quieta";
         }
         else if (_enMenuInicial)
         {
@@ -878,6 +998,17 @@ public class MenuJuegoUI : MonoBehaviour
         {
             _txtSaltarNivel.text = "SALTAR HOYO";
         }
+    }
+
+    static string ObtenerResumenGestosModo(ModoJuego deporte)
+    {
+        return deporte switch
+        {
+            ModoJuego.Tenis => "Modo actual: Tenis — Mano de raqueta bloqueada; en mano libre solo Menú.",
+            ModoJuego.Boxeo => "Modo actual: Boxeo — Solo gesto de Menú activo (palma hacia la cara).",
+            ModoJuego.PVP => "Modo actual: Defensa MR — Solo gesto de Menú activo (palma hacia la cara).",
+            _ => "Modo actual: Golf — Activos los 5 gestos en la mano libre y quieta (menú cerrado)."
+        };
     }
 
     string ObtenerResumenDeporteLibre(ModoJuego deporte)
