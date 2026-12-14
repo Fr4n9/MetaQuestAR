@@ -140,8 +140,8 @@ public class TenisManager : MonoBehaviour
             if (escenarioExteriorPersonalizado && !breakoutEntorno.escenarioExteriorPersonalizado)
                 breakoutEntorno.escenarioExteriorPersonalizado = escenarioExteriorPersonalizado;
 
-            breakoutEntorno.OnPiezaRota -= AlRompersePiezaBreakout;
-            breakoutEntorno.OnPiezaRota += AlRompersePiezaBreakout;
+            breakoutEntorno.OnZonaRota -= AlRomperseZonaBreakout;
+            breakoutEntorno.OnZonaRota += AlRomperseZonaBreakout;
             breakoutEntorno.OnDianaDoradaAcertada -= AlAcertarDianaDorada;
             breakoutEntorno.OnDianaDoradaAcertada += AlAcertarDianaDorada;
         }
@@ -156,7 +156,7 @@ public class TenisManager : MonoBehaviour
         StopAllCoroutines();
         if (breakoutEntorno)
         {
-            breakoutEntorno.OnPiezaRota -= AlRompersePiezaBreakout;
+            breakoutEntorno.OnZonaRota -= AlRomperseZonaBreakout;
             breakoutEntorno.OnDianaDoradaAcertada -= AlAcertarDianaDorada;
             breakoutEntorno.DesactivarBreakout();
         }
@@ -595,19 +595,18 @@ public class TenisManager : MonoBehaviour
             StartCoroutine(RespawnDianaNormalCoroutine(diana));
     }
 
-    void AlRompersePiezaBreakout(PiezaBreakoutMRUK pieza, Vector3 puntoImpacto)
+    void AlRomperseZonaBreakout(Vector3 puntoImpacto, float radioAfectado, bool esTecho)
     {
         if (!_activo || _rondaFinalizada) return;
         _piezasRotas++;
-        string origen = pieza && pieza.EsTecho ? "TECHO ROTO" : "MURO ROTO";
+        string origen = esTecho ? "TECHO ROTO" : "MURO ROTO";
         SumarPuntos(puntosPorPieza, $"+{puntosPorPieza} pts · {origen}");
         if (_popupsPuntos)
         {
             _popupsPuntos.ActualizarCabeza(espacio ? espacio.cabeza : null);
             _popupsPuntos.Mostrar(puntoImpacto, $"+{puntosPorPieza}", new Color(0.32f, 0.95f, 1f, 1f), escala: 0.95f, duracion: 0.85f);
         }
-        if (pieza)
-            ReubicarDianasEnZonaRota(pieza);
+        ReubicarDianasEnZonaRota(puntoImpacto, radioAfectado);
     }
 
     void AlAcertarDianaDorada(DianaDoradaTenis diana)
@@ -647,17 +646,16 @@ public class TenisManager : MonoBehaviour
         ReubicarDianaNormal(diana);
     }
 
-    void ReubicarDianasEnZonaRota(PiezaBreakoutMRUK pieza)
+    void ReubicarDianasEnZonaRota(Vector3 centroRoto, float radioRoto)
     {
-        if (!pieza) return;
-        float radioAfectado = pieza.RadioCelda + 0.24f;
+        float radioAfectado = radioRoto + 0.24f;
         float radio2 = radioAfectado * radioAfectado;
 
         for (int i = 0; i < _dianas.Count; i++)
         {
             var d = _dianas[i];
             if (!d || !d.gameObject.activeInHierarchy || d.Acertada) continue;
-            if ((d.PosicionSuperficie - pieza.CentroMundo).sqrMagnitude <= radio2)
+            if ((d.PosicionSuperficie - centroRoto).sqrMagnitude <= radio2)
                 ReubicarDianaNormal(d);
         }
     }

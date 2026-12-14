@@ -1273,6 +1273,26 @@ public static class GeneradorPrefabsProyecto
             modificada = true;
         }
 
+        var modificador = playSpace ? playSpace.GetComponent<ModificadorMeshMRUK>() : Object.FindFirstObjectByType<ModificadorMeshMRUK>();
+        if (!modificador && playSpace) modificador = playSpace.gameObject.AddComponent<ModificadorMeshMRUK>();
+        if (modificador)
+        {
+            modificador.effectMesh = effectMesh;
+            modificador.pintorMesh = pintor;
+            modificador.espacio = playSpace;
+            EditorUtility.SetDirty(modificador);
+            modificada = true;
+        }
+
+        var gm = playSpace ? playSpace.GetComponent<GameManager>() : Object.FindFirstObjectByType<GameManager>();
+        if (gm)
+        {
+            if (modificador) gm.modificadorMesh = modificador;
+            if (pintor) gm.pintorMesh = pintor;
+            EditorUtility.SetDirty(gm);
+            modificada = true;
+        }
+
         if (tenis && pintor)
         {
             tenis.pintorMesh = pintor;
@@ -1288,6 +1308,7 @@ public static class GeneradorPrefabsProyecto
                 breakout.espacio = playSpace;
                 breakout.effectMesh = effectMesh;
                 breakout.pintorMesh = pintor;
+                if (modificador) breakout.modificadorMesh = modificador;
                 breakout.roomColliders = Object.FindFirstObjectByType<RoomColliders>();
                 if (prefabDianaDorada) breakout.dianaDoradaPrefab = prefabDianaDorada;
                 if (prefabSalaTenis) breakout.escenarioExteriorPersonalizado = prefabSalaTenis;

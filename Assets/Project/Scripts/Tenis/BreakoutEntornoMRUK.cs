@@ -6,12 +6,16 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Gestiona el modo Breakout sobre EffectMesh para Tenis:
-/// - Segmenta únicamente paredes (WALL_FACE, INNER_WALL_FACE) y techo (CEILING) de la sala actual
-///   en celdas independientes con OclusionPassthrough + PintadoMRUK (sin tocar FLOOR ni muebles).
-/// - Excluye aberturas DOOR_FRAME / WINDOW_FRAME dejándolas como oclusión fija no rompible.
-/// - Coordina RoomColliders (desactiva BoxCollider sólido de paredes en Tenis y lo restaura al salir).
+/// Gestiona el modo Breakout directamente sobre la malla real de EffectMesh (MRUK) para Tenis:
+/// - NO oculta EffectMesh ni sustituye paredes/techo por quads nuevos.
+/// - Delega en ModificadorMeshMRUK la subdivisión conforme de las mallas reales de paredes y techo
+///   (WALL_FACE, INNER_WALL_FACE, CEILING y GLOBAL_MESH) y la eliminación real de triángulos al impactar
+///   una PelotaTenis golpeada (actualizando MeshFilter y MeshCollider del propio EffectMeshObject).
+/// - Protege suelo (FLOOR), muebles y aberturas DOOR_FRAME / WINDOW_FRAME.
+/// - Coordina RoomColliders (desactiva el BoxCollider sólido completo de paredes/techo en Tenis y lo restaura al salir).
 /// - Coloca un escenario virtual exterior 3D opaco + dianas doradas detrás de paredes y techo.
+/// - Al salir de Tenis, restaura todos los triángulos originales desde el snapshot base para que otros modos
+///   puedan seguir pintando sobre la sala intacta.
 /// </summary>
 public class BreakoutEntornoMRUK : MonoBehaviour
 {
@@ -19,11 +23,18 @@ public class BreakoutEntornoMRUK : MonoBehaviour
     public PlaySpace espacio;
     public EffectMesh effectMesh;
     public PintorMeshMRUK pintorMesh;
+    public ModificadorMeshMRUK modificadorMesh;
     public RoomColliders roomColliders;
 
-    [Header("Segmentación de Paredes y Techo")]
+    [Header("Subdivisión y Rotura de EffectMesh")]
+    [Tooltip("Tamaño objetivo de arista al subdividir paredes de EffectMesh (m).")]
     public float tamanoCeldaPared = 0.38f;
+    [Tooltip("Tamaño objetivo de arista al subdividir techo de EffectMesh (m).")]
     public float tamanoCeldaTecho = 0.45f;
+    [Tooltip("Radio de recorte de triángulos en pared al impactar una pelota (m).")]
+    public float radioRoturaPared = 0.28f;
+    [Tooltip("Radio de recorte de triángulos en techo al impactar una pelota (m).")]
+    public float radioRoturaTecho = 0.33f;
 
     [Header("Dianas Doradas Tras Muros y Techo")]
     public GameObject dianaDoradaPrefab;
@@ -36,19 +47,19 @@ public class BreakoutEntornoMRUK : MonoBehaviour
     [Tooltip("Prefab SalaEntrenamientoTenis.prefab (o un GameObject ya colocado en la escena) usado como escenario detrás de paredes y techo.")]
     public GameObject escenarioExteriorPersonalizado;
 
-    const MRUKAnchor.SceneLabels EtiquetasPared =
-        MRUKAnchor.SceneLabels.WALL_FACE | MRUKAnchor.SceneLabels.INNER_WALL_FACE;
+    struct ZonaRota
+    {
+        public Vector3 centro;
+        public float radio;
 
-    const MRUKAnchor.SceneLabels EtiquetasOcultarEffectMesh =
-        MRUKAnchor.SceneLabels.WALL_FACE |
-        MRUKAnchor.SceneLabels.INNER_WALL_FACE |
-        MRUKAnchor.SceneLabels.INVISIBLE_WALL_FACE |
-        MRUKAnchor.SceneLabels.CEILING |
-        MRUKAnchor.SceneLabels.GLOBAL_MESH;
+        public ZonaRota(Vector3 centro, float radio)
+        {
+            this.centro = centro;
+            this.radio = radio;
+        }
+    }
 
-    readonly List<MeshRenderer> _renderersEffectMeshOcultos = new();
-    readonly List<GameObject> _contenedoresPiezas = new();
-    readonly List<PiezaBreakoutMRUK> _piezasRompibles = new();
+    readonly List<ZonaRota> _zonasRotas = new();
     readonly List<Pose> _posesDianasDoradas = new();
     readonly List<DianaDoradaTenis> _dianasDoradas = new();
 
@@ -57,18 +68,20 @@ public class BreakoutEntornoMRUK : MonoBehaviour
     GameObject _contenedorDianasDoradas;
     ParticleSystem[] _poolParticulas;
     int _indiceParticulas;
-
-    Mesh _mallaQuadCompartida;
     Material _matParticula;
 
-    MRUKRoom _salaSegmentada;
+    MRUKRoom _salaConstruida;
+    float _sueloMinimoSala;
     bool _breakoutActivo;
     bool _construido;
 
     public bool BreakoutActivo => _breakoutActivo;
-    public int TotalPiezasRompibles => _piezasRompibles.Count;
+    public int TotalTriangulosRompibles => modificadorMesh ? modificadorMesh.ContarTriangulosRompiblesBreakout() : 0;
 
-    public event Action<PiezaBreakoutMRUK, Vector3> OnPiezaRota;
+    /// <summary>
+    /// Disparado cuando una pelota recorta triángulos reales de EffectMesh: (puntoImpacto, radioAfectado, esTecho).
+    /// </summary>
+    public event Action<Vector3, float, bool> OnZonaRota;
     public event Action<DianaDoradaTenis> OnDianaDoradaAcertada;
 
     void Awake()
@@ -78,11 +91,9 @@ public class BreakoutEntornoMRUK : MonoBehaviour
 
     void OnDestroy()
     {
-        DesuscribirEventosSala();
         DesactivarBreakout();
-        LimpiarGeometriaConstruida();
+        LimpiarRecursosConstruidos();
 
-        if (_mallaQuadCompartida) Destroy(_mallaQuadCompartida);
         if (_matParticula) Destroy(_matParticula);
     }
 
@@ -94,6 +105,18 @@ public class BreakoutEntornoMRUK : MonoBehaviour
         if (!pintorMesh) pintorMesh = GetComponent<PintorMeshMRUK>();
         if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
         if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
+        if (!modificadorMesh) modificadorMesh = GetComponent<ModificadorMeshMRUK>();
+        if (!modificadorMesh) modificadorMesh = FindFirstObjectByType<ModificadorMeshMRUK>();
+        if (!modificadorMesh) modificadorMesh = gameObject.AddComponent<ModificadorMeshMRUK>();
+
+        if (modificadorMesh)
+        {
+            if (effectMesh && !modificadorMesh.effectMesh) modificadorMesh.effectMesh = effectMesh;
+            if (pintorMesh && !modificadorMesh.pintorMesh) modificadorMesh.pintorMesh = pintorMesh;
+            if (espacio && !modificadorMesh.espacio) modificadorMesh.espacio = espacio;
+            modificadorMesh.longitudMaxAristaPared = Mathf.Max(0.20f, tamanoCeldaPared);
+            modificadorMesh.longitudMaxAristaTecho = Mathf.Max(0.22f, tamanoCeldaTecho);
+        }
     }
 
     public void ActivarBreakout()
@@ -107,29 +130,31 @@ public class BreakoutEntornoMRUK : MonoBehaviour
 
         if (sala == null)
         {
-            Debug.LogWarning("[BreakoutEntornoMRUK] No hay sala MRUK cargada para segmentar paredes y techo.", this);
+            Debug.LogWarning("[BreakoutEntornoMRUK] No hay sala MRUK cargada para activar Breakout sobre EffectMesh.", this);
             return;
         }
 
-        if (!_construido || _salaSegmentada != sala)
+        if (!_construido || _salaConstruida != sala)
         {
-            LimpiarGeometriaConstruida();
-            ConstruirTodoParaSala(sala);
+            LimpiarRecursosConstruidos();
+            ConstruirEscenarioYObjetivosParaSala(sala);
         }
 
-        // Desactivar BoxCollider sólido completo de paredes para permitir atravesar huecos (FLOOR intacto)
+        // 1. Desactivar los BoxCollider monolíticos de paredes/techo para que los huecos de la Mesh real sean atravesables
         if (roomColliders)
             roomColliders.EstablecerCollidersParedesActivos(false);
 
-        SuscribirEventosSala(sala);
-        RecolectarRenderersEffectMeshAOcultar();
-        EstablecerRenderersEffectMeshOriginales(false);
-
-        for (int i = 0; i < _contenedoresPiezas.Count; i++)
+        // 2. Activar MeshCollider y receptor de impactos directamente sobre las mallas reales de EffectMesh
+        if (modificadorMesh)
         {
-            if (_contenedoresPiezas[i])
-                _contenedoresPiezas[i].SetActive(true);
+            modificadorMesh.OnImpactoPelotaEnMalla -= AlImpactarPelotaEnMalla;
+            modificadorMesh.OnImpactoPelotaEnMalla += AlImpactarPelotaEnMalla;
+            PhysicsMaterial physPared = roomColliders ? roomColliders.mueble : null;
+            modificadorMesh.EstablecerMeshCollidersBreakoutActivos(true, physPared);
         }
+
+        if (pintorMesh)
+            pintorMesh.SincronizarMaterialesEnMallas();
 
         if (_contenedorFondo)
             _contenedorFondo.SetActive(true);
@@ -143,13 +168,14 @@ public class BreakoutEntornoMRUK : MonoBehaviour
     public void DesactivarBreakout()
     {
         _breakoutActivo = false;
-        DesuscribirEventosSala();
         StopAllCoroutines();
+        _zonasRotas.Clear();
 
-        for (int i = 0; i < _contenedoresPiezas.Count; i++)
+        if (modificadorMesh)
         {
-            if (_contenedoresPiezas[i])
-                _contenedoresPiezas[i].SetActive(false);
+            modificadorMesh.OnImpactoPelotaEnMalla -= AlImpactarPelotaEnMalla;
+            modificadorMesh.EstablecerMeshCollidersBreakoutActivos(false);
+            modificadorMesh.RestaurarTodasLasMallas();
         }
 
         if (_contenedorFondo)
@@ -164,9 +190,7 @@ public class BreakoutEntornoMRUK : MonoBehaviour
                 _dianasDoradas[i].Ocultar();
         }
 
-        // Restaurar mallas originales de EffectMesh y BoxCollider sólido de paredes
-        EstablecerRenderersEffectMeshOriginales(true);
-
+        // Restaurar BoxCollider sólido de paredes/techo para Golf, Boxeo y Defensa MR
         if (roomColliders)
             roomColliders.EstablecerCollidersParedesActivos(true);
     }
@@ -174,12 +198,10 @@ public class BreakoutEntornoMRUK : MonoBehaviour
     public void RestaurarPiezasYObjetivos()
     {
         StopAllCoroutines();
+        _zonasRotas.Clear();
 
-        for (int i = 0; i < _piezasRompibles.Count; i++)
-        {
-            if (_piezasRompibles[i])
-                _piezasRompibles[i].Restaurar();
-        }
+        if (modificadorMesh)
+            modificadorMesh.RestaurarEtiquetas(ModificadorMeshMRUK.EtiquetasBreakoutVisual);
 
         if (_breakoutActivo)
             ColocarDianasDoradas();
@@ -187,13 +209,11 @@ public class BreakoutEntornoMRUK : MonoBehaviour
 
     public bool EstaSuperficieRotaEn(Vector3 puntoMundo, float margenExtra = 0.20f)
     {
-        for (int i = 0; i < _piezasRompibles.Count; i++)
+        for (int i = 0; i < _zonasRotas.Count; i++)
         {
-            var pieza = _piezasRompibles[i];
-            if (!pieza || !pieza.EstaRota) continue;
-
-            float radio = pieza.RadioCelda + margenExtra;
-            if ((pieza.CentroMundo - puntoMundo).sqrMagnitude <= radio * radio)
+            var zona = _zonasRotas[i];
+            float r = zona.radio + margenExtra;
+            if ((zona.centro - puntoMundo).sqrMagnitude <= r * r)
                 return true;
         }
         return false;
@@ -217,140 +237,72 @@ public class BreakoutEntornoMRUK : MonoBehaviour
         return mejor;
     }
 
-    public PiezaBreakoutMRUK BuscarPiezaIntactaCercana(Vector3 desde)
+    void AlImpactarPelotaEnMalla(MRUKAnchor ancla, bool esTecho, Vector3 puntoImpacto, Vector3 normalImpacto)
     {
-        PiezaBreakoutMRUK mejor = null;
-        float mejorDist = float.MaxValue;
-        for (int i = 0; i < _piezasRompibles.Count; i++)
-        {
-            var p = _piezasRompibles[i];
-            if (!p || p.EstaRota) continue;
-            float dist = (p.CentroMundo - desde).sqrMagnitude;
-            if (dist < mejorDist)
-            {
-                mejorDist = dist;
-                mejor = p;
-            }
-        }
-        return mejor;
+        if (!_breakoutActivo || !modificadorMesh) return;
+
+        // No romper aberturas de puerta o ventana
+        if (!esTecho && PuntoEnAberturaPared(puntoImpacto))
+            return;
+
+        float radio = esTecho ? Mathf.Max(0.18f, radioRoturaTecho) : Mathf.Max(0.16f, radioRoturaPared);
+
+        bool rompio = modificadorMesh.RecortarTriangulosEnEsfera(
+            puntoImpacto,
+            radio,
+            ModificadorMeshMRUK.EtiquetasBreakoutVisual,
+            _sueloMinimoSala + 0.14f,
+            PuntoEnAberturaPared,
+            out int triangulosEliminados,
+            out bool afectoTecho,
+            anclaPrioritaria: ancla);
+
+        if (!rompio || triangulosEliminados <= 0) return;
+
+        bool rotoEnTecho = esTecho || afectoTecho;
+        _zonasRotas.Add(new ZonaRota(puntoImpacto, radio));
+
+        EmitirParticulas(puntoImpacto, new Color(0.45f, 0.92f, 1f, 1f), 14);
+        if (AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirRoturaPieza(puntoImpacto);
+
+        OnZonaRota?.Invoke(puntoImpacto, radio, rotoEnTecho);
     }
 
-    void ConstruirTodoParaSala(MRUKRoom sala)
+    bool PuntoEnAberturaPared(Vector3 puntoMundo)
     {
-        _salaSegmentada = sala;
-        AsegurarRecursosCompartidos();
+        return espacio && espacio.EstaEnAberturaPared(puntoMundo);
+    }
+
+    void ConstruirEscenarioYObjetivosParaSala(MRUKRoom sala)
+    {
+        _salaConstruida = sala;
+        AsegurarRecursosParticulas();
         AsegurarPoolParticulas();
 
-        Material matOclusion = ResolverMaterialOclusion();
-        Material matPintado = pintorMesh ? pintorMesh.materialPintado : null;
-        Material[] matsRompible = matPintado && matOclusion
-            ? new[] { matOclusion, matPintado }
-            : (matOclusion ? new[] { matOclusion } : new[] { matPintado });
-        Material[] matsFija = matOclusion ? new[] { matOclusion } : matsRompible;
-        PhysicsMaterial physPared = roomColliders ? roomColliders.mueble : null;
-
         Vector3 centroSala = CalcularCentroSala(sala);
-        float sueloY = CalcularSueloMinimoSala(sala, centroSala);
+        _sueloMinimoSala = CalcularSueloMinimoSala(sala, centroSala);
 
+        _posesDianasDoradas.Clear();
         foreach (var ancla in sala.Anchors)
         {
             if (!ancla || !ancla.PlaneRect.HasValue) continue;
-
-            // El suelo (FLOOR) y muebles NO se segmentan nunca
             if (ancla.HasAnyLabel(MRUKAnchor.SceneLabels.FLOOR)) continue;
 
-            bool esPared = ancla.HasAnyLabel(EtiquetasPared);
+            bool esPared = ancla.HasAnyLabel(ModificadorMeshMRUK.EtiquetasPared);
             bool esTecho = ancla.HasAnyLabel(MRUKAnchor.SceneLabels.CEILING);
             if (!esPared && !esTecho) continue;
 
-            SegmentarAncla(ancla, esTecho, centroSala, sueloY, matsRompible, matsFija, physPared);
+            RecolectarPosesDianasDoradasParaAncla(ancla, esTecho, centroSala, _sueloMinimoSala);
         }
 
-        RecolectarRenderersEffectMeshAOcultar();
-        ConstruirFondoExterior(centroSala, sueloY);
+        ConstruirFondoExterior(centroSala, _sueloMinimoSala);
         ConstruirPoolDianasDoradas();
 
         _construido = true;
     }
 
-    void RecolectarRenderersEffectMeshAOcultar()
-    {
-        if (!effectMesh || effectMesh.EffectMeshObjects == null) return;
-
-        // Ocultar en Tenis los renderers originales de paredes, techo y GLOBAL_MESH
-        // (GLOBAL_MESH cubre toda la habitación con OclusionPassthrough y taparía los huecos).
-        // FLOOR y muebles NO se tocan y siguen ocluyendo normalmente.
-        foreach (var kvp in effectMesh.EffectMeshObjects)
-        {
-            var ancla = kvp.Key;
-            var obj = kvp.Value;
-            if (!ancla || obj == null || !obj.effectMeshGO) continue;
-            if (ancla.HasAnyLabel(MRUKAnchor.SceneLabels.FLOOR)) continue;
-            if (!ancla.HasAnyLabel(EtiquetasOcultarEffectMesh)) continue;
-
-            var renderers = obj.effectMeshGO.GetComponentsInChildren<MeshRenderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                if (renderers[i] && !_renderersEffectMeshOcultos.Contains(renderers[i]))
-                    _renderersEffectMeshOcultos.Add(renderers[i]);
-            }
-        }
-    }
-
-    void SuscribirEventosSala(MRUKRoom sala)
-    {
-        DesuscribirEventosSala();
-        if (sala == null) return;
-        sala.AnchorUpdatedEvent.AddListener(AlActualizarAnclaMRUK);
-        sala.AnchorCreatedEvent.AddListener(AlActualizarAnclaMRUK);
-    }
-
-    void DesuscribirEventosSala()
-    {
-        if (_salaSegmentada == null) return;
-        _salaSegmentada.AnchorUpdatedEvent.RemoveListener(AlActualizarAnclaMRUK);
-        _salaSegmentada.AnchorCreatedEvent.RemoveListener(AlActualizarAnclaMRUK);
-    }
-
-    void AlActualizarAnclaMRUK(MRUKAnchor ancla)
-    {
-        if (!_breakoutActivo || !ancla) return;
-        if (ancla.HasAnyLabel(MRUKAnchor.SceneLabels.FLOOR)) return;
-        if (!ancla.HasAnyLabel(EtiquetasOcultarEffectMesh)) return;
-
-        // EffectMesh recrea su MeshRenderer al actualizarse un ancla: volver a ocultarlo tras 1 frame
-        StartCoroutine(OcultarAnclaRecreadaCoroutine());
-    }
-
-    IEnumerator OcultarAnclaRecreadaCoroutine()
-    {
-        yield return null;
-        if (!_breakoutActivo) yield break;
-        RecolectarRenderersEffectMeshAOcultar();
-        EstablecerRenderersEffectMeshOriginales(false);
-    }
-
-    void EstablecerRenderersEffectMeshOriginales(bool activos)
-    {
-        for (int i = _renderersEffectMeshOcultos.Count - 1; i >= 0; i--)
-        {
-            if (!_renderersEffectMeshOcultos[i])
-            {
-                _renderersEffectMeshOcultos.RemoveAt(i);
-                continue;
-            }
-            _renderersEffectMeshOcultos[i].enabled = activos;
-        }
-    }
-
-    void SegmentarAncla(
-        MRUKAnchor ancla,
-        bool esTecho,
-        Vector3 centroSala,
-        float sueloY,
-        Material[] matsRompible,
-        Material[] matsFija,
-        PhysicsMaterial physMaterial)
+    void RecolectarPosesDianasDoradasParaAncla(MRUKAnchor ancla, bool esTecho, Vector3 centroSala, float sueloY)
     {
         Rect rect = ancla.PlaneRect.Value;
         if (rect.width < 0.20f || rect.height < 0.20f) return;
@@ -361,20 +313,12 @@ public class BreakoutEntornoMRUK : MonoBehaviour
 
         float anchoCelda = rect.width / cols;
         float altoCelda = rect.height / filas;
-        float radioCelda = 0.5f * Mathf.Sqrt(anchoCelda * anchoCelda + altoCelda * altoCelda);
 
         Vector3 normalHaciaSala = CalcularNormalHaciaSala(ancla, esTecho, centroSala);
         Vector3 normalHaciaFuera = -normalHaciaSala;
 
-        var contenedor = new GameObject($"Breakout_{(esTecho ? "Techo" : "Pared")}_{ancla.name}");
-        contenedor.transform.SetParent(ancla.transform, false);
-        contenedor.transform.localPosition = Vector3.zero;
-        contenedor.transform.localRotation = Quaternion.identity;
-        contenedor.transform.localScale = Vector3.one;
-        _contenedoresPiezas.Add(contenedor);
-
         bool tieneBoundary = ancla.PlaneBoundary2D != null && ancla.PlaneBoundary2D.Count >= 3;
-        int piezasParedEstaAncla = 0;
+        int candidatasEnAncla = 0;
 
         for (int ix = 0; ix < cols; ix++)
         {
@@ -386,58 +330,29 @@ public class BreakoutEntornoMRUK : MonoBehaviour
                     continue;
 
                 Vector3 centroMundo = ancla.transform.TransformPoint(new Vector3(cx, cy, 0f));
-                bool enAbertura = !esTecho && espacio && espacio.EstaEnAberturaPared(centroMundo);
+                if (!esTecho && PuntoEnAberturaPared(centroMundo))
+                    continue;
 
-                var go = new GameObject(enAbertura ? $"Fija_{ix}_{iy}" : $"Pieza_{ix}_{iy}");
-                go.transform.SetParent(contenedor.transform, false);
-                go.transform.localPosition = new Vector3(cx, cy, 0f);
-                go.transform.localRotation = Quaternion.identity;
-                go.transform.localScale = new Vector3(anchoCelda, altoCelda, 1f);
+                bool esCandidatoDorado = esTecho
+                    ? ((ix + iy) % 2 == 0)
+                    : (centroMundo.y >= sueloY + 0.95f && centroMundo.y <= sueloY + 2.25f && (ix % 2 == 0) && (iy % 2 == 0));
 
-                var mf = go.AddComponent<MeshFilter>();
-                mf.sharedMesh = _mallaQuadCompartida;
+                if (!esCandidatoDorado) continue;
 
-                var mr = go.AddComponent<MeshRenderer>();
-                mr.shadowCastingMode = ShadowCastingMode.Off;
-                mr.receiveShadows = false;
-                mr.sharedMaterials = enAbertura ? matsFija : matsRompible;
-
-                var box = go.AddComponent<BoxCollider>();
-                box.size = new Vector3(1f, 1f, 0.08f);
-                box.center = Vector3.zero;
-                box.material = physMaterial;
-
-                if (!enAbertura)
-                {
-                    var pieza = go.AddComponent<PiezaBreakoutMRUK>();
-                    pieza.Inicializar(mr, box, esTecho, centroMundo, normalHaciaSala, radioCelda);
-                    pieza.OnPiezaRota += AlRompersePieza;
-                    _piezasRompibles.Add(pieza);
-                    piezasParedEstaAncla++;
-
-                    // Candidato para diana dorada detrás de esta pared o por encima de este techo
-                    bool esCandidatoDorado = esTecho
-                        ? ((ix + iy) % 2 == 0)
-                        : (centroMundo.y >= sueloY + 0.95f && centroMundo.y <= sueloY + 2.25f && (ix % 2 == 0) && (iy % 2 == 0));
-
-                    if (esCandidatoDorado)
-                    {
-                        float dist = UnityEngine.Random.Range(distanciaMinDetrasSuperficie, distanciaMaxDetrasSuperficie);
-                        Vector3 posDorada = centroMundo + normalHaciaFuera * dist;
-                        Quaternion rotDorada = esTecho
-                            ? Quaternion.LookRotation(Vector3.down, Vector3.forward)
-                            : Quaternion.LookRotation(normalHaciaSala, Vector3.up);
-                        _posesDianasDoradas.Add(new Pose(posDorada, rotDorada));
-                    }
-                }
+                float dist = UnityEngine.Random.Range(distanciaMinDetrasSuperficie, distanciaMaxDetrasSuperficie);
+                Vector3 posDorada = centroMundo + normalHaciaFuera * dist;
+                Quaternion rotDorada = esTecho
+                    ? Quaternion.LookRotation(Vector3.down, Vector3.forward)
+                    : Quaternion.LookRotation(normalHaciaSala, Vector3.up);
+                _posesDianasDoradas.Add(new Pose(posDorada, rotDorada));
+                candidatasEnAncla++;
             }
         }
 
-        // Si la pared era estrecha y no generó ningún candidato en el muestreo alterno, añadir uno centrado
-        if (piezasParedEstaAncla > 0 && _posesDianasDoradas.Count < cantidadDianasDoradas)
+        if (candidatasEnAncla == 0 && _posesDianasDoradas.Count < cantidadDianasDoradas)
         {
             Vector3 centroAncla = ancla.transform.TransformPoint(new Vector3(rect.center.x, rect.center.y, 0f));
-            if (esTecho || (centroAncla.y >= sueloY + 0.85f && (!espacio || !espacio.EstaEnAberturaPared(centroAncla))))
+            if (esTecho || (centroAncla.y >= sueloY + 0.85f && !PuntoEnAberturaPared(centroAncla)))
             {
                 float dist = (distanciaMinDetrasSuperficie + distanciaMaxDetrasSuperficie) * 0.5f;
                 Vector3 posDorada = centroAncla + normalHaciaFuera * dist;
@@ -517,14 +432,11 @@ public class BreakoutEntornoMRUK : MonoBehaviour
 
         if (escenarioExteriorPersonalizado.scene.IsValid())
         {
-            // Ya es un GameObject colocado a mano en la escena: respetar su posición y orientación
             _contenedorFondo = escenarioExteriorPersonalizado;
             _fondoEsObjetoDeEscena = true;
         }
         else
         {
-            // Es un Prefab del proyecto: alinear su origen con el suelo mínimo real y orientar +Z hacia donde mira el jugador
-            // para que la red (colocada adelantada en +Z) quede fuera de la habitación y frente al jugador.
             Vector3 posSuelo = new Vector3(centroSala.x, sueloY, centroSala.z);
             Quaternion rotEscenario = Quaternion.identity;
             if (espacio && espacio.cabeza)
@@ -573,7 +485,6 @@ public class BreakoutEntornoMRUK : MonoBehaviour
     {
         if (_posesDianasDoradas.Count == 0) return;
 
-        // Barajar poses candidatas para repartirlas por distintas paredes y techo
         for (int i = _posesDianasDoradas.Count - 1; i > 0; i--)
         {
             int j = UnityEngine.Random.Range(0, i + 1);
@@ -588,12 +499,6 @@ public class BreakoutEntornoMRUK : MonoBehaviour
             else
                 _dianasDoradas[i].Ocultar();
         }
-    }
-
-    void AlRompersePieza(PiezaBreakoutMRUK pieza, Vector3 puntoImpacto)
-    {
-        EmitirParticulas(puntoImpacto, new Color(0.45f, 0.92f, 1f, 1f), 14);
-        OnPiezaRota?.Invoke(pieza, puntoImpacto);
     }
 
     void AlAcertarDianaDorada(DianaDoradaTenis diana)
@@ -635,6 +540,19 @@ public class BreakoutEntornoMRUK : MonoBehaviour
             if (!ocupada) return candidata;
         }
         return _posesDianasDoradas[inicio];
+    }
+
+    void AsegurarRecursosParticulas()
+    {
+        if (!_matParticula)
+        {
+            var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (!sh) sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (!sh) sh = Shader.Find("Sprites/Default");
+            _matParticula = new Material(sh);
+            if (_matParticula.HasProperty("_BaseColor")) _matParticula.SetColor("_BaseColor", Color.white);
+            if (_matParticula.HasProperty("_Color")) _matParticula.SetColor("_Color", Color.white);
+        }
     }
 
     void AsegurarPoolParticulas()
@@ -692,66 +610,9 @@ public class BreakoutEntornoMRUK : MonoBehaviour
         ps.Emit(cantidad);
     }
 
-    void AsegurarRecursosCompartidos()
+    void LimpiarRecursosConstruidos()
     {
-        if (!_mallaQuadCompartida)
-        {
-            _mallaQuadCompartida = new Mesh { name = "QuadCeldaBreakoutMRUK" };
-            _mallaQuadCompartida.vertices = new[]
-            {
-                new Vector3(-0.5f, -0.5f, 0f),
-                new Vector3( 0.5f, -0.5f, 0f),
-                new Vector3( 0.5f,  0.5f, 0f),
-                new Vector3(-0.5f,  0.5f, 0f)
-            };
-            _mallaQuadCompartida.normals = new[]
-            {
-                Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward
-            };
-            _mallaQuadCompartida.uv = new[]
-            {
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f)
-            };
-            _mallaQuadCompartida.triangles = new[] { 0, 2, 1, 0, 3, 2 };
-            _mallaQuadCompartida.RecalculateBounds();
-        }
-
-        if (!_matParticula)
-        {
-            var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (!sh) sh = Shader.Find("Universal Render Pipeline/Unlit");
-            if (!sh) sh = Shader.Find("Sprites/Default");
-            _matParticula = new Material(sh);
-            if (_matParticula.HasProperty("_BaseColor")) _matParticula.SetColor("_BaseColor", Color.white);
-            if (_matParticula.HasProperty("_Color")) _matParticula.SetColor("_Color", Color.white);
-        }
-    }
-
-    Material ResolverMaterialOclusion()
-    {
-        if (pintorMesh && pintorMesh.materialOclusion) return pintorMesh.materialOclusion;
-        if (effectMesh && effectMesh.MeshMaterial) return effectMesh.MeshMaterial;
-        return null;
-    }
-
-    void LimpiarGeometriaConstruida()
-    {
-        EstablecerRenderersEffectMeshOriginales(true);
-        _renderersEffectMeshOcultos.Clear();
-
-        for (int i = 0; i < _piezasRompibles.Count; i++)
-        {
-            if (_piezasRompibles[i])
-                _piezasRompibles[i].OnPiezaRota -= AlRompersePieza;
-        }
-        _piezasRompibles.Clear();
-
-        for (int i = 0; i < _contenedoresPiezas.Count; i++)
-        {
-            if (_contenedoresPiezas[i])
-                Destroy(_contenedoresPiezas[i]);
-        }
-        _contenedoresPiezas.Clear();
+        _zonasRotas.Clear();
 
         for (int i = 0; i < _dianasDoradas.Count; i++)
         {
@@ -777,7 +638,7 @@ public class BreakoutEntornoMRUK : MonoBehaviour
         }
 
         _posesDianasDoradas.Clear();
-        _salaSegmentada = null;
+        _salaConstruida = null;
         _construido = false;
     }
 }

@@ -18,6 +18,8 @@ public class GameManager : MonoBehaviour
     public PvpManager pvp;
     public ControladorGuantesCombate guantesCombate;
     public ModoHistoriaManager historia;
+    public ModificadorMeshMRUK modificadorMesh;
+    public PintorMeshMRUK pintorMesh;
 
     [Header("Tenis")]
     public bool dianasEnJuegoLibre = true;
@@ -58,6 +60,10 @@ public class GameManager : MonoBehaviour
         if (!historia) historia = GetComponent<ModoHistoriaManager>();
         if (!historia) historia = FindFirstObjectByType<ModoHistoriaManager>();
         if (!historia) historia = gameObject.AddComponent<ModoHistoriaManager>();
+        if (!modificadorMesh) modificadorMesh = GetComponent<ModificadorMeshMRUK>();
+        if (!modificadorMesh) modificadorMesh = FindFirstObjectByType<ModificadorMeshMRUK>();
+        if (!pintorMesh) pintorMesh = GetComponent<PintorMeshMRUK>();
+        if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
     }
 
     public void IniciarJuegoLibre(ModoJuego modo)
@@ -94,6 +100,9 @@ public class GameManager : MonoBehaviour
         }
         if (modo != ModoJuego.Boxeo && boxeo) boxeo.Desactivar();
         if (modo != ModoJuego.PVP && pvp) pvp.Desactivar();
+
+        if (modificadorMesh) modificadorMesh.RestaurarTodasLasMallas();
+        if (pintorMesh) pintorMesh.SincronizarMaterialesEnMallas();
 
         if (modo == ModoJuego.Infinito)
         {
@@ -143,6 +152,8 @@ public class GameManager : MonoBehaviour
         if (boxeo) boxeo.Desactivar();
         if (pvp) pvp.Desactivar();
         if (partida) partida.EstablecerVisibilidadGolf(false);
+        if (modificadorMesh) modificadorMesh.RestaurarTodasLasMallas();
+        if (pintorMesh) pintorMesh.SincronizarMaterialesEnMallas();
     }
 
     public void EstablecerPausa(bool pausado)
