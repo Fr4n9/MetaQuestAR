@@ -1285,6 +1285,13 @@ public static class GeneradorPrefabsProyecto
             modificada = true;
         }
 
+        if (partida && modificador)
+        {
+            partida.modificadorMesh = modificador;
+            EditorUtility.SetDirty(partida);
+            modificada = true;
+        }
+
         var gm = playSpace ? playSpace.GetComponent<GameManager>() : Object.FindFirstObjectByType<GameManager>();
         if (gm)
         {
