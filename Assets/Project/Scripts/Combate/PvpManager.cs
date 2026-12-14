@@ -43,6 +43,13 @@ public class PvpManager : MonoBehaviour
     public float retardoPortalAntesDeSalir = 0.42f;
     public int maxCrateresSala = 18;
 
+    [Header("Velocidad Progresiva (1x - 3x)")]
+    [Range(1f, 3f)] public float multiplicadorVelocidadMax = 2.0f;
+    public float segundosHastaVelocidadMaxLibre = 80f;
+    public float segundosHastaVelocidadMaxHistoria = 38f;
+
+    static readonly float[] PasosVelocidadMax = { 1.0f, 1.5f, 2.0f, 2.5f, 3.0f };
+
     [Header("Puntuación")]
     public int puntosPorEliminado = 100;
     public int puntosImpactoParedMueble = 75;
@@ -65,11 +72,15 @@ public class PvpManager : MonoBehaviour
     int _indicePortal;
     int _indiceParticula;
     int _ultimoIndicePose = -1;
+    int _ultimoSector360 = -1;
     int _lanzamientosEnCurso;
     bool _alternarLadoObjetivo;
 
     bool _activo;
     bool _enPausa;
+    bool _esModoHistoria;
+    int _objetivoHistoria = 10;
+    float _tiempoPartida;
     int _eliminados;
     int _impactosEntorno;
     int _racha;
@@ -80,6 +91,10 @@ public class PvpManager : MonoBehaviour
     float _proximoLanzamiento;
     float _proximoRefrescoHud;
     string _ultimoMensaje = "";
+
+    readonly List<int>[] _posesPorSector = { new(), new(), new(), new() };
+    readonly List<int> _sectoresDisponibles = new(4);
+    readonly List<int> _candidatosFallback = new();
 
 #if UNITY_EDITOR
     bool _alternarManoEditor;
@@ -94,6 +109,8 @@ public class PvpManager : MonoBehaviour
     public int MejorPuntuacion => _mejorPuntuacion;
     public float FuerzaMaxima => _fuerzaMaxima;
     public string UltimoMensaje => _ultimoMensaje;
+    public float MultiplicadorVelocidadMax => Mathf.Clamp(multiplicadorVelocidadMax, 1f, 3f);
+    public float MultiplicadorVelocidadActual => CalcularMultiplicadorVelocidadActual();
 
     public float DistanciaEnemigo
     {
@@ -150,6 +167,43 @@ public class PvpManager : MonoBehaviour
         if (_matParticula) Destroy(_matParticula);
     }
 
+    public void ConfigurarModoHistoria(bool esHistoria, int objetivoDrones = 10)
+    {
+        _esModoHistoria = esHistoria;
+        _objetivoHistoria = Mathf.Max(1, objetivoDrones);
+    }
+
+    public void SiguienteVelocidadMaxima()
+    {
+        float actual = MultiplicadorVelocidadMax;
+        int siguienteIdx = 0;
+        for (int i = 0; i < PasosVelocidadMax.Length; i++)
+        {
+            if (PasosVelocidadMax[i] > actual + 0.05f)
+            {
+                siguienteIdx = i;
+                break;
+            }
+        }
+        multiplicadorVelocidadMax = PasosVelocidadMax[siguienteIdx];
+        OnEstadoPvpCambiado?.Invoke();
+    }
+
+    float CalcularMultiplicadorVelocidadActual()
+    {
+        float maxMult = MultiplicadorVelocidadMax;
+        if (maxMult <= 1.001f) return 1f;
+
+        float duracionTope = Mathf.Max(10f, _esModoHistoria ? segundosHastaVelocidadMaxHistoria : segundosHastaVelocidadMaxLibre);
+        float progTiempo = Mathf.Clamp01(_tiempoPartida / duracionTope);
+        float progElim = _esModoHistoria
+            ? Mathf.Clamp01(_eliminados / (float)Mathf.Max(1, _objetivoHistoria - 1))
+            : Mathf.Clamp01(_eliminados / 22f);
+
+        float progreso = Mathf.Max(progTiempo, progElim);
+        return Mathf.Lerp(1f, maxMult, progreso);
+    }
+
     public void Activar()
     {
         ResolverReferencias();
@@ -157,6 +211,7 @@ public class PvpManager : MonoBehaviour
         _activo = true;
         _lanzamientosEnCurso = 0;
         _ultimoIndicePose = -1;
+        _ultimoSector360 = -1;
 
         AsegurarPools();
         LimpiarDronesPortalesYCrateres();
@@ -205,6 +260,7 @@ public class PvpManager : MonoBehaviour
         StopAllCoroutines();
         _lanzamientosEnCurso = 0;
         _ultimoIndicePose = -1;
+        _ultimoSector360 = -1;
 
         LimpiarDronesPortalesYCrateres();
         if (_popupsPuntos) _popupsPuntos.OcultarTodos();
@@ -231,6 +287,7 @@ public class PvpManager : MonoBehaviour
 
     void ReiniciarEstadisticas()
     {
+        _tiempoPartida = 0f;
         _eliminados = 0;
         _impactosEntorno = 0;
         _racha = 0;
@@ -385,7 +442,7 @@ public class PvpManager : MonoBehaviour
     void RefrescarPosesOrigen()
     {
         if (espacio)
-            espacio.ObtenerPosesOrigenCombateSala(_posesOrigen, 24, 0.55f);
+            espacio.ObtenerPosesOrigenCombateSala(_posesOrigen, 32, 0.50f);
     }
 
     void Update()
@@ -397,21 +454,29 @@ public class PvpManager : MonoBehaviour
 
         if (_enPausa) return;
 
-        // Gestionar oleada/cadencia de drones voladores
+        _tiempoPartida += Time.deltaTime;
+
+        // Gestionar oleada/cadencia de drones voladores con aceleración progresiva
         if (Time.time >= _proximoLanzamiento)
         {
-            int limiteActivos = _eliminados >= 3 ? Mathf.Max(1, maxDronesSimultaneos) : 1;
+            float multVel = CalcularMultiplicadorVelocidadActual();
+            int baseSimultaneos = _eliminados >= 3 ? Mathf.Max(1, maxDronesSimultaneos) : 1;
+            int limiteActivos = multVel >= 1.85f && _eliminados >= 4
+                ? Mathf.Min(tamanoPoolDrones, baseSimultaneos + 1)
+                : baseSimultaneos;
+
             int enVuelo = ContarDronesEnVuelo() + _lanzamientosEnCurso;
             if (enVuelo < limiteActivos)
             {
                 LanzarSiguienteDron();
                 float progreso = Mathf.Clamp01(_eliminados / 12f);
-                float intervalo = Mathf.Lerp(intervaloLanzamientoInicial, intervaloLanzamientoMinimo, progreso);
+                float intervaloBase = Mathf.Lerp(intervaloLanzamientoInicial, intervaloLanzamientoMinimo, progreso);
+                float intervalo = Mathf.Max(0.45f, intervaloBase / Mathf.Lerp(1f, multVel, 0.80f));
                 _proximoLanzamiento = Time.time + intervalo;
             }
             else
             {
-                _proximoLanzamiento = Time.time + 0.25f;
+                _proximoLanzamiento = Time.time + 0.20f;
             }
         }
 
@@ -464,7 +529,7 @@ public class PvpManager : MonoBehaviour
     Pose ElegirPoseOrigenSegura()
     {
         Transform cam = espacio ? espacio.cabeza : null;
-        if (!cam)
+        if (!cam || _posesOrigen.Count <= 1)
         {
             int idx = UnityEngine.Random.Range(0, _posesOrigen.Count);
             _ultimoIndicePose = idx;
@@ -474,38 +539,68 @@ public class PvpManager : MonoBehaviour
         Vector3 frente = Vector3.ProjectOnPlane(cam.forward, Vector3.up);
         if (frente.sqrMagnitude < 0.001f) frente = Vector3.forward;
         frente.Normalize();
+        Vector3 derecha = Vector3.Cross(Vector3.up, frente).normalized;
 
-        int mejorIdx = -1;
-        float mejorScore = float.NegativeInfinity;
+        for (int s = 0; s < 4; s++) _posesPorSector[s].Clear();
+        _sectoresDisponibles.Clear();
+        _candidatosFallback.Clear();
 
+        // Clasificar todas las poses válidas en 4 cuadrantes 360° (frente, derecha, detrás, izquierda) sin sesgo frontal
         for (int i = 0; i < _posesOrigen.Count; i++)
         {
             Pose p = _posesOrigen[i];
             Vector3 haciaOrigen = p.position - cam.position;
-            float dist = haciaOrigen.magnitude;
-            if (dist < 0.85f) continue;
+            if (haciaOrigen.magnitude < 0.85f) continue;
+
+            _candidatosFallback.Add(i);
 
             Vector3 dirXZ = new Vector3(haciaOrigen.x, 0f, haciaOrigen.z);
-            float dot = dirXZ.sqrMagnitude > 0.001f ? Vector3.Dot(frente, dirXZ.normalized) : 0f;
+            float dotF = dirXZ.sqrMagnitude > 0.001f ? Vector3.Dot(frente, dirXZ.normalized) : 1f;
+            float dotD = dirXZ.sqrMagnitude > 0.001f ? Vector3.Dot(derecha, dirXZ.normalized) : 0f;
 
-            // Priorizar paredes y muebles visibles delante o a los lados del jugador (±105°)
-            float score = dot * 2.2f + UnityEngine.Random.Range(-0.55f, 0.55f);
-            if (dot < -0.25f) score -= 2.5f;
-            if (i == _ultimoIndicePose && _posesOrigen.Count > 1) score -= 1.4f;
-            if (dist >= 1.3f && dist <= 3.6f) score += 0.45f;
+            int sector;
+            if (Mathf.Abs(dotF) >= Mathf.Abs(dotD))
+                sector = dotF >= 0f ? 0 : 2; // 0 = frente, 2 = detrás
+            else
+                sector = dotD >= 0f ? 1 : 3; // 1 = derecha, 3 = izquierda
 
-            if (score > mejorScore)
+            _posesPorSector[sector].Add(i);
+        }
+
+        // Priorizar sectores distintos al último usado para obligar al jugador a vigilar los 360°
+        for (int s = 0; s < 4; s++)
+        {
+            if (_posesPorSector[s].Count > 0 && s != _ultimoSector360)
+                _sectoresDisponibles.Add(s);
+        }
+        if (_sectoresDisponibles.Count == 0)
+        {
+            for (int s = 0; s < 4; s++)
             {
-                mejorScore = score;
-                mejorIdx = i;
+                if (_posesPorSector[s].Count > 0)
+                    _sectoresDisponibles.Add(s);
             }
         }
 
-        if (mejorIdx < 0)
-            mejorIdx = UnityEngine.Random.Range(0, _posesOrigen.Count);
+        if (_sectoresDisponibles.Count > 0)
+        {
+            int sectorElegido = _sectoresDisponibles[UnityEngine.Random.Range(0, _sectoresDisponibles.Count)];
+            var listaSector = _posesPorSector[sectorElegido];
 
-        _ultimoIndicePose = mejorIdx;
-        return _posesOrigen[mejorIdx];
+            int idxElegido = listaSector[UnityEngine.Random.Range(0, listaSector.Count)];
+            if (idxElegido == _ultimoIndicePose && listaSector.Count > 1)
+                idxElegido = listaSector[(listaSector.IndexOf(idxElegido) + UnityEngine.Random.Range(1, listaSector.Count)) % listaSector.Count];
+
+            _ultimoSector360 = sectorElegido;
+            _ultimoIndicePose = idxElegido;
+            return _posesOrigen[idxElegido];
+        }
+
+        int fallbackIdx = _candidatosFallback.Count > 0
+            ? _candidatosFallback[UnityEngine.Random.Range(0, _candidatosFallback.Count)]
+            : UnityEngine.Random.Range(0, _posesOrigen.Count);
+        _ultimoIndicePose = fallbackIdx;
+        return _posesOrigen[fallbackIdx];
     }
 
     IEnumerator SecuenciaPortalYLanzamientoCoroutine(DronCombate dron, Pose origen)
@@ -519,8 +614,9 @@ public class PvpManager : MonoBehaviour
         if (AudioJuego.Instancia)
             AudioJuego.Instancia.ReproducirDisparoTenis(origen.position);
 
+        float multVel = CalcularMultiplicadorVelocidadActual();
         float t = 0f;
-        float durPortal = Mathf.Max(0.12f, retardoPortalAntesDeSalir);
+        float durPortal = Mathf.Max(0.14f, retardoPortalAntesDeSalir / Mathf.Lerp(1f, multVel, 0.65f));
         while (t < durPortal)
         {
             if (!_activo)
@@ -557,7 +653,9 @@ public class PvpManager : MonoBehaviour
         float distZ = UnityEngine.Random.Range(0.48f, 0.62f);
 
         float progreso = Mathf.Clamp01(_eliminados / 14f);
-        float durVuelo = Mathf.Lerp(duracionVueloInicial, duracionVueloMinima, progreso);
+        float multVelActual = CalcularMultiplicadorVelocidadActual();
+        float durVueloBase = Mathf.Lerp(duracionVueloInicial, duracionVueloMinima, progreso);
+        float durVuelo = Mathf.Clamp(durVueloBase / multVelActual, 0.50f, 3.2f);
 
         dron.LanzarDesde(
             origen.position,

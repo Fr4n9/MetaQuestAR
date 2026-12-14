@@ -917,16 +917,17 @@ public class PlaySpace : MonoBehaviour
             IntentarAgregarDiana(paredes, ref idxP, sep2, resultado);
         }
 
-        // Respaldo frente al jugador si la sala no tiene anclas MRUK cargadas
+        // Respaldo 360° alrededor del jugador si la sala no tiene anclas MRUK cargadas
         if (resultado.Count == 0 && cabeza)
         {
             Vector3 frente = FrenteHorizontal();
-            for (int i = 0; i < Mathf.Min(8, cantidadDeseada); i++)
+            int totalFallback = Mathf.Min(12, cantidadDeseada);
+            for (int i = 0; i < totalFallback; i++)
             {
-                float ang = Mathf.Lerp(-75f, 75f, i / 7f);
+                float ang = i * (360f / totalFallback);
                 Vector3 dir = Quaternion.Euler(0f, ang, 0f) * frente;
                 float dist = 2.1f + (i % 2) * 0.45f;
-                float alt = cabeza.position.y - 0.15f + ((i % 3) - 1) * 0.25f;
+                float alt = cabeza.position.y - 0.15f + ((i % 3) - 1) * 0.22f;
                 Vector3 pos = cabeza.position + dir * dist;
                 pos.y = alt;
                 Vector3 haciaJugador = (cabeza.position - pos).normalized;

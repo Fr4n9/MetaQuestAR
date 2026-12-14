@@ -195,7 +195,13 @@ public class GameManager : MonoBehaviour
                 if (boxeo) boxeo.Activar();
                 break;
             case ModoJuego.PVP:
-                if (pvp) pvp.Activar();
+                if (pvp)
+                {
+                    pvp.ConfigurarModoHistoria(
+                        ExperienciaActual == TipoExperiencia.ModoHistoria,
+                        historia ? historia.objetivoPvpEliminados : 10);
+                    pvp.Activar();
+                }
                 break;
         }
     }

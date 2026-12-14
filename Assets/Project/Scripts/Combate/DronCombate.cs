@@ -101,7 +101,7 @@ public class DronCombate : MonoBehaviour, IGolpeableBoxeo
         _cabeza = cabeza;
         _roomColliders = roomColliders;
         _offsetInterceptacionLocal = offsetInterceptacionLocal;
-        _duracionVuelo = Mathf.Clamp(duracionVuelo, 0.85f, 3.2f);
+        _duracionVuelo = Mathf.Clamp(duracionVuelo, 0.45f, 3.2f);
         _tiempoVuelo = 0f;
         _tiempoDevuelto = 0f;
         _proximoImpactoPermitido = 0f;

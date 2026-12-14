@@ -109,6 +109,9 @@ public class MenuJuegoUI : MonoBehaviour
     TextMeshProUGUI _txtCadenciaTenis;
     Button _btnManoTenis;
     TextMeshProUGUI _txtManoTenis;
+    GameObject _filaAjustesPvp;
+    Button _btnVelocidadPvp;
+    TextMeshProUGUI _txtVelocidadPvp;
     TextMeshProUGUI _txtAjustesDeporteInfo;
     Button _btnRecolocar;
     TextMeshProUGUI _txtRecolocar;
@@ -580,6 +583,10 @@ public class MenuJuegoUI : MonoBehaviour
         _btnCadenciaTenis = CrearBoton(filaTenisRt, "BtnCadenciaTenis", "Cadencia: Normal", 18, AlPulsarCadenciaTenis, out _txtCadenciaTenis, 0f, ColorBotonNormal);
         _btnManoTenis = CrearBoton(filaTenisRt, "BtnManoTenis", "Mano raqueta: Derecha", 18, AlPulsarManoTenis, out _txtManoTenis, 0f, ColorBotonNormal);
 
+        var filaPvpRt = CrearFilaHorizontal(tarjetaDeporte, "FilaAjustesPvp", 54f, 10f);
+        _filaAjustesPvp = filaPvpRt.gameObject;
+        _btnVelocidadPvp = CrearBoton(filaPvpRt, "BtnVelocidadPvp", "Vel. máx. drones: 2.0x", 18, AlPulsarVelocidadPvp, out _txtVelocidadPvp, 0f, ColorBotonNormal);
+
         _txtAjustesDeporteInfo = CrearTexto(tarjetaDeporte, "InfoDeporteAjustes",
             "Guantes activos en ambas manos automáticamente.",
             16, FontStyles.Normal, ColorTextoSecundario, 34f, TextAlignmentOptions.MidlineLeft);
@@ -816,6 +823,13 @@ public class MenuJuegoUI : MonoBehaviour
         RefrescarTodo();
     }
 
+    void AlPulsarVelocidadPvp()
+    {
+        if (!pvp) return;
+        pvp.SiguienteVelocidadMaxima();
+        RefrescarTodo();
+    }
+
     void AlPulsarReiniciar()
     {
         if (historia && historia.HistoriaCompletada)
@@ -1029,13 +1043,15 @@ public class MenuJuegoUI : MonoBehaviour
     {
         bool esGolf = deporteActual == ModoJuego.Infinito;
         bool esTenis = deporteActual == ModoJuego.Tenis;
+        bool esPvp = deporteActual == ModoJuego.PVP;
 
         if (_txtTituloAjustesDeporte)
             _txtTituloAjustesDeporte.text = $"DEPORTE ACTUAL · {NombreDeporte(deporteActual).ToUpperInvariant()}";
 
         if (_filaAjustesGolf) _filaAjustesGolf.SetActive(esGolf);
         if (_filaAjustesTenis) _filaAjustesTenis.SetActive(esTenis);
-        if (_txtAjustesDeporteInfo) _txtAjustesDeporteInfo.gameObject.SetActive(!esGolf && !esTenis);
+        if (_filaAjustesPvp) _filaAjustesPvp.SetActive(esPvp);
+        if (_txtAjustesDeporteInfo) _txtAjustesDeporteInfo.gameObject.SetActive(!esGolf && !esTenis && !esPvp);
 
         if (esGolf)
         {
@@ -1054,19 +1070,32 @@ public class MenuJuegoUI : MonoBehaviour
             string manoTxt = tenis.ManoRaqueta == Handedness.Left ? "Izquierda" : "Derecha";
             if (_txtManoTenis) _txtManoTenis.text = $"Mano raqueta: {manoTxt}";
         }
-
-        if (_txtRecolocar)
+        else if (esPvp && pvp)
         {
-            _txtRecolocar.text = deporteActual switch
-            {
-                ModoJuego.Tenis => "Recolocar lanzapelotas",
-                ModoJuego.Boxeo => "Recolocar saco",
-                ModoJuego.PVP => "Relanzar oleada",
-                _ => "Recolocar hoyo"
-            };
+            float maxVel = pvp.MultiplicadorVelocidadMax;
+            if (_txtVelocidadPvp) _txtVelocidadPvp.text = $"Vel. máx. drones: {maxVel:0.0}x";
+            ActualizarColorBoton(_btnVelocidadPvp, maxVel > 1.05f ? ColorBotonActivo : ColorBotonNormal);
         }
+
+        // En Defensa MR (oleadas) se oculta el botón de relanzar oleada; solo queda Recalibrar manos
         if (_btnRecolocar)
-            _btnRecolocar.interactable = cargador != null || gameManager != null;
+        {
+            bool mostrarRecolocar = !esPvp;
+            _btnRecolocar.gameObject.SetActive(mostrarRecolocar);
+            if (mostrarRecolocar)
+            {
+                if (_txtRecolocar)
+                {
+                    _txtRecolocar.text = deporteActual switch
+                    {
+                        ModoJuego.Tenis => "Recolocar lanzapelotas",
+                        ModoJuego.Boxeo => "Recolocar saco",
+                        _ => "Recolocar hoyo"
+                    };
+                }
+                _btnRecolocar.interactable = cargador != null || gameManager != null;
+            }
+        }
 
         bool recargandoSala = gameManager && gameManager.RecargandoSala;
         if (_btnRecargarSala)
@@ -1265,8 +1294,10 @@ public class MenuJuegoUI : MonoBehaviour
         int pts = pvp ? pvp.Puntos : 0;
         int elim = pvp ? pvp.Eliminados : 0;
         int racha = pvp ? pvp.Racha : 0;
+        float multActual = pvp ? pvp.MultiplicadorVelocidadActual : 1f;
+        float multMax = pvp ? pvp.MultiplicadorVelocidadMax : 1f;
 
-        _txtHudTitulo.text = "DEFENSA MR";
+        _txtHudTitulo.text = multMax > 1.05f ? $"DEFENSA MR · Vel {multActual:0.0}x" : "DEFENSA MR";
         _txtHudDatos.text = $"Puntos: {pts}   ·   Drones: {elim}   ·   Racha x{racha}";
 
         string detalle = pvp && !string.IsNullOrEmpty(pvp.UltimoMensaje) ? pvp.UltimoMensaje : null;
