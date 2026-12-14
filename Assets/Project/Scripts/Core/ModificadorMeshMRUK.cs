@@ -50,10 +50,11 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
     public event Action<MRUKAnchor, bool, Vector3, Vector3> OnImpactoPelotaEnMalla;
 
-    public const int MaxCrateresShader = 24;
+    public const int MaxCrateresShader = 12;
 
     static readonly int IdCrateresActivos = Shader.PropertyToID("_CrateresActivos");
     static readonly int IdCrateresCount = Shader.PropertyToID("_CrateresCount");
+    static readonly int IdCrateresBounds = Shader.PropertyToID("_CrateresBounds");
     static readonly int IdCrateresPosRadio = Shader.PropertyToID("_CrateresPosRadio");
     static readonly int IdCrateresNormal = Shader.PropertyToID("_CrateresNormal");
 
@@ -461,7 +462,8 @@ public class ModificadorMeshMRUK : MonoBehaviour
         float radioMundo = 0.34f,
         float profundidadMundo = 0.055f)
     {
-        SincronizarConEffectMesh();
+        if (_entradas.Count == 0)
+            SincronizarConEffectMesh();
 
         if (_entradas.Count == 0) return false;
 
@@ -496,7 +498,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
             AsegurarBuffersCrater(e);
 
-            // Refinar localmente solo alrededor del impacto proyectado sobre la malla real
+            // Refinar localmente solo alrededor del impacto proyectado sobre la malla real (densidad optimizada para Quest)
             SubdividirLocalmenteEnEsfera3D(
                 tr,
                 e.craterVertsBase,
@@ -507,9 +509,9 @@ public class ModificadorMeshMRUK : MonoBehaviour
                 e.craterTris,
                 puntoProyectado,
                 radioZonaRefino,
-                maxAristaLocal: 0.085f,
-                maxPasadas: 4,
-                maxTriangulosTotales: e.triangulosBaseCount + 900);
+                maxAristaLocal: 0.13f,
+                maxPasadas: 2,
+                maxTriangulosTotales: e.triangulosBaseCount + 380);
 
             int afectadosAqui = DeformarYPintarListaCrater(tr, e, puntoProyectado, normal, radio, maxDistPlano, prof, maxProfAcum);
             if (afectadosAqui <= 0) continue;
@@ -602,9 +604,9 @@ public class ModificadorMeshMRUK : MonoBehaviour
                     e.craterTris,
                     puntoProyectado,
                     radioZonaRefino,
-                    maxAristaLocal: 0.095f,
-                    maxPasadas: 3,
-                    maxTriangulosTotales: e.triangulosBaseCount + 900);
+                    maxAristaLocal: 0.14f,
+                    maxPasadas: 2,
+                    maxTriangulosTotales: e.triangulosBaseCount + 380);
 
                 int afectadosAqui = DeformarYPintarListaCrater(tr, e, puntoProyectado, normal, radio, maxDistPlano, prof, maxProfAcum);
                 if (afectadosAqui > 0)
@@ -635,7 +637,6 @@ public class ModificadorMeshMRUK : MonoBehaviour
         if (totalVerticesAfectados > 0)
         {
             RegistrarCraterEnShader(puntoSuperficieFinal, normal, radio, prof);
-            if (pintorMesh) pintorMesh.SincronizarMaterialesEnMallas();
             return true;
         }
 
@@ -644,13 +645,29 @@ public class ModificadorMeshMRUK : MonoBehaviour
 
     void RegistrarCraterEnShader(Vector3 puntoSuperficie, Vector3 normal, float radio, float profundidad)
     {
+        Vector3 nNorm = normal.sqrMagnitude > 1e-6f ? normal.normalized : Vector3.up;
         int idx = _crateresCursor % MaxCrateresShader;
         _bufferCrateresPosRadio[idx] = new Vector4(puntoSuperficie.x, puntoSuperficie.y, puntoSuperficie.z, radio);
-        _bufferCrateresNormal[idx] = new Vector4(normal.x, normal.y, normal.z, profundidad);
+        _bufferCrateresNormal[idx] = new Vector4(nNorm.x, nNorm.y, nNorm.z, profundidad);
         _crateresCursor++;
         _crateresCount = Mathf.Min(_crateresCount + 1, MaxCrateresShader);
         _hayCrateresActivos = true;
 
+        // Esfera envolvente global para descarte en 1 operación en OclusionPassthrough.shader
+        Vector3 centro = Vector3.zero;
+        for (int i = 0; i < _crateresCount; i++)
+            centro += new Vector3(_bufferCrateresPosRadio[i].x, _bufferCrateresPosRadio[i].y, _bufferCrateresPosRadio[i].z);
+        centro /= _crateresCount;
+
+        float maxAlcance = 0f;
+        for (int i = 0; i < _crateresCount; i++)
+        {
+            var pr = _bufferCrateresPosRadio[i];
+            float d = Vector3.Distance(centro, new Vector3(pr.x, pr.y, pr.z)) + pr.w + 0.14f;
+            if (d > maxAlcance) maxAlcance = d;
+        }
+
+        Shader.SetGlobalVector(IdCrateresBounds, new Vector4(centro.x, centro.y, centro.z, maxAlcance * maxAlcance));
         Shader.SetGlobalVectorArray(IdCrateresPosRadio, _bufferCrateresPosRadio);
         Shader.SetGlobalVectorArray(IdCrateresNormal, _bufferCrateresNormal);
         Shader.SetGlobalFloat(IdCrateresCount, _crateresCount);
@@ -669,6 +686,7 @@ public class ModificadorMeshMRUK : MonoBehaviour
         }
         Shader.SetGlobalFloat(IdCrateresActivos, 0f);
         Shader.SetGlobalFloat(IdCrateresCount, 0f);
+        Shader.SetGlobalVector(IdCrateresBounds, Vector4.zero);
         Shader.SetGlobalVectorArray(IdCrateresPosRadio, _bufferCrateresPosRadio);
         Shader.SetGlobalVectorArray(IdCrateresNormal, _bufferCrateresNormal);
     }

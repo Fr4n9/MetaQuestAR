@@ -63,8 +63,8 @@ Shader "Project/PintadoEntornoMRUK"
 
             float _CrateresActivos;
             float _CrateresCount;
-            float4 _CrateresPosRadio[24];
-            float4 _CrateresNormal[24];
+            float4 _CrateresPosRadio[12];
+            float4 _CrateresNormal[12];
 
             struct Attributes
             {
@@ -269,40 +269,37 @@ Shader "Project/PintadoEntornoMRUK"
                     half sombreado = (half)(0.62 + 0.48 * saturate(dot(nWS, luzDir) * 0.5 + 0.5));
                     half4 capaCrater = half4(saturate(input.color.rgb * sombreado), saturate(input.color.a));
 
-                    // Refuerzo por píxel sobre la malla ya deformada para obtener bordes nítidos, núcleo oscuro y grietas radiales
+                    // Refuerzo por píxel sobre la malla ya deformada (ligero en GPU móvil: sin atan2/pow/rsqrt)
                     if (_CrateresCount > 0.5)
                     {
-                        int craterCount = min((int)(_CrateresCount + 0.5), 24);
-                        for (int i = 0; i < 24; i++)
+                        int craterCount = min((int)(_CrateresCount + 0.5), 12);
+                        for (int i = 0; i < 12; i++)
                         {
                             if (i >= craterCount) break;
                             float4 posRadio = _CrateresPosRadio[i];
                             float radio = max(posRadio.w, 0.02);
-
-                            float3 cNorm = _CrateresNormal[i].xyz;
-                            float cLenSq = dot(cNorm, cNorm);
-                            if (cLenSq < 1e-6) continue;
-                            cNorm *= rsqrt(cLenSq);
+                            float radioSq = radio * radio;
 
                             float3 delta = input.positionWS - posRadio.xyz;
+                            if (dot(delta, delta) > radioSq + 0.04) continue;
+
+                            float3 cNorm = _CrateresNormal[i].xyz;
                             float distPlano = dot(delta, cNorm);
                             if (distPlano < -0.18 || distPlano > 0.12) continue;
 
                             float3 deltaPlano = delta - cNorm * distPlano;
                             float distRadialSq = dot(deltaPlano, deltaPlano);
-                            if (distRadialSq > radio * radio) continue;
+                            if (distRadialSq > radioSq) continue;
 
                             float r = sqrt(distRadialSq) / radio;
 
-                            // Coordenadas locales en el plano del cráter para patrón determinista de grietas radiales
-                            float3 refUp = abs(cNorm.y) > 0.9 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
-                            float3 tangX = normalize(cross(refUp, cNorm));
-                            float3 tangY = cross(cNorm, tangX);
-                            float ang = atan2(dot(deltaPlano, tangY), dot(deltaPlano, tangX));
-                            float grietas = pow(abs(sin(ang * 7.0 + r * 5.0 + posRadio.x * 11.0)), 6.0);
-                            float mascaraGrieta = grietas * smoothstep(0.18, 0.55, r) * (1.0 - smoothstep(0.78, 0.98, r));
+                            // Grietas radiales baratas con aritmética pura (sin atan2 ni pow)
+                            float3 dpNorm = deltaPlano * rsqrt(max(distRadialSq, 1e-5));
+                            float gA = abs(dpNorm.x * dpNorm.y + dpNorm.y * dpNorm.z + dpNorm.z * dpNorm.x);
+                            float gB = abs(dpNorm.x * dpNorm.x - dpNorm.y * dpNorm.y);
+                            float grieta = saturate((max(gA * 2.1, gB) - 0.62) * 3.2);
+                            float mascaraGrieta = grieta * smoothstep(0.18, 0.52, r) * (1.0 - smoothstep(0.76, 0.96, r));
 
-                            // Profundidad real medida en el plano normal para enfatizar el cuenco 3D
                             float hundimientoNorm = saturate(-distPlano / max(_CrateresNormal[i].w, 0.02));
                             half3 colNucleo = lerp(half3(0.02h, 0.03h, 0.05h), half3(0.10h, 0.13h, 0.17h), (half)(1.0 - hundimientoNorm * 0.75)) * sombreado;
                             half3 colAnillo = half3(0.15h, 0.92h, 1.00h);
@@ -312,12 +309,13 @@ Shader "Project/PintadoEntornoMRUK"
                             float nucleo = 1.0 - smoothstep(0.58, 0.78, r);
 
                             half3 colDet = colNucleo;
-                            colDet = lerp(colDet, colChispa, (half)(mascaraGrieta * 0.55));
+                            colDet = lerp(colDet, colChispa, (half)(mascaraGrieta * 0.50));
                             colDet = lerp(colDet, colAnillo, (half)saturate(anillo * 1.15));
 
-                            half alphaDet = (half)saturate(max(nucleo * 0.96, max(anillo * 0.95, mascaraGrieta * 0.75)));
+                            half alphaDet = (half)saturate(max(nucleo * 0.96, max(anillo * 0.95, mascaraGrieta * 0.70)));
                             alphaDet *= (half)(1.0 - smoothstep(0.90, 1.0, r));
                             capaCrater = MezclarEncima(capaCrater, half4(colDet, alphaDet));
+                            break;
                         }
                     }
 

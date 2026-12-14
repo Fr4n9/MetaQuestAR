@@ -36,8 +36,9 @@ Shader "Project/OclusionPassthrough"
             // no ocluyan por Z-buffer los cráteres realmente hundidos en WALL_FACE / muebles durante Defensa MR (PvP)
             float _CrateresActivos;
             float _CrateresCount;
-            float4 _CrateresPosRadio[24];
-            float4 _CrateresNormal[24];
+            float4 _CrateresBounds;
+            float4 _CrateresPosRadio[12];
+            float4 _CrateresNormal[12];
 
             struct Attributes
             {
@@ -90,26 +91,30 @@ Shader "Project/OclusionPassthrough"
                 // descartar los píxeles que caen por delante del disco del cráter para nunca tapar el hundimiento 3D real.
                 if (_CrateresActivos > 0.5 && _CrateresCount > 0.5 && input.color.a < 0.02h)
                 {
-                    int craterCount = min((int)(_CrateresCount + 0.5), 24);
-                    for (int i = 0; i < 24; i++)
+                    float3 dBounds = input.positionWS - _CrateresBounds.xyz;
+                    if (dot(dBounds, dBounds) <= _CrateresBounds.w)
                     {
-                        if (i >= craterCount) break;
-                        float4 posRadio = _CrateresPosRadio[i];
-                        float radio = posRadio.w;
-                        if (radio <= 0.001) continue;
-
-                        float3 cNorm = _CrateresNormal[i].xyz;
-                        float cLenSq = dot(cNorm, cNorm);
-                        if (cLenSq < 1e-6) continue;
-                        cNorm *= rsqrt(cLenSq);
-
-                        float3 delta = input.positionWS - posRadio.xyz;
-                        float distPlano = dot(delta, cNorm);
-                        if (distPlano > -0.04 && distPlano < 0.12)
+                        int craterCount = min((int)(_CrateresCount + 0.5), 12);
+                        for (int i = 0; i < 12; i++)
                         {
-                            float3 deltaPlano = delta - cNorm * distPlano;
-                            if (dot(deltaPlano, deltaPlano) < radio * radio)
-                                discard;
+                            if (i >= craterCount) break;
+                            float4 posRadio = _CrateresPosRadio[i];
+                            float radio = posRadio.w;
+                            if (radio <= 0.001) continue;
+
+                            float3 delta = input.positionWS - posRadio.xyz;
+                            float radioSq = radio * radio;
+                            if (dot(delta, delta) > radioSq + 0.02) continue;
+
+                            // Normal ya pre-normalizada desde CPU (sin rsqrt por píxel)
+                            float3 cNorm = _CrateresNormal[i].xyz;
+                            float distPlano = dot(delta, cNorm);
+                            if (distPlano > -0.04 && distPlano < 0.12)
+                            {
+                                float3 deltaPlano = delta - cNorm * distPlano;
+                                if (dot(deltaPlano, deltaPlano) < radioSq)
+                                    discard;
+                            }
                         }
                     }
                 }
