@@ -1,5 +1,11 @@
 using System;
+using System.Collections;
+using System.Threading.Tasks;
+using Meta.XR.MRUtilityKit;
 using UnityEngine;
+#if UNITY_ANDROID && !UNITY_EDITOR
+using UnityEngine.Android;
+#endif
 
 public enum TipoExperiencia
 {
@@ -20,6 +26,8 @@ public class GameManager : MonoBehaviour
     public ModoHistoriaManager historia;
     public ModificadorMeshMRUK modificadorMesh;
     public PintorMeshMRUK pintorMesh;
+    public RoomColliders roomColliders;
+    public EffectMesh effectMesh;
 
     [Header("Tenis")]
     public bool dianasEnJuegoLibre = true;
@@ -27,6 +35,8 @@ public class GameManager : MonoBehaviour
     public TipoExperiencia ExperienciaActual { get; private set; } = TipoExperiencia.JuegoLibre;
     public ModoJuego ModoLibreActual { get; private set; } = ModoJuego.Infinito;
     public bool EnPausa { get; private set; }
+    public bool RecargandoSala { get; private set; }
+    public string EstadoRecargaSala { get; private set; }
 
     public ModoJuego DeporteActivo =>
         ExperienciaActual == TipoExperiencia.ModoHistoria && historia
@@ -64,6 +74,9 @@ public class GameManager : MonoBehaviour
         if (!modificadorMesh) modificadorMesh = FindFirstObjectByType<ModificadorMeshMRUK>();
         if (!pintorMesh) pintorMesh = GetComponent<PintorMeshMRUK>();
         if (!pintorMesh) pintorMesh = FindFirstObjectByType<PintorMeshMRUK>();
+        if (!roomColliders) roomColliders = GetComponent<RoomColliders>();
+        if (!roomColliders) roomColliders = FindFirstObjectByType<RoomColliders>();
+        if (!effectMesh) effectMesh = FindFirstObjectByType<EffectMesh>();
     }
 
     public void IniciarJuegoLibre(ModoJuego modo)
@@ -206,5 +219,198 @@ public class GameManager : MonoBehaviour
         }
 
         IniciarJuegoLibre(ModoLibreActual);
+    }
+
+    public void RecargarSalaMRUK(bool reactivarDeporteActual = true)
+    {
+        if (RecargandoSala) return;
+        ResolverReferencias();
+        StartCoroutine(RecargarSalaMRUKCoroutine(reactivarDeporteActual));
+    }
+
+    public string ObtenerResumenDiagnosticoSala()
+    {
+        if (RecargandoSala && !string.IsNullOrEmpty(EstadoRecargaSala))
+            return EstadoRecargaSala;
+
+        var mruk = MRUK.Instance;
+        if (!mruk)
+            return "Sala MRUK: componente MRUK no encontrado";
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        if (!Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission))
+            return "Sala MRUK: permiso 'Datos espaciales' DENEGADO · Pulsa Recargar sala";
+#endif
+
+        int numSalas = mruk.Rooms != null ? mruk.Rooms.Count : 0;
+        var sala = espacio ? espacio.SalaActual : (numSalas > 0 ? mruk.Rooms[0] : null);
+        int numAnclas = sala != null && sala.Anchors != null ? sala.Anchors.Count : 0;
+        int numMallas = effectMesh && effectMesh.EffectMeshObjects != null ? effectMesh.EffectMeshObjects.Count : 0;
+
+        if (!string.IsNullOrEmpty(EstadoRecargaSala) && (numSalas == 0 || numMallas == 0))
+            return EstadoRecargaSala;
+
+        if (numSalas == 0 || sala == null)
+            return "Sala MRUK: 0 salas cargadas · Pulsa Recargar sala";
+
+        string estadoMallas = numMallas > 0 ? $"{numMallas} mallas" : "0 mallas (pulsa Recargar)";
+        return $"Sala MRUK: OK · {numSalas} sala(s) · {numAnclas} anclas · {estadoMallas}";
+    }
+
+    IEnumerator RecargarSalaMRUKCoroutine(bool reactivarDeporteActual)
+    {
+        RecargandoSala = true;
+        EstadoRecargaSala = "Recargando sala MRUK...";
+        OnEstadoJuegoCambiado?.Invoke();
+
+        bool estabaPausado = EnPausa;
+        DesactivarTodosLosDeportes();
+
+        var mruk = MRUK.Instance;
+        if (!mruk)
+        {
+            EstadoRecargaSala = "No se encontró MRUK.Instance en la escena";
+            RecargandoSala = false;
+            OnEstadoJuegoCambiado?.Invoke();
+            yield break;
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        if (!Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission))
+        {
+            EstadoRecargaSala = "Solicitando permiso de Datos Espaciales...";
+            OnEstadoJuegoCambiado?.Invoke();
+
+            bool permisoResuelto = false;
+            bool permisoConcedido = false;
+            var callbacks = new PermissionCallbacks();
+            callbacks.PermissionGranted += _ =>
+            {
+                permisoConcedido = true;
+                permisoResuelto = true;
+            };
+            callbacks.PermissionDenied += _ =>
+            {
+                permisoConcedido = false;
+                permisoResuelto = true;
+            };
+
+            Permission.RequestUserPermission(OVRPermissionsRequester.ScenePermission, callbacks);
+
+            float limite = Time.realtimeSinceStartup + 15f;
+            while (!permisoResuelto && Time.realtimeSinceStartup < limite)
+            {
+                if (Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission))
+                {
+                    permisoConcedido = true;
+                    break;
+                }
+                yield return null;
+            }
+
+            if (!permisoConcedido && !Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission))
+            {
+                EstadoRecargaSala = "Permiso 'Datos espaciales' denegado · Actívalo en Ajustes de Quest";
+                RecargandoSala = false;
+                OnEstadoJuegoCambiado?.Invoke();
+                yield break;
+            }
+        }
+#endif
+
+        if (effectMesh)
+            effectMesh.DestroyMesh();
+
+        mruk.ClearScene();
+        yield return null;
+
+        MRUK.LoadDeviceResult resultado = MRUK.LoadDeviceResult.Failure;
+        Task<MRUK.LoadDeviceResult> tareaCarga = null;
+
+#if UNITY_EDITOR
+        if (mruk.SceneSettings.DataSource == MRUK.SceneDataSource.Prefab &&
+            mruk.SceneSettings.RoomPrefabs != null &&
+            mruk.SceneSettings.RoomPrefabs.Length > 0 &&
+            mruk.SceneSettings.RoomPrefabs[0] != null)
+        {
+            int idx = Mathf.Clamp(mruk.SceneSettings.RoomIndex, 0, mruk.SceneSettings.RoomPrefabs.Length - 1);
+            tareaCarga = mruk.LoadSceneFromPrefab(mruk.SceneSettings.RoomPrefabs[idx], clearSceneFirst: false);
+        }
+        else
+        {
+            tareaCarga = mruk.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: true, removeMissingRooms: true);
+        }
+#else
+        tareaCarga = mruk.LoadSceneFromDevice(requestSceneCaptureIfNoDataFound: true, removeMissingRooms: true);
+#endif
+
+        if (tareaCarga != null)
+        {
+            while (!tareaCarga.IsCompleted)
+                yield return null;
+
+            if (!tareaCarga.IsFaulted && !tareaCarga.IsCanceled)
+                resultado = tareaCarga.Result;
+        }
+
+        // Dar 2 frames para que MRUK y EffectMesh creen sus objetos
+        yield return null;
+        yield return null;
+
+        int numSalas = mruk.Rooms != null ? mruk.Rooms.Count : 0;
+        if (numSalas > 0)
+        {
+            // Si EffectMesh (CurrentRoomOnly) no creó mallas porque GetCurrentRoom() falló, forzarlas para todas las salas
+            if (effectMesh && (effectMesh.EffectMeshObjects == null || effectMesh.EffectMeshObjects.Count == 0))
+            {
+                effectMesh.CreateMesh();
+                yield return null;
+            }
+
+            if (roomColliders)
+                roomColliders.ReconstruirDesdeMRUK();
+
+            if (modificadorMesh)
+                modificadorMesh.SincronizarConEffectMesh();
+
+            if (pintorMesh)
+                pintorMesh.SincronizarMaterialesEnMallas();
+
+            bool salaOk = espacio && espacio.RecargarDesdeMRUK(reiniciarCargador: false);
+
+            var salaActual = espacio ? espacio.SalaActual : mruk.Rooms[0];
+            int numAnclas = salaActual != null && salaActual.Anchors != null ? salaActual.Anchors.Count : 0;
+            int numMallas = effectMesh && effectMesh.EffectMeshObjects != null ? effectMesh.EffectMeshObjects.Count : 0;
+            EstadoRecargaSala = $"Sala recargada ({numAnclas} anclas · {numMallas} mallas)";
+
+            if (salaOk && reactivarDeporteActual)
+            {
+                if (ExperienciaActual == TipoExperiencia.ModoHistoria && historia && historia.Activo)
+                    historia.ReiniciarRetoActual();
+                else
+                    ActivarDeporte(DeporteActivo, esHistoriaGolf: false);
+
+                if (estabaPausado)
+                    EstablecerPausa(true);
+            }
+            else if (salaOk && cargador)
+            {
+                cargador.IniciarGolf();
+                if (estabaPausado)
+                    EstablecerPausa(true);
+            }
+        }
+        else
+        {
+            if (espacio)
+                espacio.RecargarDesdeMRUK(reiniciarCargador: false);
+
+            EstadoRecargaSala = resultado == MRUK.LoadDeviceResult.NoScenePermission
+                ? "Sin permiso 'Datos espaciales' · Actívalo en Ajustes de Quest"
+                : $"No se encontró sala ({resultado}) · Revisa Space Setup";
+        }
+
+        RecargandoSala = false;
+        OnEstadoJuegoCambiado?.Invoke();
     }
 }

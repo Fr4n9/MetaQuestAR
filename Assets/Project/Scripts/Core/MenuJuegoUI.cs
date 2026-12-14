@@ -97,6 +97,10 @@ public class MenuJuegoUI : MonoBehaviour
     TextMeshProUGUI _txtReiniciar;
     Button _btnSaltarNivel;
     TextMeshProUGUI _txtSaltarNivel;
+    GameObject _filaSala;
+    Button _btnRecargarSala;
+    TextMeshProUGUI _txtRecargarSala;
+    TextMeshProUGUI _txtEstadoSala;
 
     TipoExperiencia _expSeleccionada = TipoExperiencia.ModoHistoria;
     ModoJuego _modoSeleccionado = ModoJuego.Infinito;
@@ -227,7 +231,13 @@ public class MenuJuegoUI : MonoBehaviour
     void AlCambiarPalo(int _) => RefrescarTodo();
     void AlCambiarManoPalo(Handedness _) => RefrescarTodo();
     void AlMoverseJugador(Vector3 _) => RefrescarTodo();
-    void AlErrorSala(string _) => RefrescarTodo();
+    void AlErrorSala(string _)
+    {
+        if (!_menuAbierto)
+            AbrirMenu(esInicio: !_inicioCompletado);
+        else
+            RefrescarTodo();
+    }
 
     void AlCompletarHistoria()
     {
@@ -240,10 +250,17 @@ public class MenuJuegoUI : MonoBehaviour
         if (!_inicioCompletado && espacio && espacio.TieneHoyo)
         {
             _inicioCompletado = true;
-            if (mostrarMenuInicial)
+            if (mostrarMenuInicial && !_menuAbierto)
                 AbrirMenu(esInicio: true);
             else
                 RefrescarTodo();
+        }
+        else if (!_inicioCompletado && !_menuAbierto && Time.timeSinceLevelLoad > 4f &&
+                 (!espacio || espacio.SalaActual == null))
+        {
+            // Si MRUK no cargó ninguna sala tras 4 s (p. ej. fallo de permiso o Space Setup),
+            // abrir el menú automáticamente para permitir pulsar "Recargar sala".
+            AbrirMenu(esInicio: true);
         }
 
         bool pulsarMenu = false;
@@ -254,9 +271,11 @@ public class MenuJuegoUI : MonoBehaviour
         if (OVRInput.GetDown(OVRInput.Button.Start) || OVRInput.GetDown(OVRInput.Button.Two))
             pulsarMenu = true;
 
-        if (pulsarMenu && _inicioCompletado)
+        if (pulsarMenu)
         {
-            if (_enMenuInicial)
+            if (!_menuAbierto)
+                AbrirMenu(esInicio: !_inicioCompletado);
+            else if (_enMenuInicial && _inicioCompletado)
                 IniciarDesdeMenu();
             else
                 AlternarMenu();
@@ -399,7 +418,7 @@ public class MenuJuegoUI : MonoBehaviour
     void CrearMenu()
     {
         const float ancho = 780f;
-        const float alto = 900f;
+        const float alto = 980f;
 
         var go = new GameObject("MenuJuegoCanvas");
         _menuCanvas = go.AddComponent<Canvas>();
@@ -528,6 +547,11 @@ public class MenuJuegoUI : MonoBehaviour
         _filaReiniciar = filaReiniciarRt.gameObject;
         _btnReiniciar = CrearBoton(filaReiniciarRt, "BtnReiniciar", "REINICIAR", 18, AlPulsarReiniciar, out _txtReiniciar, 0f, ColorBotonNormal);
         _btnSaltarNivel = CrearBoton(filaReiniciarRt, "BtnSaltarNivel", "SALTAR NIVEL", 18, AlPulsarSaltarNivel, out _txtSaltarNivel, 0f, ColorBotonHistoria);
+
+        var filaSalaRt = CrearFilaHorizontal(vistaPrincipalRt, "FilaSalaMRUK", 48f, 12f);
+        _filaSala = filaSalaRt.gameObject;
+        _btnRecargarSala = CrearBoton(filaSalaRt, "BtnRecargarSala", "RECARGAR SALA MRUK", 18, AlPulsarRecargarSala, out _txtRecargarSala, 0f, ColorBotonGestos);
+        _txtEstadoSala = CrearTexto(vistaPrincipalRt, "EstadoSalaMRUK", "Sala MRUK: comprobando...", 16, FontStyles.Normal, ColorSeccion, 24f, TextAlignmentOptions.Center);
 
         CrearVistaGestos(fondo);
     }
@@ -742,6 +766,13 @@ public class MenuJuegoUI : MonoBehaviour
         MostrarAvisoGesto("Manos recalibradas", 1.8f);
     }
 
+    void AlPulsarRecargarSala()
+    {
+        if (!gameManager || gameManager.RecargandoSala) return;
+        gameManager.RecargarSalaMRUK(reactivarDeporteActual: !_enMenuInicial);
+        RefrescarTodo();
+    }
+
     void AlPulsarCadenciaTenis()
     {
         if (!tenis) return;
@@ -839,6 +870,22 @@ public class MenuJuegoUI : MonoBehaviour
         if (_vistaGestos) _vistaGestos.SetActive(_vistaGestosAbierta);
         if (_txtGestosModoActual) _txtGestosModoActual.text = ObtenerResumenGestosModo(deporteActual);
         if (_txtGestos) _txtGestos.text = _vistaGestosAbierta ? "VOLVER" : "GESTOS";
+
+        bool recargandoSala = gameManager && gameManager.RecargandoSala;
+        if (_filaSala) _filaSala.SetActive(true);
+        if (_btnRecargarSala)
+        {
+            _btnRecargarSala.interactable = gameManager != null && !recargandoSala;
+            ActualizarColorBoton(_btnRecargarSala, recargandoSala ? ColorBotonDeshabilitado : ColorBotonGestos);
+        }
+        if (_txtRecargarSala)
+            _txtRecargarSala.text = recargandoSala ? "RECARGANDO SALA..." : "RECARGAR SALA MRUK";
+        if (_txtEstadoSala)
+        {
+            _txtEstadoSala.text = gameManager
+                ? gameManager.ObtenerResumenDiagnosticoSala()
+                : "Sala MRUK: sin GameManager";
+        }
 
         if (historiaVictoria)
         {
@@ -1040,7 +1087,7 @@ public class MenuJuegoUI : MonoBehaviour
         {
             _txtHudTitulo.text = "SALA MRUK NO DETECTADA";
             _txtHudDatos.text = espacio.ErrorSala;
-            _txtHudPalo.text = "Configura tu habitación en Space Setup de Quest 3";
+            _txtHudPalo.text = "Abre el menú (palma o botón) y pulsa Recargar sala";
             _txtHudAviso.text = "";
             _txtHudAviso.gameObject.SetActive(false);
             return;

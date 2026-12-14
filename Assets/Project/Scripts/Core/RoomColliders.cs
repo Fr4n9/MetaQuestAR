@@ -18,6 +18,7 @@ public class RoomColliders : MonoBehaviour
         public float alto;
     }
 
+    readonly List<GameObject> _objetosCollidersCreados = new();
     readonly List<SueloInfo> _suelos = new();
     readonly HashSet<Collider> _setCollidersSuelo = new();
     readonly List<Collider> _collidersParedes = new();
@@ -207,6 +208,33 @@ public class RoomColliders : MonoBehaviour
         _indiceSueloPerforado = -1;
     }
 
+    public void ReconstruirDesdeMRUK()
+    {
+        if (_contenedorHueco)
+        {
+            _contenedorHueco.transform.SetParent(null, false);
+            _contenedorHueco.SetActive(false);
+        }
+
+        for (int i = 0; i < _objetosCollidersCreados.Count; i++)
+        {
+            if (_objetosCollidersCreados[i])
+                Destroy(_objetosCollidersCreados[i]);
+        }
+        _objetosCollidersCreados.Clear();
+        _suelos.Clear();
+        _setCollidersSuelo.Clear();
+        _collidersParedes.Clear();
+        _setCollidersParedes.Clear();
+        _collidersTecho.Clear();
+        _setCollidersTecho.Clear();
+        _collidersMuebles.Clear();
+        _setCollidersMuebles.Clear();
+        _indiceSueloPerforado = -1;
+
+        AlCargar();
+    }
+
     void AlCargar()
     {
         if (!MRUK.Instance) return;
@@ -249,6 +277,7 @@ public class RoomColliders : MonoBehaviour
         Vector3 ejeZ = Vector3.Cross(ejeX, Vector3.up).normalized;
 
         var go = new GameObject("ColliderSuelo");
+        _objetosCollidersCreados.Add(go);
         go.transform.SetParent(ancla.transform, true);
         go.transform.SetPositionAndRotation(
             centroMundo - Vector3.up * (GrosorSuelo * 0.5f),
@@ -283,6 +312,7 @@ public class RoomColliders : MonoBehaviour
 
         const float grosorTecho = 0.12f;
         var go = new GameObject("ColliderTecho");
+        _objetosCollidersCreados.Add(go);
         go.transform.SetParent(ancla.transform, true);
         go.transform.SetPositionAndRotation(
             centroMundo + Vector3.up * (grosorTecho * 0.5f),
@@ -309,6 +339,7 @@ public class RoomColliders : MonoBehaviour
 
         var rect = ancla.PlaneRect.Value;
         var go = new GameObject("ColliderPared");
+        _objetosCollidersCreados.Add(go);
         go.transform.SetParent(ancla.transform, false);
         go.transform.localPosition = new Vector3(rect.center.x, rect.center.y, 0f);
 
@@ -325,6 +356,7 @@ public class RoomColliders : MonoBehaviour
         {
             var volumen = ancla.VolumeBounds.Value;
             var go = new GameObject("Collider" + ancla.Label);
+            _objetosCollidersCreados.Add(go);
             go.transform.SetParent(ancla.transform, false);
             go.transform.localPosition = volumen.center;
             go.transform.localRotation = Quaternion.identity;
@@ -346,6 +378,7 @@ public class RoomColliders : MonoBehaviour
 
         var rect = ancla.PlaneRect.Value;
         var plano = new GameObject("Collider" + ancla.Label);
+        _objetosCollidersCreados.Add(plano);
         plano.transform.SetParent(ancla.transform, false);
         plano.transform.localPosition = new Vector3(rect.center.x, rect.center.y, 0f);
         plano.transform.localRotation = Quaternion.identity;

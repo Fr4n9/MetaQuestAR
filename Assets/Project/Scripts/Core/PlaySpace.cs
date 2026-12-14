@@ -64,6 +64,46 @@ public class PlaySpace : MonoBehaviour
             MRUK.Instance.RegisterSceneLoadedCallback(AlCargar);
     }
 
+    /// <summary>
+    /// Refresca la sala activa tras recargar MRUK en caliente.
+    /// Si reiniciarCargador es true, vuelve a inicializar la partida/hoyo sobre la nueva sala.
+    /// </summary>
+    public bool RecargarDesdeMRUK(bool reiniciarCargador = false)
+    {
+        _sala = null;
+        _hayHoyo = false;
+        _cambioSala = false;
+        _jugadorSeHaMovido = false;
+        _tieneReferenciaJugador = false;
+        _libres.Clear();
+        _ocupados.Clear();
+
+        if (!cabeza)
+        {
+            var ojo = GameObject.Find("CenterEyeAnchor");
+            if (ojo) cabeza = ojo.transform;
+        }
+
+        _sala = ObtenerSalaActualSegura();
+        if (_sala == null && MRUK.Instance && MRUK.Instance.Rooms.Count > 0)
+            _sala = MRUK.Instance.Rooms[0];
+
+        if (_sala == null)
+        {
+            ErrorSala = "Sin sala MRUK\nPulsa Recargar sala o haz Space Setup";
+            if (partida && partida.cartel)
+                partida.cartel.text = ErrorSala;
+            OnErrorSala?.Invoke(ErrorSala);
+            return false;
+        }
+
+        ErrorSala = null;
+        if (reiniciarCargador)
+            AlCargar();
+
+        return true;
+    }
+
     static MRUKRoom ObtenerSalaActualSegura()
     {
         var mruk = MRUK.Instance;
