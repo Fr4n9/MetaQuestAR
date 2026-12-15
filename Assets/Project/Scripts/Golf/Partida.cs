@@ -11,6 +11,10 @@ public enum ModoJuego
     PVP
 }
 
+/// <summary>
+/// Controla el estado y reglas del modo Golf: colocación de bola y hoyo sumergido en la mesh,
+/// conteo de golpes, recuperación (+2), Bola Caliente y rescate automático fuera de límites.
+/// </summary>
 public class Partida : MonoBehaviour
 {
     public Rigidbody bola;
@@ -449,7 +453,7 @@ public class Partida : MonoBehaviour
         _tiempoDesdeUltimoGolpe += Time.fixedDeltaTime;
 
         bool enRadioHoyo = _tieneHoyoVisual &&
-                           DistanciaHorizontalXZ(bola.position, _ultimaPosHoyoSuelo) <= radioHoyoVisual + 0.09f;
+                           UtilidadesMR.DistanciaXZ(bola.position, _ultimaPosHoyoSuelo) <= radioHoyoVisual + 0.09f;
 
         if (autoRescateFueraDeLimites && espacio && !bola.isKinematic &&
             !enRadioHoyo &&
@@ -508,12 +512,5 @@ public class Partida : MonoBehaviour
             cartel.text = texto;
         }
         OnEstadoCambiado?.Invoke();
-    }
-
-    static float DistanciaHorizontalXZ(Vector3 a, Vector3 b)
-    {
-        float dx = a.x - b.x;
-        float dz = a.z - b.z;
-        return Mathf.Sqrt(dx * dx + dz * dz);
     }
 }

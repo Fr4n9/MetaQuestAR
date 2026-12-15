@@ -3,13 +3,16 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>
+/// Controla la progresión encadenada del Modo Historia a través de los 4 retos
+/// (Golf, Tenis Breakout, Boxeo y Defensa MR), transiciones y pantalla de victoria.
+/// </summary>
 public class ModoHistoriaManager : MonoBehaviour
 {
     public const int TotalRetos = 4;
 
     [Header("Objetivos de los 4 retos")]
     public int objetivoGolfMaxGolpes = 3;
-    public int objetivoTenisDianas = 3;
     public int objetivoBoxeoGolpes = 10;
     public int objetivoPvpEliminados = 10;
     public float duracionCelebracion = 2.0f;

@@ -2,7 +2,10 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 
-//SCRIPT DE PRUEBA PARA CUANDO NO TENEMOS GAFAS 
+/// <summary>
+/// Utilidad de pruebas en Unity Editor que permite golpear la bola de Golf con la tecla Espacio
+/// cuando no se dispone de visor Meta Quest conectado.
+/// </summary>
 public class GolpeTeclado : MonoBehaviour
 {
     public Rigidbody bola;

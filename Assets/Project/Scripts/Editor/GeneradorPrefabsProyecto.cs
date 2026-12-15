@@ -27,8 +27,7 @@ using UnityEngine.SceneManagement;
 /// PhysicsMaterials, la malla del aro de la raqueta y todos los prefabs del proyecto.
 ///
 /// Una vez generados los prefabs en Assets/Project/Prefabs/, los scripts de runtime
-/// ya no construyen geometría procedural ni materiales al vuelo (salvo el pasillo de
-/// bolera cuyo largo se adapta dinámicamente a la sala MRUK). Se conserva aquí para
+/// ya no construyen geometría procedural ni materiales al vuelo. Se conserva aquí para
 /// documentar el origen de los assets y permitir regenerarlos desde:
 ///     Proyecto MR -> Generar y Actualizar Prefabs
 /// </summary>
@@ -81,7 +80,6 @@ public static class GeneradorPrefabsProyecto
                 !File.Exists(RutaPrefabSalaTenis) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "GuanteBoxeo.prefab")) ||
                 !File.Exists(Path.Combine(DirPrefabsCombate, "SacoBoxeo.prefab")) ||
-                !File.Exists(Path.Combine(DirPrefabsCombate, "DummyPvp.prefab")) ||
                 !File.Exists(RutaPrefabDronCombate) ||
                 !File.Exists(RutaPrefabCraterCombate) ||
                 !File.Exists(RutaPrefabPortalCombate);
@@ -118,11 +116,6 @@ public static class GeneradorPrefabsProyecto
 
         var matSacoCuero = GuardarMaterial($"{DirMaterials}/MatSacoCuero.mat", new Color(0.76f, 0.11f, 0.13f, 1f), 0.52f, 0f);
         var matSacoMetal = GuardarMaterial($"{DirMaterials}/MatSacoMetal.mat", new Color(0.32f, 0.35f, 0.40f, 1f), 0.72f, 0.2f);
-
-        var matDummyBase = GuardarMaterial($"{DirMaterials}/MatDummyBase.mat", new Color(0.16f, 0.18f, 0.23f, 1f), 0.35f, 0f);
-        var matDummyCuerpo = GuardarMaterial($"{DirMaterials}/MatDummyCuerpo.mat", new Color(0.86f, 0.25f, 0.14f, 1f), 0.50f, 0f);
-        var matDummyCabeza = GuardarMaterial($"{DirMaterials}/MatDummyCabeza.mat", new Color(0.95f, 0.78f, 0.20f, 1f), 0.58f, 0f);
-        var matDummyDetalle = GuardarMaterial($"{DirMaterials}/MatDummyDetalle.mat", new Color(0.08f, 0.09f, 0.12f, 1f), 0.45f, 0f);
 
         // Materiales Tenis Breakout (Diana Dorada + Sala de Entrenamiento Indoor, todos opacos Queue = 2000)
         var matDianaDoradaOro = GuardarMaterial($"{DirMaterials}/MatDianaDoradaOro.mat", new Color(0.98f, 0.76f, 0.14f, 1f), 0.78f, 0.75f, emision: true, factorEmision: 0.50f);
@@ -173,7 +166,6 @@ public static class GeneradorPrefabsProyecto
         // 5. Prefabs Combate
         var prefabGuante = CrearPrefabGuanteBoxeo(matGuanteRojo, matGuanteNegro, matGuanteBlanco);
         var prefabSaco = CrearPrefabSacoBoxeo(matSacoCuero, matGuanteNegro, matSacoMetal);
-        var prefabDummy = CrearPrefabDummyPvp(matDummyBase, matDummyCuerpo, matDummyCabeza, matDummyDetalle);
         var prefabDron = CrearPrefabDronCombate(physDronCombate, matDronNucleo, matDronNucleoDevuelto, matDronAro, matDronDetalle);
         var prefabCraterCombate = CrearPrefabCraterCombate(matCraterCentro, matCraterBorde);
         var prefabPortalCombate = CrearPrefabPortalCombate(matPortalCombate, matDronDetalle);
@@ -191,7 +183,6 @@ public static class GeneradorPrefabsProyecto
             prefabSalaTenis,
             prefabSaco,
             prefabGuante,
-            prefabDummy,
             prefabDron,
             prefabCraterCombate,
             prefabPortalCombate);
@@ -956,73 +947,6 @@ public static class GeneradorPrefabsProyecto
         }
     }
 
-    static GameObject CrearPrefabDummyPvp(Material matBase, Material matCuerpo, Material matCabeza, Material matDetalle)
-    {
-        string ruta = $"{DirPrefabsCombate}/DummyPvp.prefab";
-        var root = new GameObject("DummyPvp");
-
-        try
-        {
-            var col = root.AddComponent<CapsuleCollider>();
-            col.isTrigger = false;
-            col.radius = 0.25f;
-            col.height = 1.35f;
-            col.center = new Vector3(0f, 0.90f, 0f);
-            col.direction = 1;
-
-            CrearParte(PrimitiveType.Cylinder, "BaseSuelo",
-                new Vector3(0f, 0.025f, 0f), Quaternion.identity,
-                new Vector3(0.46f, 0.025f, 0.46f), matBase, root.transform, false);
-
-            var pivote = new GameObject("PivoteCuerpo");
-            pivote.transform.SetParent(root.transform, false);
-
-            CrearParte(PrimitiveType.Cylinder, "Poste",
-                new Vector3(0f, 0.38f, 0f), Quaternion.identity,
-                new Vector3(0.09f, 0.36f, 0.09f), matDetalle, pivote.transform, false);
-            var torso = CrearParte(PrimitiveType.Capsule, "Torso",
-                new Vector3(0f, 0.90f, 0f), Quaternion.identity,
-                new Vector3(0.36f, 0.32f, 0.26f), matCuerpo, pivote.transform, false);
-            CrearParte(PrimitiveType.Cylinder, "Cinturon",
-                new Vector3(0f, 0.64f, 0f), Quaternion.identity,
-                new Vector3(0.35f, 0.045f, 0.25f), matDetalle, pivote.transform, false);
-            var brazoIzq = CrearParte(PrimitiveType.Capsule, "BrazoIzq",
-                new Vector3(-0.22f, 0.96f, 0.11f), Quaternion.Euler(48f, -15f, 18f),
-                new Vector3(0.11f, 0.20f, 0.11f), matCuerpo, pivote.transform, false);
-            var brazoDer = CrearParte(PrimitiveType.Capsule, "BrazoDer",
-                new Vector3(0.22f, 0.96f, 0.11f), Quaternion.Euler(48f, 15f, -18f),
-                new Vector3(0.11f, 0.20f, 0.11f), matCuerpo, pivote.transform, false);
-            CrearParte(PrimitiveType.Sphere, "GuardiaIzq",
-                new Vector3(-0.15f, 1.12f, 0.24f), Quaternion.identity,
-                new Vector3(0.12f, 0.12f, 0.12f), matDetalle, pivote.transform, false);
-            CrearParte(PrimitiveType.Sphere, "GuardiaDer",
-                new Vector3(0.15f, 1.12f, 0.24f), Quaternion.identity,
-                new Vector3(0.12f, 0.12f, 0.12f), matDetalle, pivote.transform, false);
-            CrearParte(PrimitiveType.Sphere, "Cabeza",
-                new Vector3(0f, 1.35f, 0f), Quaternion.identity,
-                new Vector3(0.24f, 0.26f, 0.24f), matCabeza, pivote.transform, false);
-            CrearParte(PrimitiveType.Cube, "Visor",
-                new Vector3(0f, 1.37f, 0.105f), Quaternion.identity,
-                new Vector3(0.16f, 0.06f, 0.06f), matDetalle, pivote.transform, false);
-
-            var dummy = root.AddComponent<DummyPvp>();
-            dummy.pivoteCuerpo = pivote.transform;
-            dummy.colisionador = col;
-            dummy.renderersCuerpo = new[]
-            {
-                torso.GetComponent<Renderer>(),
-                brazoIzq.GetComponent<Renderer>(),
-                brazoDer.GetComponent<Renderer>()
-            };
-
-            return PrefabUtility.SaveAsPrefabAsset(root, ruta);
-        }
-        finally
-        {
-            Object.DestroyImmediate(root);
-        }
-    }
-
     static GameObject CrearPrefabDronCombate(
         PhysicsMaterial physDron,
         Material matNucleo,
@@ -1165,7 +1089,6 @@ public static class GeneradorPrefabsProyecto
         GameObject salaTenisPrefab,
         GameObject sacoPrefab,
         GameObject guantePrefab,
-        GameObject dummyPrefab,
         GameObject dronCombatePrefab,
         GameObject craterCombatePrefab,
         GameObject portalCombatePrefab)
@@ -1240,7 +1163,6 @@ public static class GeneradorPrefabsProyecto
         var pvp = Object.FindFirstObjectByType<PvpManager>();
         if (pvp)
         {
-            pvp.dummyPrefab = dummyPrefab;
             if (dronCombatePrefab) pvp.dronPrefab = dronCombatePrefab;
             if (craterCombatePrefab) pvp.craterPrefab = craterCombatePrefab;
             if (portalCombatePrefab) pvp.portalPrefab = portalCombatePrefab;

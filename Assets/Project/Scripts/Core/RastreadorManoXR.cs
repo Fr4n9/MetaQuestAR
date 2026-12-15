@@ -186,22 +186,6 @@ public class RastreadorManoXR
         else _manos.Add(mano);
     }
 
-    static bool EsProbableManoDeMando(Component comp)
-    {
-        Transform t = comp ? comp.transform : null;
-        while (t)
-        {
-            string n = t.name;
-            if (n.IndexOf("Controller", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                n.IndexOf("Synthetic", System.StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return true;
-            }
-            t = t.parent;
-        }
-        return false;
-    }
-
     void BuscarFuentes(bool forzar)
     {
         // 1. Recolectar TODOS los Oculus.Interaction.Input.Hand activos no sintéticos de este lado,
@@ -217,7 +201,7 @@ public class RastreadorManoXR
             var m = manos[i];
             if (!m || !m.gameObject.activeInHierarchy || m is SyntheticHand) continue;
             if (m.Handedness != _lado) continue;
-            if (!EsProbableManoDeMando(m))
+            if (!UtilidadesMR.EsManoDeMando(m))
                 AgregarCandidataMano(m, alPrincipio: true);
         }
         for (int i = 0; i < manos.Length; i++)
@@ -225,7 +209,7 @@ public class RastreadorManoXR
             var m = manos[i];
             if (!m || !m.gameObject.activeInHierarchy || m is SyntheticHand) continue;
             if (m.Handedness != _lado) continue;
-            if (EsProbableManoDeMando(m))
+            if (UtilidadesMR.EsManoDeMando(m))
                 AgregarCandidataMano(m, alPrincipio: false);
         }
 

@@ -2,6 +2,10 @@ using System.Collections.Generic;
 using Meta.XR.MRUtilityKit;
 using UnityEngine;
 
+/// <summary>
+/// Construye los colliders físicos de suelo, techo, paredes y muebles a partir de los anclas MRUK,
+/// permitiendo perforar dinámicamente el suelo para el hoyo de Golf y alternar paredes en Breakout.
+/// </summary>
 public class RoomColliders : MonoBehaviour
 {
     public PhysicsMaterial suelo;

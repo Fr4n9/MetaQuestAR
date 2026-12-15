@@ -1,5 +1,9 @@
 using UnityEngine;
 
+/// <summary>
+/// Reproduce el sonido de rebote físico para la bola de Golf o la pelota de Tenis
+/// respetando velocidad mínima de impacto y enfriamiento.
+/// </summary>
 public class SonidoReboteBola : MonoBehaviour
 {
     public bool esTenis;

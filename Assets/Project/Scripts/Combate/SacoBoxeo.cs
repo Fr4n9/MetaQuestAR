@@ -2,6 +2,10 @@ using System;
 using Oculus.Interaction.Input;
 using UnityEngine;
 
+/// <summary>
+/// Saco pesado de boxeo con simulación física de péndulo, clasificación de golpe
+/// (Jab, Directo, Gancho, Uppercut) y ajuste automático a la altura del techo MRUK.
+/// </summary>
 public class SacoBoxeo : MonoBehaviour, IGolpeableBoxeo
 {
     [Header("Dimensiones")]

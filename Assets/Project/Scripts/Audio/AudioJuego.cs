@@ -1,6 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// Gestor central de audio 2D/3D del proyecto: reproduce clips asignados o sintetiza
+/// efectos procedurales de respaldo si algún AudioClip queda vacío.
+/// </summary>
 public class AudioJuego : MonoBehaviour
 {
     public static AudioJuego Instancia { get; private set; }

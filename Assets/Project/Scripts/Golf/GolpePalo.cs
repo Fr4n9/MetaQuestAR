@@ -1,5 +1,9 @@
 using UnityEngine;
 
+/// <summary>
+/// Detecta el contacto entre la cabeza del palo de golf y la bola, aplicando el impulso
+/// escalado según la velocidad del swing y la configuración del palo activo.
+/// </summary>
 public class GolpePalo : MonoBehaviour
 {
     public Partida partida;

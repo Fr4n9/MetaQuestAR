@@ -25,7 +25,6 @@ public class PvpManager : MonoBehaviour
     public GameObject portalPrefab;
     public GameObject guantePrefab;
     public ControladorGuantesCombate guantesCombate;
-    [HideInInspector] public GameObject dummyPrefab;
 
     [Header("Cráteres en EffectMesh")]
     [Tooltip("Deforma vértices y pinta mesh.colors32 directamente sobre EffectMesh en lugar de instanciar prefabs de cráter.")]

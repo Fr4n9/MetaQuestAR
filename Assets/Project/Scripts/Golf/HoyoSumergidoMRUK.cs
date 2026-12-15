@@ -150,28 +150,11 @@ public class HoyoSumergidoMRUK : MonoBehaviour
     void AsegurarMateriales()
     {
         if (!_matInterior)
-            _matInterior = CrearMaterialURP(new Color(0.08f, 0.14f, 0.10f, 1f), smoothness: 0.25f, emision: new Color(0.02f, 0.04f, 0.03f, 1f));
+            _matInterior = UtilidadesMR.CrearMaterialURP(new Color(0.08f, 0.14f, 0.10f, 1f), smoothness: 0.25f, emision: new Color(0.02f, 0.04f, 0.03f, 1f));
         if (!_matCuello)
-            _matCuello = CrearMaterialURP(new Color(0.86f, 0.89f, 0.92f, 1f), smoothness: 0.45f, emision: new Color(0.10f, 0.11f, 0.12f, 1f));
+            _matCuello = UtilidadesMR.CrearMaterialURP(new Color(0.86f, 0.89f, 0.92f, 1f), smoothness: 0.45f, emision: new Color(0.10f, 0.11f, 0.12f, 1f));
         if (!_matFondo)
-            _matFondo = CrearMaterialURP(new Color(0.02f, 0.03f, 0.03f, 1f), smoothness: 0.10f, emision: Color.black);
-    }
-
-    static Material CrearMaterialURP(Color color, float smoothness, Color emision)
-    {
-        var sh = Shader.Find("Universal Render Pipeline/Lit");
-        if (!sh) sh = Shader.Find("Universal Render Pipeline/Unlit");
-        var mat = new Material(sh);
-        mat.color = color;
-        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-        if (emision.maxColorComponent > 0.005f)
-        {
-            mat.EnableKeyword("_EMISSION");
-            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", emision);
-        }
-        mat.renderQueue = 2000;
-        return mat;
+            _matFondo = UtilidadesMR.CrearMaterialURP(new Color(0.02f, 0.03f, 0.03f, 1f), smoothness: 0.10f, emision: Color.black);
     }
 
     static Mesh CrearCilindroInterior(float radio, float yAbajo, float yArriba, int segmentos)

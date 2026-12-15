@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// Máquina lanzapelotas automática para Tenis con aviso luminoso LED, cálculo de parábola
+/// dirigida a la zona segura del jugador y gestión de pool de pelotas.
+/// </summary>
 public class LanzapelotasTenis : MonoBehaviour
 {
     [Header("Prefab y referencias visuales")]

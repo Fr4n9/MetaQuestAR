@@ -1,0 +1,169 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{amssymb}
+\usepackage{enumitem}
+\usepackage{microtype}
+
+\setlist[itemize]{label=\tiny$\blacksquare$, leftmargin=1.5em, itemsep=2pt, topsep=4pt}
+\setlist[enumerate]{leftmargin=1.8em, itemsep=2pt, topsep=4pt}
+
+\begin{document}
+
+\begin{center}
+    {\LARGE Aplicación de realidad aumentada para Meta Quest 3 \par}
+    \vspace{0.35em}
+    {\large Objetivo, manual de interacción MR y disclosure notice \par}
+    \vspace{1.2em}
+    {\normalsize Sistemas Gráficos Interactivos \\ Master \par}
+    \vspace{0.9em}
+    {\normalsize Diciembre de 2026 \par}
+    \vspace{1.2em}
+    {\itshape Adrián Ferrer Gutierrez y Francesc Pérez Venegas \par}
+\end{center}
+
+\vspace{0.8em}
+
+\section{Objetivo de la aplicación}
+
+La aplicación es una experiencia multi-deporte de realidad aumentada y mixta (AR/MR) para Meta Quest 3, desarrollada en Unity con OpenXR y Meta MR Utility Kit (MRUK). Su propósito es transformar la habitación real del usuario en un espacio interactivo de entrenamiento deportivo sin salir del mundo físico.
+
+El usuario ve en todo momento su entorno real a través del \emph{passthrough}, integrado visual y físicamente con los elementos virtuales mediante las mallas escaneadas de la sala (suelo, paredes, techo y muebles). La interacción principal se realiza directamente con las manos (\emph{hand tracking}), sin necesidad de mandos, combinando herramientas ancladas a la mano (palo de golf, raqueta de tenis y guantes de boxeo) con un conjunto de gestos de comando y un menú 3D interactivo.
+
+La aplicación reúne cuatro deportes cohesionados ---Golf, Tenis Breakout, Boxeo y Defensa MR--- que pueden jugarse de forma encadenada en un \textbf{Modo Historia} de cuatro retos o por separado en \textbf{Juego Libre}. En todos ellos se aprovecha activamente la geometría real de la habitación, llegando a pintar guías y dianas sobre las superficies escaneadas y a modificar en tiempo real la propia malla del entorno (recortando huecos en paredes, techo y suelo, o deformando cráteres 3D).
+
+\section{Manual de interacción y mecánicas MR}
+
+\subsection{Reconocimiento de escena real, passthrough y modificación de la malla}
+
+Al iniciarse, la aplicación solicita el permiso de datos espaciales de Quest 3 y carga la habitación escaneada con \emph{Space Setup} a través de MRUK. A partir de esos datos se construyen tres capas coordinadas sobre el entorno real:
+
+\begin{itemize}
+    \item \textbf{Oclusión real sobre el passthrough:} las mallas generadas por \texttt{EffectMesh} (suelo, techo, paredes, muebles y \texttt{GLOBAL\_MESH}) se renderizan con un shader de profundidad invisible (\texttt{OclusionPassthrough}) que permite que la bola, los drones, las dianas o la pista exterior queden correctamente ocultos detrás de objetos reales.
+    \item \textbf{Análisis espacial y colisiones físicas:} el sistema analiza el suelo en una rejilla libre de obstáculos para colocar hoyos, lanzapelotas, saco de boxeo y portales en zonas válidas, y genera colliders físicos para rebotes realistas contra paredes, suelo, techo y muebles.
+    \item \textbf{Pintado y modificación real de la malla:} sobre la copia en memoria de la \texttt{EffectMesh} (sin alterar el escaneo guardado en las gafas) se pintan el camino de Golf y las dianas de Tenis, y se modifica la geometría en tiempo real: se recorta el hueco del hoyo en el suelo, se eliminan triángulos de paredes y techo al impactar pelotas de Tenis, y se deforman vértices 3D formando cráteres al estrellar drones en Defensa MR. Al cambiar de deporte, la malla de la habitación se restaura intacta.
+\end{itemize}
+
+\subsection{Detección de manos y gestos de comando}
+
+Toda la experiencia puede usarse sin mandos mediante seguimiento óptico de manos, con soporte automático de respaldo para mandos Touch si el usuario los coge. Para evitar falsos positivos, los gestos evalúan las falanges completas y el pulgar, y exigen realizar la pose con la \textbf{mano libre}, levantada dentro del campo de visión frontal y quieta durante el tiempo de confirmación, con bloqueo temporal tras movimientos rápidos (golpes o \emph{swings}) y rearme obligatorio al soltar la pose.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Gesto (mano libre)} & \textbf{Dónde actúa} & \textbf{Acción} \\
+\midrule
+Palma abierta a la cara ($\approx 0{,}85\text{ s}$) & Todos los modos & Abrir o cerrar el menú 3D \\
+Victoria / Paz en V ($\approx 0{,}70\text{ s}$) & Golf y Tenis & Cambiar palo (Golf) o tamaño de raqueta (Tenis) \\
+Pulgar arriba ($\approx 0{,}70\text{ s}$) & Golf & Activar o desactivar la guía visual \\
+Rock / Cuernos ($\approx 0{,}75\text{ s}$) & Golf & Activar o desactivar el modo Bola Caliente \\
+Pulgar abajo ($\approx 1{,}10\text{ s}$) & Golf ($\text{golpes} > 0$) & Recuperar la bola a la salida ($+2$ golpes) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Para el gesto de menú se deben mantener los cinco dedos estirados hacia arriba (sin pinza, evitando así conflictos con el gesto del sistema operativo de Meta Quest). Como alternativa con mandos Touch, el botón \textbf{Start} (o \textbf{B}/\textbf{Y}) abre y cierra el menú.
+
+\subsection{Menú 3D y mecanismos de control}
+
+Al arrancar, y cada vez que se invoca el gesto de menú, aparece un panel flotante delante del usuario que pausa la partida. Sus botones se manejan tocándolos directamente con el dedo (\emph{poke}) o apuntando con el rayo de la mano y haciendo pinza. El panel se organiza en tres pestañas:
+
+\begin{itemize}
+    \item \textbf{Jugar:} permite elegir entre \textbf{Modo Historia} y \textbf{Juego Libre}, cambiar entre los cuatro deportes, reiniciar o saltar el reto/hoyo actual, recuperar la bola en Golf y seleccionar directamente el \textbf{palo de golf} (en Golf) o el \textbf{tamaño de raqueta} (en Tenis).
+    \item \textbf{Ajustes:} concentra los parámetros configurables del deporte activo y de la sala: mano dominante del palo y de la raqueta (derecha o izquierda), visibilidad de la guía de Golf, cadencia del lanzapelotas de Tenis (\emph{Lenta}, \emph{Normal} o \emph{Rápida}), tamaño de raqueta, velocidad máxima progresiva de drones en Defensa MR ($1{,}0\times$ a $3{,}0\times$), recolocación de la zona de juego, recalibración de manos y recarga en caliente de la sala MRUK.
+    \item \textbf{Gestos:} muestra una guía contextual actualizada según el deporte en curso con los gestos disponibles y cómo realizarlos correctamente.
+\end{itemize}
+
+\subsection{Modo Historia y Juego Libre}
+
+El \textbf{Modo Historia} encadena los cuatro deportes con un objetivo concreto en cada fase:
+\begin{enumerate}
+    \item \textbf{Golf:} meter la bola en el hoyo en 3 golpes o menos (si se agotan, el reto se reinicia).
+    \item \textbf{Tenis Breakout:} ronda contrarreloj de 2 minutos acumulando puntos al romper superficies reales y acertar dianas.
+    \item \textbf{Boxeo:} conectar 10 golpes al saco pesado.
+    \item \textbf{Defensa MR:} devolver 10 drones a puñetazos contra la habitación (si un dron alcanza al jugador, se resta 1 al contador).
+\end{enumerate}
+
+En \textbf{Juego Libre} se puede acceder directamente a cualquiera de los cuatro deportes sin límite de progresión.
+
+\subsection{Golf}
+
+El palo aparece anclado a la mano elegida y permite golpear la bola con el movimiento natural del brazo. Existen tres palos con distinta fuerza y velocidad máxima ---\textbf{Azul (Precisión)}, \textbf{Verde (Medio)} y \textbf{Rojo (Potencia)}--- junto con una recomendación automática según la distancia al hoyo.
+
+El hoyo se recorta físicamente y visualmente en el suelo escaneado para mostrar una copa 3D sumergida donde la bola cae por gravedad. Una guía animada de flechas pintada sobre el suelo rodea los muebles reales para marcar la trayectoria óptima. Con el gesto de \textbf{Rock/Cuernos} se activa el modo \textbf{Bola Caliente}, que permite atravesar muebles reales dejando marcas quemadas y chispas sin perder colisión con el suelo ni las paredes. Si la bola queda en mala posición, el gesto de \textbf{Pulgar abajo} (o el botón del menú) la devuelve a la salida con una penalización de $+2$ golpes.
+
+\subsection{Tenis Breakout}
+
+Un lanzapelotas colocado frente al jugador dispara pelotas en parábola hacia su zona segura según la cadencia configurada. La raqueta sigue la palma de la mano elegida y ofrece tres modelos con distinto tamaño de cabeza y área de golpeo, intercambiables tanto desde el menú como con el gesto de \textbf{Victoria}:
+
+\begin{itemize}
+    \item \textbf{Pequeña (Difícil):} marco rojo/naranja con superficie reducida para mayor precisión.
+    \item \textbf{Normal (Media):} marco azul, modelo estándar por defecto.
+    \item \textbf{Grande (Fácil):} marco verde con aro y área de golpeo ampliados.
+\end{itemize}
+
+Sobre paredes, techo y muebles se pintan dianas normales. Además, al golpear las paredes o el techo real con una pelota devuelta, se recortan triángulos reales de la \texttt{EffectMesh} y su \texttt{MeshCollider}, abriendo brechas atravesables que revelan una pista virtual exterior con \textbf{dianas doradas} flotando detrás de los muros.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Acción en Tenis Breakout} & \textbf{Puntos} \\
+\midrule
+Rotura de muro o techo real & $+25$ \\
+Acierto en diana normal (pintada en la sala) & $+100$ \\
+Acierto en diana dorada (detrás del muro roto) & $+350$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Boxeo}
+
+Un saco pesado cuelga desde la altura real del techo detectado por MRUK, colocado en un punto despejado frente al usuario. Ambas manos equipan guantes de boxeo que detectan la dirección y rapidez del impacto para clasificar cada golpe (\emph{Jab}, \emph{Directo fuerte}, \emph{Gancho} o \emph{Uppercut}), haciendo oscilar el saco con física de péndulo mientras se registran los golpes totales, la racha de combo y la velocidad máxima.
+
+\subsection{Defensa MR}
+
+Desde portales repartidos en $360^\circ$ sobre las paredes y muebles de la habitación emergen drones que vuelan en curva hacia la zona segura frente al jugador. Con los guantes de boxeo en ambas manos se devuelven a puñetazos hacia la sala real: cada choque contra paredes, muebles o suelo deforma un cráter 3D directamente sobre la malla escaneada, permite hasta dos rebotes físicos y termina en explosión. La velocidad de las oleadas escala progresivamente hasta el tope configurado en Ajustes ($1{,}0\times$ a $3{,}0\times$).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Acción en Defensa MR} & \textbf{Puntos} \\
+\midrule
+Rebote de dron en el suelo & $+25$ \\
+Impacto de dron contra pared o mueble (cráter 3D) & $+75$ \\
+Eliminación de dron (más bonus por racha) & $+100$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Respuesta al jugador}
+
+Todas las interacciones ofrecen confirmación directa sin necesidad de consultar información externa:
+\begin{itemize}
+    \item un HUD flotante que sigue suavemente la mirada muestra el progreso del reto, puntuación, tiempo, palo o raqueta activos, barra porcentual de carga de gestos y avisos de confirmación;
+    \item en Tenis Breakout y Defensa MR aparecen textos 3D flotantes en el punto exacto de cada impacto o diana;
+    \item cada acción (golpes, rebotes, rotura de malla, dianas, cambio de herramienta, gestos, victoria y derrota) dispara efectos sonoros espaciales sintetizados proceduralmente;
+    \item cuando se usan mandos Touch de respaldo, la mano activa recibe vibración háptica al golpear pelotas o recibir impactos.
+\end{itemize}
+
+\section{Disclosure notice}
+
+Declaramos el uso de fuentes, paquetes y herramientas externas en el desarrollo de este proyecto.
+
+\vspace{0.5em}
+\noindent\textbf{Modelos, SDKs y assets.} Parte de los modelos 3D empleados en los deportes proceden de paquetes gratuitos con licencia abierta importados en el proyecto: el paquete \emph{Kenney Minigolf Kit} (licencia CC0, utilizado para los palos, la bola y la bandera de Golf) y un modelo FBX gratuito para la pelota de Tenis. Asimismo, se han utilizado los SDKs y paquetes oficiales de la plataforma: Unity OpenXR Plugin, Universal Render Pipeline (URP), TextMeshPro, Meta XR Core SDK, Meta MR Utility Kit (MRUK) y Meta XR Interaction SDK. Todos los demás modelos y elementos ---incluidos los prefabs de las tres raquetas, el lanzapelotas, las dianas doradas, la pista exterior, los guantes, el saco, los drones, los portales, el audio procedural, los shaders URP de oclusión y pintado sobre la sala, el sistema de modificación de la \texttt{EffectMesh}, la detección de gestos y toda la lógica de los cuatro modos de juego--- han sido diseñados y creados por el grupo, en su mayoría con apoyo de herramientas de inteligencia artificial (generación procedural de modelos, prefabs y código en Unity).
+
+\vspace{0.5em}
+\noindent\textbf{Herramientas de generación de código y documentación.} Durante el desarrollo se han utilizado modelos de lenguaje y asistentes de programación integrados en el editor (como Claude, ChatGPT, Gemini / Antigravity y agentes de código) como apoyo para la escritura de scripts, shaders HLSL, depuración, refactorización y redacción de documentación. Todo el código y los resultados generados han sido revisados, adaptados, integrados y probados por el grupo tanto en Unity como en Meta Quest 3, asumiendo la plena responsabilidad del trabajo entregado.
+
+El uso de estas fuentes y herramientas se declara de forma expresa para garantizar la transparencia académica y evitar cualquier interpretación de copia no atribuida.
+
+\end{document}

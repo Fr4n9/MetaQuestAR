@@ -1,11 +1,18 @@
 using Oculus.Interaction.Input;
 using UnityEngine;
 
+/// <summary>
+/// Contrato común para objetos golpeables con los guantes de combate (saco y drones).
+/// </summary>
 public interface IGolpeableBoxeo
 {
     void RecibirGolpe(Vector3 puntoMundo, Vector3 velocidadPuno, Handedness lado);
 }
 
+/// <summary>
+/// Guante de boxeo anclado a la mano XR (o mando Touch de respaldo) mediante RastreadorManoXR
+/// que calcula velocidad de puñetazo y notifica impactos a cualquier IGolpeableBoxeo.
+/// </summary>
 public class GuanteBoxeo : MonoBehaviour
 {
     public Handedness lado = Handedness.Right;

@@ -1,5 +1,9 @@
 using UnityEngine;
 
+/// <summary>
+/// Gestiona la secuencia infinita de hoyos de Golf y su recolocación dentro del espacio libre
+/// de la sala MRUK, además de atajos de depuración en Editor.
+/// </summary>
 public class CargadorNiveles : MonoBehaviour
 {
     public PlaySpace espacio;

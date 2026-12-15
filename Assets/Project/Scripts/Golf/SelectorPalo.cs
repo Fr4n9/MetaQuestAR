@@ -20,6 +20,10 @@ public class ConfiguracionPalo
     public float distanciaMaximaRecomendada = 3f;
 }
 
+/// <summary>
+/// Administra los 3 palos de golf (Precisión, Medio y Potencia), sus visuales,
+/// su configuración de fuerza en GolpePalo y la recomendación automática según distancia.
+/// </summary>
 public class SelectorPalo : MonoBehaviour
 {
     public GolpePalo golpePalo;

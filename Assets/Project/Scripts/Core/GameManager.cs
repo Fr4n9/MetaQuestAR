@@ -13,6 +13,10 @@ public enum TipoExperiencia
     ModoHistoria
 }
 
+/// <summary>
+/// Orquestador principal de la aplicación: alterna entre Modo Historia y Juego Libre,
+/// activa/desactiva los 4 deportes, coordina la pausa y recarga la sala MRUK en caliente.
+/// </summary>
 public class GameManager : MonoBehaviour
 {
     [Header("Referencias")]
@@ -28,9 +32,6 @@ public class GameManager : MonoBehaviour
     public PintorMeshMRUK pintorMesh;
     public RoomColliders roomColliders;
     public EffectMesh effectMesh;
-
-    [Header("Tenis")]
-    public bool dianasEnJuegoLibre = true;
 
     public TipoExperiencia ExperienciaActual { get; private set; } = TipoExperiencia.JuegoLibre;
     public ModoJuego ModoLibreActual { get; private set; } = ModoJuego.Infinito;

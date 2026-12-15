@@ -1,6 +1,10 @@
 using System;
 using UnityEngine;
 
+/// <summary>
+/// Comportamiento físico y ciclo de vida de cada pelota de Tenis (control de golpeo,
+/// conteo de botes y caducidad automática).
+/// </summary>
 public class PelotaTenis : MonoBehaviour
 {
     public int maxBotes = 4;

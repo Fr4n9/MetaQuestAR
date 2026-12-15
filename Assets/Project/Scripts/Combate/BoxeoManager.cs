@@ -3,6 +3,10 @@ using Oculus.Interaction.Input;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>
+/// Gestiona el modo Boxeo: coloca el saco colgante frente al jugador dentro de la sala MRUK,
+/// activa los guantes de combate y registra golpes, combos y fuerza máxima.
+/// </summary>
 public class BoxeoManager : MonoBehaviour
 {
     [Header("Referencias")]

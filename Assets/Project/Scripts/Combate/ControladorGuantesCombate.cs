@@ -1,6 +1,10 @@
 using Oculus.Interaction.Input;
 using UnityEngine;
 
+/// <summary>
+/// Administra y sincroniza los dos GuanteBoxeo (izquierdo y derecho) compartidos
+/// por los modos Boxeo y Defensa MR.
+/// </summary>
 public class ControladorGuantesCombate : MonoBehaviour
 {
     public GameObject guantePrefab;

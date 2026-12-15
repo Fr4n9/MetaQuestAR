@@ -2,6 +2,10 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
+/// <summary>
+/// Calcula y suaviza la ruta óptima desde la bola hasta el hoyo evitando muebles,
+/// enviándola a PintorMeshMRUK para pintarla sobre el suelo junto con el haz vertical del hoyo.
+/// </summary>
 public class GuiaVisual : MonoBehaviour
 {
     public PlaySpace espacio;
@@ -260,7 +264,7 @@ public class GuiaVisual : MonoBehaviour
         salida.Clear();
         float total = 0f;
         for (int i = 1; i < entrada.Count; i++)
-            total += DistanciaXZ(entrada[i - 1], entrada[i]);
+            total += UtilidadesMR.DistanciaXZ(entrada[i - 1], entrada[i]);
 
         if (total <= recorteInicio + recorteFin + 0.08f)
             return false;
@@ -273,7 +277,7 @@ public class GuiaVisual : MonoBehaviour
         {
             Vector3 a = entrada[i];
             Vector3 b = entrada[i + 1];
-            float seg = DistanciaXZ(a, b);
+            float seg = UtilidadesMR.DistanciaXZ(a, b);
             if (seg < 1e-4f) continue;
 
             float segInicio = acum;
@@ -312,17 +316,10 @@ public class GuiaVisual : MonoBehaviour
         {
             Vector3 a = entrada[i];
             Vector3 b = entrada[i + 1];
-            float dist = DistanciaXZ(a, b);
+            float dist = UtilidadesMR.DistanciaXZ(a, b);
             int pasos = Mathf.Max(1, Mathf.CeilToInt(dist / pasoMaximo));
             for (int k = 1; k <= pasos; k++)
                 salida.Add(Vector3.Lerp(a, b, (float)k / pasos));
         }
-    }
-
-    static float DistanciaXZ(Vector3 a, Vector3 b)
-    {
-        float dx = a.x - b.x;
-        float dz = a.z - b.z;
-        return Mathf.Sqrt(dx * dx + dz * dz);
     }
 }

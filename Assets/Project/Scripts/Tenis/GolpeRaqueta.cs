@@ -2,6 +2,10 @@ using System;
 using Oculus.Interaction.Input;
 using UnityEngine;
 
+/// <summary>
+/// Calcula la velocidad del swing de la raqueta de Tenis y aplica el golpe o bloqueo
+/// a las pelotas entrantes con respuesta háptica y de audio.
+/// </summary>
 public class GolpeRaqueta : MonoBehaviour
 {
     public float velocidadMinimaSwing = 0.45f;

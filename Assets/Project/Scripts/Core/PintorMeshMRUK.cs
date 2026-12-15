@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using Meta.XR.MRUtilityKit;
 using UnityEngine;
 
+/// <summary>
+/// Añade el material PintadoMRUK como segunda pasada sobre las mallas de EffectMesh
+/// y actualiza los uniforms globales de shader para el camino de Golf, hoyo y dianas de Tenis.
+/// </summary>
 public class PintorMeshMRUK : MonoBehaviour
 {
     public const int MaxPuntosRuta = 64;
@@ -202,7 +206,7 @@ public class PintorMeshMRUK : MonoBehaviour
                 : Mathf.RoundToInt((float)i / (count - 1) * (origCount - 1));
             Vector3 p = puntos[srcIdx];
             if (i > 0)
-                acum += DistanciaXZ(prev, p);
+                acum += UtilidadesMR.DistanciaXZ(prev, p);
             prev = p;
             _bufferRuta[i] = new Vector4(p.x, p.y, p.z, acum);
         }
@@ -272,12 +276,5 @@ public class PintorMeshMRUK : MonoBehaviour
         Shader.SetGlobalFloat(IdDianasCount, 0f);
         Shader.SetGlobalVectorArray(IdDianasPosRadio, _bufferDianasPosRadio);
         Shader.SetGlobalVectorArray(IdDianasNormalEstado, _bufferDianasNormalEstado);
-    }
-
-    static float DistanciaXZ(Vector3 a, Vector3 b)
-    {
-        float dx = a.x - b.x;
-        float dz = a.z - b.z;
-        return Mathf.Sqrt(dx * dx + dz * dz);
     }
 }

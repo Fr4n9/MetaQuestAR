@@ -5,6 +5,10 @@ using Oculus.Interaction.Input;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>
+/// Gestiona el modo Tenis Breakout contrarreloj: lanzapelotas, mano y tamaño de raqueta,
+/// dianas pintadas sobre la sala MRUK, rotura de muros/techo y puntuación.
+/// </summary>
 public class TenisManager : MonoBehaviour
 {
     public enum CadenciaTenis

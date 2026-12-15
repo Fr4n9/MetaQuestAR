@@ -2,6 +2,10 @@ using System;
 using System.Collections;
 using UnityEngine;
 
+/// <summary>
+/// Trigger lógico de cada diana de Tenis colocada sobre paredes, techo o muebles MRUK;
+/// su representación visual se pinta directamente sobre la EffectMesh vía PintorMeshMRUK.
+/// </summary>
 public class DianaTenis : MonoBehaviour
 {
     [Header("Referencias Prefab")]

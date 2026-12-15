@@ -111,22 +111,6 @@ public class GestosJugador : MonoBehaviour
         if (!agarrePalo && espacio && espacio.palo) agarrePalo = espacio.palo.GetComponent<Grabbable>();
     }
 
-    static bool EsProbableManoDeMando(Component comp)
-    {
-        Transform t = comp ? comp.transform : null;
-        while (t)
-        {
-            string n = t.name;
-            if (n.IndexOf("Controller", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                n.IndexOf("Synthetic", System.StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return true;
-            }
-            t = t.parent;
-        }
-        return false;
-    }
-
     void BuscarManos()
     {
         var manos = FindObjectsByType<Hand>(FindObjectsSortMode.None);
@@ -138,7 +122,7 @@ public class GestosJugador : MonoBehaviour
             var m = manos[i];
             if (!m || !m.gameObject.activeInHierarchy || m is SyntheticHand) continue;
 
-            bool esMando = EsProbableManoDeMando(m);
+            bool esMando = UtilidadesMR.EsManoDeMando(m);
             if (m.Handedness == Handedness.Left)
             {
                 if (!esMando && izqReal == null) izqReal = m;

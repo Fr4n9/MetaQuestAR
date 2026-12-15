@@ -319,9 +319,9 @@ public class BolaCalienteGolf : MonoBehaviour
         }
 
         if (!_materialCraterCentro)
-            _materialCraterCentro = CrearMaterialURP(new Color(0.07f, 0.05f, 0.05f, 1f), 0.15f, new Color(0.18f, 0.03f, 0.0f, 1f));
+            _materialCraterCentro = UtilidadesMR.CrearMaterialURP(new Color(0.07f, 0.05f, 0.05f, 1f), 0.15f, new Color(0.18f, 0.03f, 0.0f, 1f));
         if (!_materialCraterBrasa)
-            _materialCraterBrasa = CrearMaterialURP(new Color(0.95f, 0.35f, 0.03f, 1f), 0.35f, new Color(1.4f, 0.38f, 0.02f, 1f));
+            _materialCraterBrasa = UtilidadesMR.CrearMaterialURP(new Color(0.95f, 0.35f, 0.03f, 1f), 0.35f, new Color(1.4f, 0.38f, 0.02f, 1f));
         if (!_materialParticulas)
         {
             var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
@@ -427,22 +427,5 @@ public class BolaCalienteGolf : MonoBehaviour
         psr.sharedMaterial = _materialParticulas;
 
         _particulasImpacto = ps;
-    }
-
-    static Material CrearMaterialURP(Color color, float smoothness, Color emision)
-    {
-        var sh = Shader.Find("Universal Render Pipeline/Lit");
-        if (!sh) sh = Shader.Find("Universal Render Pipeline/Unlit");
-        var mat = new Material(sh);
-        mat.color = color;
-        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-        if (emision.maxColorComponent > 0.005f)
-        {
-            mat.EnableKeyword("_EMISSION");
-            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", emision);
-        }
-        mat.renderQueue = 2000;
-        return mat;
     }
 }

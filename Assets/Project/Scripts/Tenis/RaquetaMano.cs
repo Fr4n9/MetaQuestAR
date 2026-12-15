@@ -8,6 +8,10 @@ public enum TamanoRaqueta
     Grande = 2
 }
 
+/// <summary>
+/// Raqueta de Tenis anclada a la mano XR elegida mediante RastreadorManoXR,
+/// con 3 modelos de tamaño intercambiables (Pequeña, Normal y Grande) y collider proporcional.
+/// </summary>
 public class RaquetaMano : MonoBehaviour
 {
     public Handedness lado = Handedness.Right;

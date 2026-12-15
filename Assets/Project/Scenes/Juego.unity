@@ -2169,7 +2169,6 @@ MonoBehaviour:
   portalPrefab: {fileID: 9155683642687071647, guid: aabbab5c855137843abec1e4bd9a4514, type: 3}
   guantePrefab: {fileID: 4571244161796398321, guid: 205c3c83ee9ad99479abcc4971080961, type: 3}
   guantesCombate: {fileID: 2053998796}
-  dummyPrefab: {fileID: 803454199741392059, guid: 4410d7961f7404e4dad24ed07be613af, type: 3}
   usarCrateresEnEffectMesh: 1
   radioCraterMesh: 0.36
   profundidadCraterMesh: 0.06
@@ -2201,7 +2200,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ModoHistoriaManager
   objetivoGolfMaxGolpes: 3
-  objetivoTenisDianas: 3
   objetivoBoxeoGolpes: 10
   objetivoPvpEliminados: 10
   duracionCelebracion: 2
@@ -2235,7 +2233,6 @@ MonoBehaviour:
   pintorMesh: {fileID: 2053998797}
   roomColliders: {fileID: 2053998782}
   effectMesh: {fileID: 494411524}
-  dianasEnJuegoLibre: 1
 --- !u!114 &2053998796
 MonoBehaviour:
   m_ObjectHideFlags: 0
