@@ -26,8 +26,9 @@ public class TenisManager : MonoBehaviour
     public GameObject dianaPrefab;
     public GameObject dianaDoradaPrefab;
 
-    [Header("Mano de la raqueta")]
+    [Header("Mano y tamaño de la raqueta")]
     public Handedness manoRaqueta = Handedness.Right;
+    public TamanoRaqueta tamanoRaqueta = TamanoRaqueta.Normal;
 
     [Header("Dianas MR y Breakout Contrarreloj")]
     public int cantidadDianasSala = 14;
@@ -89,6 +90,7 @@ public class TenisManager : MonoBehaviour
     }
     public CadenciaTenis Cadencia => _cadencia;
     public Handedness ManoRaqueta => manoRaqueta;
+    public TamanoRaqueta TamanoRaquetaActual => tamanoRaqueta;
     public int Lanzadas => _lanzadas;
     public int Golpeadas => _golpeadas;
     public int RachaActual => _rachaActual;
@@ -298,6 +300,25 @@ public class TenisManager : MonoBehaviour
         OnEstadoTenisCambiado?.Invoke();
     }
 
+    public void SiguienteTamanoRaqueta()
+    {
+        TamanoRaqueta siguiente = (TamanoRaqueta)(((int)tamanoRaqueta + 1) % 3);
+        EstablecerTamanoRaqueta(siguiente);
+    }
+
+    public void EstablecerTamanoRaqueta(TamanoRaqueta nuevoTamano)
+    {
+        bool cambio = tamanoRaqueta != nuevoTamano;
+        tamanoRaqueta = nuevoTamano;
+        if (_raquetaMano)
+            _raquetaMano.EstablecerTamano(tamanoRaqueta);
+
+        if (cambio && AudioJuego.Instancia)
+            AudioJuego.Instancia.ReproducirCambioPalo();
+
+        OnEstadoTenisCambiado?.Invoke();
+    }
+
     public void RecalibrarMano()
     {
         _manoIzq = null;
@@ -389,6 +410,7 @@ public class TenisManager : MonoBehaviour
         IHand mano = manoRaqueta == Handedness.Left ? _manoIzq : _manoDer;
         Transform anchor = manoRaqueta == Handedness.Left ? _anchorIzq : _anchorDer;
         _raquetaMano.Configurar(manoRaqueta, mano, anchor);
+        _raquetaMano.EstablecerTamano(tamanoRaqueta);
     }
 
     void ActualizarVisibilidadRaqueta()
@@ -769,6 +791,8 @@ public class TenisManager : MonoBehaviour
 
         if (kb.tKey.wasPressedThisFrame && _lanzador)
             _lanzador.LanzarPelota();
+        else if (kb.cKey.wasPressedThisFrame)
+            SiguienteTamanoRaqueta();
         else if (kb.rKey.wasPressedThisFrame)
             RecolocarDelanteJugador();
         else if (kb.spaceKey.wasPressedThisFrame)

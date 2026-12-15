@@ -88,6 +88,8 @@ public class MenuJuegoUI : MonoBehaviour
     GameObject _bloquePalos;
     Button[] _btnsPalos;
     TextMeshProUGUI[] _txtsPalos;
+    GameObject _bloqueRaquetas;
+    Button[] _btnsRaquetas;
     Button _btnPrincipal;
     TextMeshProUGUI _txtPrincipal;
     GameObject _filaAccionesPartida;
@@ -109,6 +111,8 @@ public class MenuJuegoUI : MonoBehaviour
     TextMeshProUGUI _txtCadenciaTenis;
     Button _btnManoTenis;
     TextMeshProUGUI _txtManoTenis;
+    Button _btnTamanoRaqueta;
+    TextMeshProUGUI _txtTamanoRaqueta;
     GameObject _filaAjustesPvp;
     Button _btnVelocidadPvp;
     TextMeshProUGUI _txtVelocidadPvp;
@@ -123,6 +127,7 @@ public class MenuJuegoUI : MonoBehaviour
     // Pestaña GESTOS
     TextMeshProUGUI _txtGestosModoActual;
     GameObject _bloqueGestosGolf;
+    GameObject _bloqueGestosTenis;
     GameObject _bloqueGestosOtros;
 
     PestanaMenu _pestanaActual = PestanaMenu.Jugar;
@@ -553,6 +558,20 @@ public class MenuJuegoUI : MonoBehaviour
             _btnsPalos[i] = CrearBoton(filaPalos, $"BtnPalo{i}", $"Palo {i + 1}", 16, () => SeleccionarPalo(idx), out _txtsPalos[i]);
         }
 
+        // Selector rápido de tamaño de raqueta (solo visible en Tenis)
+        var tarjetaRaquetas = CrearTarjetaVertical(vistaRt, "TarjetaRaquetas", ColorFondoTarjeta, 14, 10, 8f);
+        _bloqueRaquetas = tarjetaRaquetas.gameObject;
+        CrearTexto(tarjetaRaquetas, "LblRaqueta", "TAMAÑO DE RAQUETA (O GESTO VICTORIA EN V)", 16, FontStyles.Bold, ColorSeccion, 20f);
+        var filaRaquetas = CrearFilaHorizontal(tarjetaRaquetas, "FilaRaquetas", 64f, 10f);
+        _btnsRaquetas = new Button[3];
+        string[] etiquetasRaq = { "Pequeña\nDifícil", "Normal\nMedia", "Grande\nFácil" };
+        for (int i = 0; i < 3; i++)
+        {
+            TamanoRaqueta tam = (TamanoRaqueta)i;
+            _btnsRaquetas[i] = CrearBoton(filaRaquetas, $"BtnRaqueta{i}", etiquetasRaq[i], 16, () => SeleccionarTamanoRaqueta(tam), out _);
+        }
+        _bloqueRaquetas.SetActive(false);
+
         // Botón principal grande
         _btnPrincipal = CrearBoton(vistaRt, "BtnPrincipal", "EMPEZAR PARTIDA", 23, AlPulsarPrincipal, out _txtPrincipal, 62f, ColorBotonPrimario);
 
@@ -580,8 +599,9 @@ public class MenuJuegoUI : MonoBehaviour
 
         var filaTenisRt = CrearFilaHorizontal(tarjetaDeporte, "FilaAjustesTenis", 54f, 10f);
         _filaAjustesTenis = filaTenisRt.gameObject;
-        _btnCadenciaTenis = CrearBoton(filaTenisRt, "BtnCadenciaTenis", "Cadencia: Normal", 18, AlPulsarCadenciaTenis, out _txtCadenciaTenis, 0f, ColorBotonNormal);
-        _btnManoTenis = CrearBoton(filaTenisRt, "BtnManoTenis", "Mano raqueta: Derecha", 18, AlPulsarManoTenis, out _txtManoTenis, 0f, ColorBotonNormal);
+        _btnCadenciaTenis = CrearBoton(filaTenisRt, "BtnCadenciaTenis", "Cadencia: Normal", 16, AlPulsarCadenciaTenis, out _txtCadenciaTenis, 0f, ColorBotonNormal);
+        _btnManoTenis = CrearBoton(filaTenisRt, "BtnManoTenis", "Mano: Derecha", 16, AlPulsarManoTenis, out _txtManoTenis, 0f, ColorBotonNormal);
+        _btnTamanoRaqueta = CrearBoton(filaTenisRt, "BtnTamanoRaqueta", "Raqueta: Normal", 16, AlPulsarSiguienteRaqueta, out _txtTamanoRaqueta, 0f, ColorBotonNormal);
 
         var filaPvpRt = CrearFilaHorizontal(tarjetaDeporte, "FilaAjustesPvp", 54f, 10f);
         _filaAjustesPvp = filaPvpRt.gameObject;
@@ -616,40 +636,54 @@ public class MenuJuegoUI : MonoBehaviour
 
         // Gesto universal (siempre activo)
         CrearTarjetaGesto(vistaRt, "GestoMenu",
-            "Palma abierta hacia la cara  (~0.55 s)  ·  [Todos los modos]",
-            "4 dedos extendidos, palma mirando a tu cara y mano quieta  →  Abrir / Cerrar Menú",
-            72f);
+            "Palma abierta a la cara  (~0.85 s)  ·  [Todos los modos]",
+            "5 dedos estirados hacia arriba (sin pinza), mano alta frente a tu cara y quieta  →  Abrir / Cerrar Menú",
+            74f);
 
         // Bloque específico de Golf (los 4 gestos extra)
         var golfRt = CrearContenedorVertical(vistaRt, "BloqueGestosGolf", 8f);
         _bloqueGestosGolf = golfRt.gameObject;
 
         CrearTarjetaGesto(golfRt, "GestoGuia",
-            "1 dedo (Índice)  ·  [Mano libre · Menú cerrado]",
-            "Alternar Guía Visual de tiro",
-            62f);
+            "Pulgar arriba  (~0.70 s)  ·  [Mano libre · Menú cerrado]",
+            "Solo pulgar estirado hacia arriba y puño cerrado frente a ti  →  Alternar Guía Visual",
+            64f);
 
         CrearTarjetaGesto(golfRt, "GestoPalo",
-            "2 dedos (Victoria / Paz)  ·  [Mano libre]",
-            "Cambiar entre Putter, Hierro y Driver",
-            62f);
+            "Victoria / Paz en V  (~0.70 s)  ·  [Mano libre · Menú cerrado]",
+            "Índice y medio abiertos en V; pulgar, anular y meñique cerrados  →  Cambiar palo",
+            64f);
 
         CrearTarjetaGesto(golfRt, "GestoBolaCaliente",
-            "3 dedos  ·  [Mano libre · Menú cerrado]",
-            "Activar / Desactivar Bola Caliente (atraviesa muebles)",
-            62f);
+            "Rock / Cuernos  (~0.75 s)  ·  [Mano libre · Menú cerrado]",
+            "Índice y meñique estirados; medio y anular cerrados  →  Bola Caliente (atraviesa muebles)",
+            64f);
 
         CrearTarjetaGesto(golfRt, "GestoRecuperar",
-            "Puño cerrado (~1.1 s)  ·  [Mano libre · Golpes > 0]",
-            "Recuperar bola a posición inicial (+2 golpes)",
-            62f);
+            "Pulgar abajo  (~1.10 s)  ·  [Mano libre · Golpes > 0]",
+            "Solo pulgar estirado hacia abajo y puño cerrado frente a ti  →  Recuperar bola (+2 golpes)",
+            64f);
 
-        // Bloque compacto para Tenis / Boxeo / Defensa MR (evita abrumar con gestos inactivos)
+        // Bloque específico de Tenis Breakout
+        var tenisRt = CrearContenedorVertical(vistaRt, "BloqueGestosTenis", 8f);
+        _bloqueGestosTenis = tenisRt.gameObject;
+
+        CrearTarjetaGesto(tenisRt, "GestoRaqueta",
+            "Victoria / Paz en V  (~0.70 s)  ·  [Mano libre · Menú cerrado]",
+            "Índice y medio abiertos en V; pulgar, anular y meñique cerrados  →  Cambiar raqueta (Pequeña / Normal / Grande)",
+            76f);
+
+        CrearTarjetaGesto(tenisRt, "InfoTenisGestos",
+            "Filtros anti-falsos positivos activos",
+            "Haz el gesto con la mano libre (sin raqueta), levantada frente a tu vista y quieta. También puedes cambiar la raqueta desde Jugar o Ajustes.",
+            82f);
+
+        // Bloque compacto para Boxeo / Defensa MR (evita abrumar con gestos inactivos)
         var otrosRt = CrearContenedorVertical(vistaRt, "BloqueGestosOtros", 8f);
         _bloqueGestosOtros = otrosRt.gameObject;
         CrearTarjetaGesto(otrosRt, "InfoOtrosModos",
             "Otros gestos desactivados en este deporte",
-            "Para evitar falsos positivos al golpear con raqueta o guantes, solo está activo el gesto de Menú (palma hacia la cara con la mano libre).",
+            "Para evitar falsos positivos al golpear con guantes, solo está activo el gesto de Menú (5 dedos estirados hacia arriba frente a tu cara, mano quieta).",
             92f);
 
         _vistaGestos.SetActive(false);
@@ -734,6 +768,18 @@ public class MenuJuegoUI : MonoBehaviour
     void SeleccionarPalo(int indice)
     {
         if (selectorPalo) selectorPalo.SeleccionarPalo(indice);
+        RefrescarTodo();
+    }
+
+    void SeleccionarTamanoRaqueta(TamanoRaqueta tamano)
+    {
+        if (tenis) tenis.EstablecerTamanoRaqueta(tamano);
+        RefrescarTodo();
+    }
+
+    void AlPulsarSiguienteRaqueta()
+    {
+        if (tenis) tenis.SiguienteTamanoRaqueta();
         RefrescarTodo();
     }
 
@@ -995,6 +1041,19 @@ public class MenuJuegoUI : MonoBehaviour
             }
         }
 
+        // Selector rápido de tamaño de raqueta (solo en Tenis)
+        bool mostrarRaquetas = !historiaVictoria && deporteActual == ModoJuego.Tenis && !(_enMenuInicial && mostrarOpcionesHistoria);
+        if (_bloqueRaquetas) _bloqueRaquetas.SetActive(mostrarRaquetas);
+        if (mostrarRaquetas && _btnsRaquetas != null && tenis)
+        {
+            TamanoRaqueta actual = tenis.TamanoRaquetaActual;
+            for (int i = 0; i < _btnsRaquetas.Length; i++)
+            {
+                bool activo = (TamanoRaqueta)i == actual;
+                ActualizarColorBoton(_btnsRaquetas[i], activo ? ColorBotonActivo : ColorBotonNormal);
+            }
+        }
+
         // Botón principal y fila de acciones de partida
         if (historiaVictoria)
         {
@@ -1067,8 +1126,9 @@ public class MenuJuegoUI : MonoBehaviour
         else if (esTenis && tenis)
         {
             if (_txtCadenciaTenis) _txtCadenciaTenis.text = $"Cadencia: {tenis.Cadencia}";
-            string manoTxt = tenis.ManoRaqueta == Handedness.Left ? "Izquierda" : "Derecha";
-            if (_txtManoTenis) _txtManoTenis.text = $"Mano raqueta: {manoTxt}";
+            string manoTxt = tenis.ManoRaqueta == Handedness.Left ? "Izq." : "Der.";
+            if (_txtManoTenis) _txtManoTenis.text = $"Mano: {manoTxt}";
+            if (_txtTamanoRaqueta) _txtTamanoRaqueta.text = $"Raqueta: {RaquetaMano.NombreCortoTamano(tenis.TamanoRaquetaActual)}";
         }
         else if (esPvp && pvp)
         {
@@ -1118,14 +1178,18 @@ public class MenuJuegoUI : MonoBehaviour
     void RefrescarPestanaGestos(ModoJuego deporteActual)
     {
         bool esGolf = deporteActual == ModoJuego.Infinito;
+        bool esTenis = deporteActual == ModoJuego.Tenis;
         if (_txtGestosModoActual)
         {
             _txtGestosModoActual.text = esGolf
-                ? "Golf · Usa los gestos con tu mano libre y quieta"
-                : $"{NombreDeporte(deporteActual)} · Solo gesto de Menú activo";
+                ? "Golf · Mantén la mano libre frente a tu vista y quieta"
+                : (esTenis
+                    ? "Tenis Breakout · Menú y cambio de raqueta con la mano libre"
+                    : $"{NombreDeporte(deporteActual)} · Solo gesto de Menú activo");
         }
         if (_bloqueGestosGolf) _bloqueGestosGolf.SetActive(esGolf);
-        if (_bloqueGestosOtros) _bloqueGestosOtros.SetActive(!esGolf);
+        if (_bloqueGestosTenis) _bloqueGestosTenis.SetActive(esTenis);
+        if (_bloqueGestosOtros) _bloqueGestosOtros.SetActive(!esGolf && !esTenis);
     }
 
     static string NombreDeporte(ModoJuego deporte)
@@ -1186,9 +1250,12 @@ public class MenuJuegoUI : MonoBehaviour
                 string extraCaliente = partida && partida.BolaCalienteActiva ? " · BOLA CALIENTE" : "";
                 detalleHist = $"Palo: {selectorPalo.PaloActual.nombre} · Rec ({dist:0.0}m): {(rec != null ? rec.nombre : "-")}{extraCaliente}";
             }
-            else if (deporte == ModoJuego.Tenis && tenis && !string.IsNullOrEmpty(tenis.AvisoPuntosActivo))
+            else if (deporte == ModoJuego.Tenis && tenis)
             {
-                detalleHist = tenis.AvisoPuntosActivo;
+                string raqTxt = $"Raqueta: {RaquetaMano.NombreCortoTamano(tenis.TamanoRaquetaActual)}";
+                detalleHist = !string.IsNullOrEmpty(tenis.AvisoPuntosActivo)
+                    ? $"{tenis.AvisoPuntosActivo}  ·  {raqTxt}"
+                    : $"{historia.ObjetivoReto}  ·  {raqTxt}";
             }
             else
             {
@@ -1260,7 +1327,9 @@ public class MenuJuegoUI : MonoBehaviour
         _txtHudDatos.text = $"Puntos: {puntos}   ·   Récord: {record}";
 
         string avisoPuntos = tenis ? tenis.AvisoPuntosActivo : null;
-        AplicarLineaOpcional(_txtHudDetalle, avisoPuntos);
+        string raquetaTxt = tenis ? $"Raqueta: {RaquetaMano.NombreTamano(tenis.TamanoRaquetaActual)}" : null;
+        string detalleTenis = !string.IsNullOrEmpty(avisoPuntos) ? avisoPuntos : raquetaTxt;
+        AplicarLineaOpcional(_txtHudDetalle, detalleTenis);
 
         bool ultimosSegundos = tenis && !terminada && tenis.TiempoRestante > 0f && tenis.TiempoRestante <= 10f;
         string aviso = !string.IsNullOrEmpty(_progresoGesto)

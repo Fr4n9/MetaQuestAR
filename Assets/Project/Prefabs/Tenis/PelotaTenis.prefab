@@ -128,6 +128,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6b80fdb0a2fb3dc4189bf1326d65224b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PelotaTenis
+  maxBotes: 4
 --- !u!114 &8255087951693403502
 MonoBehaviour:
   m_ObjectHideFlags: 0

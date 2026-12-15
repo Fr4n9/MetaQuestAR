@@ -2048,12 +2048,21 @@ MonoBehaviour:
   boxeo: {fileID: 2053998792}
   pvp: {fileID: 2053998793}
   agarrePalo: {fileID: 0}
-  duracionGesto: 0.55
+  duracionMenu: 0.85
+  duracionGesto: 0.7
+  duracionBolaCaliente: 0.75
   duracionRecuperarBola: 1.1
-  enfriamiento: 1.2
+  enfriamiento: 1.1
   radioAgarreMano: 0.28
-  minDotPalmaACara: 0.55
-  maxVelocidadMenu: 0.45
+  minDotPalmaACara: 0.74
+  minDotPalmaArribaMenu: 0.5
+  minDotEnFovMenu: 0.58
+  minDotEnFovGesto: 0.45
+  maxVelocidadMenu: 0.2
+  maxVelocidadGesto: 0.26
+  velocidadMovimientoRapido: 0.95
+  bloqueoTrasMovimientoRapido: 0.55
+  toleranciaPerdidaBreve: 0.1
 --- !u!114 &2053998789
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2076,6 +2085,7 @@ MonoBehaviour:
   dianaPrefab: {fileID: 5590994972521571210, guid: 02d983e1899ccb2438680caf9d07c789, type: 3}
   dianaDoradaPrefab: {fileID: 5017414445446137177, guid: 29229d99a8ee72f4e8b0ba0b9dbbd64d, type: 3}
   manoRaqueta: 1
+  tamanoRaqueta: 1
   cantidadDianasSala: 20
   separacionMinimaDianas: 0.65
   duracionRonda: 120
@@ -2171,6 +2181,9 @@ MonoBehaviour:
   duracionVueloMinima: 1.35
   retardoPortalAntesDeSalir: 0.42
   maxCrateresSala: 18
+  multiplicadorVelocidadMax: 2
+  segundosHastaVelocidadMaxLibre: 80
+  segundosHastaVelocidadMaxHistoria: 38
   puntosPorEliminado: 100
   puntosImpactoParedMueble: 75
   puntosImpactoSuelo: 25
@@ -2220,6 +2233,8 @@ MonoBehaviour:
   historia: {fileID: 2053998794}
   modificadorMesh: {fileID: 2053998799}
   pintorMesh: {fileID: 2053998797}
+  roomColliders: {fileID: 2053998782}
+  effectMesh: {fileID: 494411524}
   dianasEnJuegoLibre: 1
 --- !u!114 &2053998796
 MonoBehaviour:
@@ -2365,6 +2380,10 @@ PrefabInstance:
       propertyPath: selectorPalo
       value: 
       objectReference: {fileID: 9189133873675864739}
+    - target: {fileID: 1841121937007371036, guid: ebfcbd1ddd1a25748b6a57cc29f12497, type: 3}
+      propertyPath: modificadorMesh
+      value: 
+      objectReference: {fileID: 2053998799}
     - target: {fileID: 5938345320833519911, guid: ebfcbd1ddd1a25748b6a57cc29f12497, type: 3}
       propertyPath: m_Name
       value: Hoyo

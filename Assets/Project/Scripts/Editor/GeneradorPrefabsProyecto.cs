@@ -46,9 +46,9 @@ public static class GeneradorPrefabsProyecto
 
     const string FbxPelotaTenis = "Assets/Project/Externo/Tennis/fbx/GreenTennisBall.fbx";
 
-    const int VersionPrefabsActual = 9;
+    const int VersionPrefabsActual = 10;
     const string PrefVersionKey = "MetaQuestAR_PrefabsVersion";
-    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v9";
+    const string SessionAutoKey = "MetaQuestAR_PrefabsAutoGenerados_v10";
     const string RutaMatOclusionMRUK = "Assets/Project/Art/Materials/OclusionMRUK.mat";
     const string RutaMatPintadoMRUK = "Assets/Project/Art/Materials/PintadoMRUK.mat";
     const string RutaPrefabDianaDorada = "Assets/Project/Prefabs/Tenis/DianaDoradaTenis.prefab";
@@ -107,6 +107,8 @@ public static class GeneradorPrefabsProyecto
         var matPelotaFallback = GuardarMaterial($"{DirMaterials}/MatPelotaTenisFallback.mat", new Color(0.82f, 0.98f, 0.12f, 1f), 0.20f, 0f);
 
         var matRaquetaMarco = GuardarMaterial($"{DirMaterials}/MatRaquetaMarco.mat", new Color(0.14f, 0.45f, 0.90f, 1f), 0.55f, 0.25f);
+        var matRaquetaMarcoPequena = GuardarMaterial($"{DirMaterials}/MatRaquetaMarcoPequena.mat", new Color(0.90f, 0.24f, 0.16f, 1f), 0.55f, 0.25f);
+        var matRaquetaMarcoGrande = GuardarMaterial($"{DirMaterials}/MatRaquetaMarcoGrande.mat", new Color(0.14f, 0.74f, 0.40f, 1f), 0.55f, 0.25f);
         var matRaquetaMango = GuardarMaterial($"{DirMaterials}/MatRaquetaMango.mat", new Color(0.12f, 0.13f, 0.16f, 1f), 0.20f, 0.05f);
         var matRaquetaCuerdas = GuardarMaterial($"{DirMaterials}/MatRaquetaCuerdas.mat", new Color(0.95f, 0.96f, 0.98f, 1f), 0.35f, 0f);
 
@@ -149,7 +151,13 @@ public static class GeneradorPrefabsProyecto
         // 4. Prefabs Tenis
         var prefabPelotaTenis = CrearPrefabPelotaTenis(physPelotaTenis, matPelotaFallback);
         var prefabLanzapelotas = CrearPrefabLanzapelotas(prefabPelotaTenis, matLanzadorCuerpo, matLanzadorAcento, matLanzadorLed);
-        var prefabRaquetaMano = CrearPrefabRaquetaMano(mallaAro, matRaquetaMarco, matRaquetaMango, matRaquetaCuerdas);
+        var prefabRaquetaMano = CrearPrefabRaquetaMano(
+            mallaAro,
+            matRaquetaMarcoPequena,
+            matRaquetaMarco,
+            matRaquetaMarcoGrande,
+            matRaquetaMango,
+            matRaquetaCuerdas);
         var prefabDianaTenis = CrearPrefabDianaTenis();
         var prefabDianaDorada = CrearPrefabDianaDorada(matDianaDoradaOro, matDianaDoradaBrillo);
         var prefabSalaTenis = CrearPrefabSalaEntrenamientoTenis(
@@ -391,7 +399,13 @@ public static class GeneradorPrefabsProyecto
         }
     }
 
-    static GameObject CrearPrefabRaquetaMano(Mesh mallaAro, Material matMarco, Material matMango, Material matCuerdas)
+    static GameObject CrearPrefabRaquetaMano(
+        Mesh mallaAro,
+        Material matMarcoPequena,
+        Material matMarcoNormal,
+        Material matMarcoGrande,
+        Material matMango,
+        Material matCuerdas)
     {
         string ruta = $"{DirPrefabsTenis}/RaquetaMano.prefab";
         var root = new GameObject("RaquetaMano");
@@ -406,51 +420,22 @@ public static class GeneradorPrefabsProyecto
             var visual = new GameObject("VisualRaqueta");
             visual.transform.SetParent(root.transform, false);
 
-            const float centroCabezaY = 0.26f;
-            const float radioX = 0.135f;
-            const float radioY = 0.165f;
-
+            // Mango común ergonómico para los 3 modelos
             CrearParte(PrimitiveType.Cylinder, "Mango",
                 new Vector3(0f, 0.03f, 0f), Quaternion.identity, new Vector3(0.034f, 0.055f, 0.028f), matMango, visual.transform, false);
-            CrearParte(PrimitiveType.Cylinder, "Tapon",
-                new Vector3(0f, -0.025f, 0f), Quaternion.identity, new Vector3(0.040f, 0.008f, 0.034f), matMarco, visual.transform, false);
 
-            CrearBarra(visual.transform, "CuelloIzq",
-                new Vector3(-0.01f, 0.075f, 0f), new Vector3(-0.068f, 0.128f, 0f), 0.014f, matMarco);
-            CrearBarra(visual.transform, "CuelloDer",
-                new Vector3(0.01f, 0.075f, 0f), new Vector3(0.068f, 0.128f, 0f), 0.014f, matMarco);
+            // 3 variantes de cabeza (Pequeña 0.72x, Normal 1.00x, Grande 1.38x)
+            var varPequena = CrearVarianteCabezaRaqueta(visual.transform, "VariantePequena", 0.72f, 0.214f, mallaAro, matMarcoPequena, matCuerdas);
+            var varNormal = CrearVarianteCabezaRaqueta(visual.transform, "VarianteNormal", 1.00f, 0.260f, mallaAro, matMarcoNormal, matCuerdas);
+            var varGrande = CrearVarianteCabezaRaqueta(visual.transform, "VarianteGrande", 1.38f, 0.323f, mallaAro, matMarcoGrande, matCuerdas);
 
-            var aro = new GameObject("Aro");
-            aro.transform.SetParent(visual.transform, false);
-            aro.transform.localPosition = new Vector3(0f, centroCabezaY, 0f);
-            aro.AddComponent<MeshFilter>().sharedMesh = mallaAro;
-            aro.AddComponent<MeshRenderer>().sharedMaterial = matMarco;
-
-            var cuerdas = new GameObject("Cordaje");
-            cuerdas.transform.SetParent(visual.transform, false);
-            cuerdas.transform.localPosition = new Vector3(0f, centroCabezaY, 0f);
-
-            for (int i = -3; i <= 3; i++)
-            {
-                float x = i * (radioX * 0.25f);
-                float factor = Mathf.Sqrt(Mathf.Max(0.05f, 1f - (x * x) / (radioX * radioX)));
-                float largo = radioY * 2f * factor;
-                CrearParte(PrimitiveType.Cube, $"CuerdaV{i}",
-                    new Vector3(x, 0f, 0f), Quaternion.identity, new Vector3(0.0025f, largo, 0.0025f), matCuerdas, cuerdas.transform, false);
-            }
-
-            for (int j = -4; j <= 4; j++)
-            {
-                float y = j * (radioY * 0.20f);
-                float factor = Mathf.Sqrt(Mathf.Max(0.05f, 1f - (y * y) / (radioY * radioY)));
-                float ancho = radioX * 2f * factor;
-                CrearParte(PrimitiveType.Cube, $"CuerdaH{j}",
-                    new Vector3(0f, y, 0f), Quaternion.identity, new Vector3(ancho, 0.0025f, 0.0025f), matCuerdas, cuerdas.transform, false);
-            }
+            varPequena.SetActive(false);
+            varNormal.SetActive(true);
+            varGrande.SetActive(false);
 
             var areaGolpe = new GameObject("AreaGolpe");
             areaGolpe.transform.SetParent(root.transform, false);
-            areaGolpe.transform.localPosition = new Vector3(0f, centroCabezaY, 0f);
+            areaGolpe.transform.localPosition = new Vector3(0f, 0.260f, 0f);
             var box = areaGolpe.AddComponent<BoxCollider>();
             box.isTrigger = true;
             box.size = new Vector3(0.28f, 0.34f, 0.09f);
@@ -458,8 +443,12 @@ public static class GeneradorPrefabsProyecto
 
             var raquetaMano = root.AddComponent<RaquetaMano>();
             raquetaMano.visualRaiz = visual;
+            raquetaMano.variantePequena = varPequena;
+            raquetaMano.varianteNormal = varNormal;
+            raquetaMano.varianteGrande = varGrande;
             raquetaMano.triggerCol = box;
             raquetaMano.golpeRaqueta = golpe;
+            raquetaMano.tamanoActual = TamanoRaqueta.Normal;
 
             return PrefabUtility.SaveAsPrefabAsset(root, ruta);
         }
@@ -467,6 +456,71 @@ public static class GeneradorPrefabsProyecto
         {
             Object.DestroyImmediate(root);
         }
+    }
+
+    static GameObject CrearVarianteCabezaRaqueta(
+        Transform padreVisual,
+        string nombre,
+        float escalaCabeza,
+        float centroCabezaY,
+        Mesh mallaAro,
+        Material matMarco,
+        Material matCuerdas)
+    {
+        var contenedor = new GameObject(nombre);
+        contenedor.transform.SetParent(padreVisual, false);
+
+        float radioX = 0.135f * escalaCabeza;
+        float radioY = 0.165f * escalaCabeza;
+
+        // Tapón inferior del color del modelo para identificarlo también en la base
+        CrearParte(PrimitiveType.Cylinder, "Tapon",
+            new Vector3(0f, -0.025f, 0f), Quaternion.identity, new Vector3(0.040f, 0.008f, 0.034f), matMarco, contenedor.transform, false);
+
+        // Cuello adaptado al ancho de la cabeza
+        float cuelloTopX = 0.068f * escalaCabeza;
+        float cuelloTopY = centroCabezaY - radioY + 0.033f * escalaCabeza;
+        float grosorCuello = Mathf.Lerp(0.012f, 0.016f, (escalaCabeza - 0.72f) / 0.66f);
+        CrearBarra(contenedor.transform, "CuelloIzq",
+            new Vector3(-0.01f, 0.075f, 0f), new Vector3(-cuelloTopX, cuelloTopY, 0f), grosorCuello, matMarco);
+        CrearBarra(contenedor.transform, "CuelloDer",
+            new Vector3(0.01f, 0.075f, 0f), new Vector3(cuelloTopX, cuelloTopY, 0f), grosorCuello, matMarco);
+
+        var aro = new GameObject("Aro");
+        aro.transform.SetParent(contenedor.transform, false);
+        aro.transform.localPosition = new Vector3(0f, centroCabezaY, 0f);
+        aro.transform.localScale = new Vector3(escalaCabeza, escalaCabeza, Mathf.Lerp(1f, escalaCabeza, 0.35f));
+        aro.AddComponent<MeshFilter>().sharedMesh = mallaAro;
+        aro.AddComponent<MeshRenderer>().sharedMaterial = matMarco;
+
+        var cuerdas = new GameObject("Cordaje");
+        cuerdas.transform.SetParent(contenedor.transform, false);
+        cuerdas.transform.localPosition = new Vector3(0f, centroCabezaY, 0f);
+
+        int halfV = escalaCabeza >= 1.25f ? 4 : (escalaCabeza <= 0.8f ? 2 : 3);
+        int halfH = escalaCabeza >= 1.25f ? 5 : (escalaCabeza <= 0.8f ? 3 : 4);
+        float pasoV = radioX / (halfV + 1f);
+        float pasoH = radioY / (halfH + 1f);
+
+        for (int i = -halfV; i <= halfV; i++)
+        {
+            float x = i * pasoV;
+            float factor = Mathf.Sqrt(Mathf.Max(0.05f, 1f - (x * x) / (radioX * radioX)));
+            float largo = radioY * 2f * factor;
+            CrearParte(PrimitiveType.Cube, $"CuerdaV{i}",
+                new Vector3(x, 0f, 0f), Quaternion.identity, new Vector3(0.0025f, largo, 0.0025f), matCuerdas, cuerdas.transform, false);
+        }
+
+        for (int j = -halfH; j <= halfH; j++)
+        {
+            float y = j * pasoH;
+            float factor = Mathf.Sqrt(Mathf.Max(0.05f, 1f - (y * y) / (radioY * radioY)));
+            float ancho = radioX * 2f * factor;
+            CrearParte(PrimitiveType.Cube, $"CuerdaH{j}",
+                new Vector3(0f, y, 0f), Quaternion.identity, new Vector3(ancho, 0.0025f, 0.0025f), matCuerdas, cuerdas.transform, false);
+        }
+
+        return contenedor;
     }
 
     static GameObject CrearPrefabDianaTenis()
